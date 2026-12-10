@@ -1,12 +1,19 @@
 """Capstone invocations, observed rite months and cumulative talent yields."""
+
 from collections import Counter, defaultdict
 from statistics import median
 
-from ..errors import IngestionError
+from ..errors import ContractViolation
 from . import awakening4
 
 SUMMARY_VERSION = "awakening-5:2"
-BLOCKERS = {"scattered": "Disperso", "unsupported": "Sin apoyo", "dormant": "Inactivo", "destroyed": "Destruido", "unprepared": "Sin preparar"}
+BLOCKERS = {
+    "scattered": "Disperso",
+    "unsupported": "Sin apoyo",
+    "dormant": "Inactivo",
+    "destroyed": "Destruido",
+    "unprepared": "Sin preparar",
+}
 
 
 def validate_observations(events):
@@ -17,26 +24,26 @@ def validate_observations(events):
         kind, data = event["type"], event["data"]
         if kind == "capstone_invoked":
             if event["phase"] not in ("playing", "alignment", "awakening"):
-                raise ValueError("capstone_outside_play")
+                raise ContractViolation("capstone_outside_play")
             if data["talent"] in invocations:
-                raise ValueError("duplicate_capstone")
+                raise ContractViolation("duplicate_capstone")
             invocations.add(data["talent"])
         if kind in ("awakening_started", "rite_month"):
             if required is not None and data["required"] != required:
-                raise ValueError("rite_required_changed")
+                raise ContractViolation("rite_required_changed")
             required = data["required"]
         if kind == "rite_month":
             if event["phase"] != "awakening" or event["game_month"] == 0:
-                raise ValueError("rite_month_outside_rite")
+                raise ContractViolation("rite_month_outside_rite")
             if event["game_month"] in months or len(months) >= 24:
-                raise ValueError("duplicate_or_excess_rite_month")
+                raise ContractViolation("duplicate_or_excess_rite_month")
             months.add(event["game_month"])
             if data["progress"] > data["required"]:
-                raise ValueError("rite_progress_exceeds_required")
+                raise ContractViolation("rite_progress_exceeds_required")
             if len({row["region"] for row in data["blockers"]}) != len(data["blockers"]):
-                raise ValueError("duplicate_blocked_region")
+                raise ContractViolation("duplicate_blocked_region")
         if kind == "month_snapshot" and len(data["yields"]) != data["talents"]:
-            raise ValueError("yield_talent_count_mismatch")
+            raise ContractViolation("yield_talent_count_mismatch")
 
 
 def validate_batch(value):
@@ -59,14 +66,14 @@ def validate_stream(items, coverage):
             if event["type"] == "talent_taken":
                 known.add(data["talent"])
             if event["type"] == "capstone_invoked" and prefix and data["talent"] not in known:
-                raise ValueError("unowned_capstone")
+                raise ContractViolation("unowned_capstone")
             if event["type"] == "month_snapshot":
                 observed = set(data["yields"])
                 if not known.issubset(observed) or (prefix and observed != known):
-                    raise ValueError("unowned_or_missing_talent_yield")
+                    raise ContractViolation("unowned_or_missing_talent_yield")
                 known.update(observed)
     except ValueError:
-        raise IngestionError("content_conflict", 409) from None
+        raise ContractViolation("content_conflict", "conflict") from None
     return incomplete
 
 
@@ -74,9 +81,13 @@ def blocker_rows(months):
     # One month may have several blockers. Count a cause once per month.
     reasons = Counter(reason for row in months for reason in {b["reason"] for b in row["blockers"]})
     regions = Counter((b["region"], b["reason"]) for row in months for b in row["blockers"])
-    return ([{"reason": reason, "label": label, "months": reasons[reason]} for reason, label in BLOCKERS.items()],
-            [{"region": region, "reason": reason, "label": BLOCKERS[reason], "months": count}
-             for (region, reason), count in sorted(regions.items())])
+    return (
+        [{"reason": reason, "label": label, "months": reasons[reason]} for reason, label in BLOCKERS.items()],
+        [
+            {"region": region, "reason": reason, "label": BLOCKERS[reason], "months": count}
+            for (region, reason), count in sorted(regions.items())
+        ],
+    )
 
 
 class RunSummary(awakening4.RunSummary):
@@ -112,25 +123,33 @@ class RunSummary(awakening4.RunSummary):
             row["resolved"] += row["forgotten"]
         halted = [row for row in self.rite_months if not row["advancing"]]
         reasons, regions = blocker_rows(halted)
-        result.update(telemetry_v5=True, capstone_invocations=self.capstones,
-                      rite_months=self.rite_months, rite_required=self.rite_required,
-                      rite_observed_months=len(self.rite_months), rite_halted_months=halted,
-                      rite_halted_count=len(halted), rite_blocker_causes=reasons,
-                      rite_blocker_regions=regions, rite_sacrifices_advanced=self.rite_sacrifices,
-                      talent_yields=[self.yields[key] for key in sorted(self.yields)])
+        result.update(
+            telemetry_v5=True,
+            capstone_invocations=self.capstones,
+            rite_months=self.rite_months,
+            rite_required=self.rite_required,
+            rite_observed_months=len(self.rite_months),
+            rite_halted_months=halted,
+            rite_halted_count=len(halted),
+            rite_blocker_causes=reasons,
+            rite_blocker_regions=regions,
+            rite_sacrifices_advanced=self.rite_sacrifices,
+            talent_yields=[self.yields[key] for key in sorted(self.yields)],
+        )
         return result
 
 
 def summarize_cohort(reports):
     reports = list(reports)
     # The v4 aggregation expects its historical response; v5 replaces it.
-    result = awakening4.summarize_cohort([
-        {**report, "threats": [{**row, "offering": 0} for row in report["threats"]]}
-        for report in reports
-    ])
+    result = awakening4.summarize_cohort(
+        [{**report, "threats": [{**row, "offering": 0} for row in report["threats"]]} for report in reports]
+    )
     for row in result["threats"]:
         row.pop("offering")
-        row["forgotten"] = sum(r["forgotten"] for report in reports for r in report["threats"] if r["kind"] == row["kind"])
+        row["forgotten"] = sum(
+            r["forgotten"] for report in reports for r in report["threats"] if r["kind"] == row["kind"]
+        )
         row["resolved"] += row["forgotten"]
     capstones = defaultdict(list)
     yields = defaultdict(list)
@@ -142,12 +161,20 @@ def summarize_cohort(reports):
             yields[row["talent"]].append(row["value"])
         halted.extend(report["rite_halted_months"])
     reasons, regions = blocker_rows(halted)
-    result.update(telemetry_v5=True,
-                  capstones=[{"talent": talent, "count": len(months), "median_month": median(months),
-                              "months": sorted(months)} for talent, months in sorted(capstones.items())],
-                  rite_observed_months=sum(report["rite_observed_months"] for report in reports),
-                  rite_halted_count=len(halted), rite_blocker_causes=reasons, rite_blocker_regions=regions,
-                  rite_sacrifices_advanced=sum(report["rite_sacrifices_advanced"] for report in reports),
-                  talent_yields=[{"talent": talent, "samples": len(values), "total": sum(values),
-                                  "median": median(values)} for talent, values in sorted(yields.items())])
+    result.update(
+        telemetry_v5=True,
+        capstones=[
+            {"talent": talent, "count": len(months), "median_month": median(months), "months": sorted(months)}
+            for talent, months in sorted(capstones.items())
+        ],
+        rite_observed_months=sum(report["rite_observed_months"] for report in reports),
+        rite_halted_count=len(halted),
+        rite_blocker_causes=reasons,
+        rite_blocker_regions=regions,
+        rite_sacrifices_advanced=sum(report["rite_sacrifices_advanced"] for report in reports),
+        talent_yields=[
+            {"talent": talent, "samples": len(values), "total": sum(values), "median": median(values)}
+            for talent, values in sorted(yields.items())
+        ],
+    )
     return result

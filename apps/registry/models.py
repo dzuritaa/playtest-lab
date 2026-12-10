@@ -1,4 +1,5 @@
 """Minimal Studio and Game Project registry for standalone Playtest Lab deployments."""
+
 from django.conf import settings
 from django.db import models
 

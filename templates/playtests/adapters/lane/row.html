@@ -1,0 +1,2 @@
+{% load playtest_tags lane_tags %}
+<td>{{ report.attempt|default_if_none:"Desconocido" }}</td><td>{{ report.counts.swaps|default:0 }}</td><td>{{ report.outcome|lane_outcome }}</td>

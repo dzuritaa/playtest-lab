@@ -14,9 +14,14 @@ def consume_rate(key, limit, *, burst=False, now=None):
     blocked = False
     retry = 60
     with transaction.atomic():
-        window, _ = PlaytestRateWindow.objects.select_for_update().get_or_create(key=key, defaults={
-            "window_started_at": now, "refilled_at": now, "expires_at": now + timedelta(minutes=2),
-        })
+        window, _ = PlaytestRateWindow.objects.select_for_update().get_or_create(
+            key=key,
+            defaults={
+                "window_started_at": now,
+                "refilled_at": now,
+                "expires_at": now + timedelta(minutes=2),
+            },
+        )
         now = max(now, window.refilled_at)
         age = max(0, (now - window.window_started_at).total_seconds())
         if age >= 60:

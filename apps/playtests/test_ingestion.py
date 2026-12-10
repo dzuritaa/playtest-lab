@@ -1,7 +1,7 @@
-from datetime import timedelta
-from datetime import datetime, timezone as datetime_timezone
-from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from datetime import datetime, timedelta
+from datetime import timezone as datetime_timezone
 import json
 from pathlib import Path
 from threading import Barrier, Event
@@ -14,14 +14,22 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .tests import LabFixture
-from .models import (
-    PlaytestBudget, PlaytestComment, PlaytestEvent, PlaytestProject, PlaytestRateWindow,
-    PlaytestReceipt, PlaytestRound, PlaytestRun, PlaytestSession, PlaytestTester,
-)
-from .ingestion import six_months_after
-from .rates import cleanup_rate_windows, consume_rate
 from .errors import IngestionError
+from .ingestion import six_months_after
+from .models import (
+    PlaytestBudget,
+    PlaytestComment,
+    PlaytestEvent,
+    PlaytestProject,
+    PlaytestRateWindow,
+    PlaytestReceipt,
+    PlaytestRound,
+    PlaytestRun,
+    PlaytestSession,
+    PlaytestTester,
+)
+from .rates import cleanup_rate_windows, consume_rate
+from .tests import LabFixture
 
 FIXTURES = Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures"
 ORIGIN = "https://build.example.invalid"
@@ -40,11 +48,15 @@ class ReceiverTests(LabFixture):
 
     def payload(self, name="new-run.json"):
         value = json.loads((FIXTURES / name).read_text())
-        value.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        value.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
         return value
 
     def post(self, payload=None, **headers):
-        return self.client.post(ENDPOINT, json.dumps(payload or self.payload()), content_type="application/json", **headers)
+        return self.client.post(
+            ENDPOINT, json.dumps(payload or self.payload()), content_type="application/json", **headers
+        )
 
     def test_confirmed_receipt_means_events_are_persisted(self):
         response = self.post(HTTP_ORIGIN=ORIGIN)
@@ -68,7 +80,9 @@ class ReceiverTests(LabFixture):
 
     def test_awakening_2_accepts_scatter_and_silence_only_for_its_own_builds(self):
         answers = json.loads((FIXTURES.parents[1] / "awakening-2/fixtures/threat-answers.json").read_text())
-        answers.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        answers.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
         # The fixture build is awakening-1 / alignment-1: another adapter's batch is not its round.
         self.assertEqual(self.post(answers, HTTP_ORIGIN=ORIGIN).status_code, 404)
         # awakening-1 keeps its twelve actions.
@@ -96,7 +110,9 @@ class ReceiverTests(LabFixture):
         budget = PlaytestBudget.objects.get(project=self.lab)
         counts = budget.daily_events, budget.daily_bytes
         payload["events"][3]["data"]["spent"]["influence"] = 30.0
-        second = self.client.post(ENDPOINT, json.dumps(payload, sort_keys=True, indent=3), content_type="application/json")
+        second = self.client.post(
+            ENDPOINT, json.dumps(payload, sort_keys=True, indent=3), content_type="application/json"
+        )
         self.assertEqual(second.status_code, 200)
         self.assertEqual(first.json(), second.json())
         budget.refresh_from_db()
@@ -167,7 +183,9 @@ class ReceiverTests(LabFixture):
         self.assertEqual(PlaytestComment.objects.count(), 1)
 
     def test_rollback_on_storage_failure_preserves_no_partial_records(self):
-        with patch("apps.playtests.ingestion.PlaytestReceipt.objects.create", side_effect=DatabaseError("sensitive SQL")):
+        with patch(
+            "apps.playtests.ingestion.PlaytestReceipt.objects.create", side_effect=DatabaseError("sensitive SQL")
+        ):
             response = self.post()
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"], "storage_unavailable")
@@ -225,6 +243,7 @@ class ReceiverTests(LabFixture):
         self.lab.save()
         self.round.browser_origin = "https://other.example.invalid"
         from django.core.exceptions import ValidationError
+
         with self.assertRaises(ValidationError):
             self.round.save()
         self.post()
@@ -248,7 +267,9 @@ class ReceiverTests(LabFixture):
         self.assertEqual(self.post().status_code, 410)
         PlaytestRun.objects.all().delete()
         now = timezone.now()
-        PlaytestRound.objects.filter(pk=self.round.pk).update(opened_at=now-timedelta(days=20), closes_at=now-timedelta(days=8))
+        PlaytestRound.objects.filter(pk=self.round.pk).update(
+            opened_at=now - timedelta(days=20), closes_at=now - timedelta(days=8)
+        )
         self.assertEqual(self.post().status_code, 410)
         self.assertEqual(PlaytestRun.objects.count(), 0)
 
@@ -279,14 +300,14 @@ class ReceiverTests(LabFixture):
             self.assertEqual(self.post(other).status_code, 429)
             self.assertEqual(self.post().status_code, 200)
 
-    def test_global_rate_counts_invalid_json_and_project_rate_counts_retries(self):
+    def test_global_rate_excludes_invalid_json_and_project_rate_counts_retries(self):
         with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 2}):
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
-            self.assertEqual(self.post().status_code, 429)
+            self.assertEqual(self.post().status_code, 201)
         PlaytestRateWindow.objects.all().delete()
         with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_per_project_per_minute": 1}):
-            self.assertEqual(self.post().status_code, 201)
+            self.assertEqual(self.post().status_code, 200)
             self.assertEqual(self.post().status_code, 429)
 
     def test_run_burst_limit_counts_duplicate_requests(self):
@@ -296,7 +317,12 @@ class ReceiverTests(LabFixture):
         self.assertEqual(PlaytestEvent.objects.count(), 5)
 
     def test_preflight_has_no_credentials_and_uses_exact_origin(self):
-        response = self.client.options(ENDPOINT, HTTP_ORIGIN=ORIGIN, HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type")
+        response = self.client.options(
+            ENDPOINT,
+            HTTP_ORIGIN=ORIGIN,
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+        )
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response["Access-Control-Allow-Origin"], ORIGIN)
         self.assertNotIn("Access-Control-Allow-Credentials", response)
@@ -311,7 +337,14 @@ class ReceiverTests(LabFixture):
         self.assertEqual(self.client.post(reverse("login"), {"username": "x", "password": "y"}).status_code, 403)
 
     def test_invalid_media_json_size_version_and_fields_are_controlled(self):
-        for raw, media, expected in (("{", "application/json", 400), ('{"x":NaN}', "application/json", 400), ('{"x":1,"x":2}', "application/json", 400), ('{"x":'+'9'*5000+'}', "application/json", 400), ("x", "text/plain", 415), (" "*65537, "application/json", 413)):
+        for raw, media, expected in (
+            ("{", "application/json", 400),
+            ('{"x":NaN}', "application/json", 400),
+            ('{"x":1,"x":2}', "application/json", 400),
+            ('{"x":' + "9" * 5000 + "}", "application/json", 400),
+            ("x", "text/plain", 415),
+            (" " * 65537, "application/json", 413),
+        ):
             with self.subTest(expected=expected, media=media):
                 self.assertEqual(self.client.post(ENDPOINT, raw, content_type=media).status_code, expected)
         payload = self.payload()
@@ -328,9 +361,9 @@ class ReceiverTests(LabFixture):
             response = self.post()
         self.assertEqual(response.status_code, 503)
 
-
     def test_operational_counts_do_not_count_retries_as_new_events(self):
         from .models import PlaytestTrafficHour
+
         self.assertEqual(self.post().status_code, 201)
         self.assertEqual(self.post().status_code, 200)
         row = PlaytestTrafficHour.objects.get()
@@ -343,24 +376,41 @@ class RateAndExpiryTests(TestCase):
     def test_fixed_window_and_burst_refill(self):
         now = timezone.now()
         for index in range(12):
-            consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=5*index))
+            consume_rate("fixture", 12, burst=True, now=now + timedelta(seconds=5 * index))
         with self.assertRaises(IngestionError):
-            consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=59))
-        consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=60))
-        consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=59))
-        self.assertEqual(PlaytestRateWindow.objects.get(pk="fixture").refilled_at, now+timedelta(seconds=60))
+            consume_rate("fixture", 12, burst=True, now=now + timedelta(seconds=59))
+        consume_rate("fixture", 12, burst=True, now=now + timedelta(seconds=60))
+        consume_rate("fixture", 12, burst=True, now=now + timedelta(seconds=59))
+        self.assertEqual(PlaytestRateWindow.objects.get(pk="fixture").refilled_at, now + timedelta(seconds=60))
 
     def test_cleanup_is_bounded_and_preserves_live_keys(self):
         now = timezone.now()
-        PlaytestRateWindow.objects.bulk_create([PlaytestRateWindow(key=f"expired-{i}", window_started_at=now-timedelta(minutes=3), refilled_at=now-timedelta(minutes=3), expires_at=now-timedelta(minutes=1)) for i in range(40)])
+        PlaytestRateWindow.objects.bulk_create(
+            [
+                PlaytestRateWindow(
+                    key=f"expired-{i}",
+                    window_started_at=now - timedelta(minutes=3),
+                    refilled_at=now - timedelta(minutes=3),
+                    expires_at=now - timedelta(minutes=1),
+                )
+                for i in range(40)
+            ]
+        )
         consume_rate("live", 240)
         cleanup_rate_windows(now)
         self.assertEqual(PlaytestRateWindow.objects.count(), 9)
         self.assertTrue(PlaytestRateWindow.objects.filter(pk="live").exists())
 
     def test_expiry_uses_six_calendar_months_with_month_end_clamping(self):
-        for source, expected in (((2026, 8, 31), (2027, 2, 28)), ((2026, 10, 31), (2027, 4, 30)), ((2027, 8, 31), (2028, 2, 29))):
-            self.assertEqual(six_months_after(datetime(*source, tzinfo=datetime_timezone.utc)), datetime(*expected, tzinfo=datetime_timezone.utc))
+        for source, expected in (
+            ((2026, 8, 31), (2027, 2, 28)),
+            ((2026, 10, 31), (2027, 4, 30)),
+            ((2027, 8, 31), (2028, 2, 29)),
+        ):
+            self.assertEqual(
+                six_months_after(datetime(*source, tzinfo=datetime_timezone.utc)),
+                datetime(*expected, tzinfo=datetime_timezone.utc),
+            )
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL is required for row-lock concurrency")
@@ -368,17 +418,28 @@ class RateAndExpiryTests(TestCase):
 class ReceiverConcurrencyTests(TransactionTestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model
-        from apps.alumni.models import Project, Studio
+
+        from apps.registry.models import Project, Studio
+
         from .models import PlaytestBuild
+
         owner = get_user_model().objects.create_user("concurrency", "concurrency@example.invalid")
         studio = Studio.objects.create(name="Synthetic", slug="synthetic", owner=owner)
         project = Project.objects.create(studio=studio, title="Synthetic", slug="synthetic")
         self.lab = PlaytestProject.objects.create(project=project, is_enabled=True)
         self.build = PlaytestBuild.objects.create(project=self.lab, label="Synthetic", source_revision="fixture")
-        self.round = PlaytestRound.objects.create(build=self.build, label="Synthetic", question="Fixture", collection_paused=False, closes_at=timezone.now()+timedelta(days=1))
+        self.round = PlaytestRound.objects.create(
+            build=self.build,
+            label="Synthetic",
+            question="Fixture",
+            collection_paused=False,
+            closes_at=timezone.now() + timedelta(days=1),
+        )
         self.round.open()
-        self.body = json.loads((FIXTURES/"new-run.json").read_text())
-        self.body.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        self.body = json.loads((FIXTURES / "new-run.json").read_text())
+        self.body.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
 
     def test_upload_deadline_is_rechecked_after_waiting_for_project_lock(self):
         from .ingestion import receive_batch
@@ -417,6 +478,7 @@ class ReceiverConcurrencyTests(TransactionTestCase):
 
     def race(self, bodies):
         barrier = Barrier(len(bodies))
+
         def send(body):
             close_old_connections()
             try:
@@ -425,6 +487,7 @@ class ReceiverConcurrencyTests(TransactionTestCase):
                 return response.status_code, response.json()
             finally:
                 connections.close_all()
+
         with ThreadPoolExecutor(max_workers=len(bodies)) as workers:
             futures = [workers.submit(send, body) for body in bodies]
             return [future.result(timeout=20) for future in futures]

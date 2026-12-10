@@ -10,7 +10,11 @@ urlpatterns = [
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/", review.round_detail, name="review_round"),
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/export/", review.round_export, name="round_export"),
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/runs/<int:run_id>/", review.run_detail, name="run"),
-    path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/runs/<int:run_id>/export/", review.run_export, name="run_export"),
+    path(
+        "review/projects/<uuid:project_id>/rounds/<uuid:round_id>/runs/<int:run_id>/export/",
+        review.run_export,
+        name="run_export",
+    ),
     path("projects/", views.projects, name="projects"),
     path("projects/<uuid:project_id>/", views.project, name="project"),
     path("projects/<uuid:project_id>/builds/<uuid:build_id>/", views.build, name="build"),

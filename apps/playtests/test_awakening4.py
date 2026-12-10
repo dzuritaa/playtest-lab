@@ -1,4 +1,5 @@
 """Synthetic contract checks and actual Core/GameSession exports from alignment-5."""
+
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -13,7 +14,7 @@ from django.utils import timezone
 from .adapters import get_adapter
 from .adapters.awakening4 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
-from .errors import IngestionError
+from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
 from .tests import LabFixture
 
@@ -26,8 +27,12 @@ def load(name):
 
 
 def stream():
-    return [(batch["session_id"], event) for name in MANIFEST["synthetic_stream"]
-            for batch in [load(name)] for event in batch["events"]]
+    return [
+        (batch["session_id"], event)
+        for name in MANIFEST["synthetic_stream"]
+        for batch in [load(name)]
+        for event in batch["events"]
+    ]
 
 
 def summary(items=None, coverage="from_start"):
@@ -56,7 +61,7 @@ class Awakening4ContractTests(SimpleTestCase):
             self.assertEqual(sum(row["offering"] for row in result["threats"]), 1)
             self.assertEqual(sum(row["ignored"] for row in result["threats"]), 0)
             self.assertEqual(sum(row["resolved"] for row in result["threats"]), 1)
-            html = render_to_string("playtests/_awakening3.html", {"telemetry": result})
+            html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result})
             self.assertIn("Ofrendas", html)
         # Older schemas must continue rejecting the new response.
         batch["adapter"] = "awakening-3"
@@ -67,7 +72,9 @@ class Awakening4ContractTests(SimpleTestCase):
         for mask in range(8):
             batch = load("batch-01.json")
             data = next(e["data"] for e in batch["events"] if e["type"] == "threat_spawned")
-            data["legal_responses"] = [name for bit, name in enumerate(("counter", "scatter", "silence")) if mask & 1 << bit]
+            data["legal_responses"] = [
+                name for bit, name in enumerate(("counter", "scatter", "silence")) if mask & 1 << bit
+            ]
             data["cornered"] = not bool(mask & 5)
             validate_bytes(compact(batch))
             data["cornered"] = not data["cornered"]
@@ -80,8 +87,10 @@ class Awakening4ContractTests(SimpleTestCase):
         self.assertNotIn("doctrine", report)
         self.assertEqual(report["spent"], {"influence": 402.5, "dread": 35, "followers": 0})
         self.assertEqual(report["clock"]["elapsed_ms"], 2100)
-        self.assertEqual([(r["id"], r["count"]) for r in report["branches"]],
-                         [("congregation", 1), ("hidden_hand", 2), ("harbinger", 0)])
+        self.assertEqual(
+            [(r["id"], r["count"]) for r in report["branches"]],
+            [("congregation", 1), ("hidden_hand", 2), ("harbinger", 0)],
+        )
         self.assertEqual(report["unused_slot_months"], [36])
         self.assertEqual(report["bury_count"], 1)
         self.assertEqual(report["restore_count"], 1)
@@ -115,15 +124,20 @@ class Awakening4ContractTests(SimpleTestCase):
         partial = {**summary([(batch["session_id"], e) for e in batch["events"]], "partial"), "tester_id": "b"}
         report = summarize_cohort([full, partial])
         self.assertNotIn("doctrine", report["choices"])
-        self.assertEqual(report["branches"][1], {"id": "hidden_hand", "label": "Hidden hand", "count": 2, "percent": 67, "runs": 1})
-        self.assertEqual(report["unused_slot_months"], [
-            {"game_month": 12, "samples": 1, "with_unused_slots": 0},
-            {"game_month": 36, "samples": 1, "with_unused_slots": 1},
-            {"game_month": 72, "samples": 2, "with_unused_slots": 0},
-            {"game_month": 108, "samples": 1, "with_unused_slots": 0},
-        ])
+        self.assertEqual(
+            report["branches"][1], {"id": "hidden_hand", "label": "Hidden hand", "count": 2, "percent": 67, "runs": 1}
+        )
+        self.assertEqual(
+            report["unused_slot_months"],
+            [
+                {"game_month": 12, "samples": 1, "with_unused_slots": 0},
+                {"game_month": 36, "samples": 1, "with_unused_slots": 1},
+                {"game_month": 72, "samples": 2, "with_unused_slots": 0},
+                {"game_month": 108, "samples": 1, "with_unused_slots": 0},
+            ],
+        )
         self.assertEqual((report["bury_count"], report["restore_count"], report["cornered_count"]), (1, 1, 1))
-        html = render_to_string("playtests/_awakening4.html", {"telemetry": report, "cohort": True})
+        html = render_to_string("playtests/adapters/awakening/_awakening4.html", {"telemetry": report, "cohort": True})
         self.assertIn("Sellos sin usar en las fotos anuales", html)
         self.assertIn("Harbinger", html)
         self.assertEqual(summarize_cohort([])["branches"][0]["count"], 0)
@@ -137,7 +151,7 @@ class Awakening4ContractTests(SimpleTestCase):
         for changes in ({"slot": 1}, {"talent": first["data"]["talent"]}):
             duplicate = deepcopy(second)
             duplicate["data"].update(changes)
-            with self.assertRaises(IngestionError):
+            with self.assertRaises(ContractViolation):
                 validate_stream([(sid, first), (sid, duplicate)], "partial")
 
     def test_adapter_and_ruleset_pairing_preserves_older_builds(self):
@@ -162,7 +176,9 @@ class Awakening4ReceiverTests(LabFixture):
 
     def send(self, name):
         batch = load(name)
-        batch.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        batch.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
         return self.client.post("/api/playtests/v1/batches/", compact(batch), content_type="application/json")
 
     def test_out_of_order_batches_rebuild_cached_summary_and_private_views(self):
@@ -195,8 +211,9 @@ class Awakening4ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual([choice["talent"] for choice in run.summary["talent_choices"]],
-                         ["red_altars", "scapegoats", "offerings"])
+        self.assertEqual(
+            [choice["talent"] for choice in run.summary["talent_choices"]], ["red_altars", "scapegoats", "offerings"]
+        )
         self.assertEqual(sum(row["offering"] for row in run.summary["threats"]), 7)
         self.assertEqual(sum(row["ignored"] for row in run.summary["threats"]), 1)
         self.assertEqual(sum(row["resolved"] for row in run.summary["threats"]), 9)

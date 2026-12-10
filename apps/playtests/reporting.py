@@ -1,6 +1,6 @@
-"""Adapter-selected reports; the original Awakening API remains compatible."""
-from .adapters.awakening_reporting import *  # noqa: F401,F403
-from .adapters import get_adapter
+"""Adapter-selected report dispatch, with no game vocabulary."""
+
+from .adapters import LEGACY_DEFAULT, get_adapter
 
 
 def summarize_for(adapter, events, coverage):
@@ -12,3 +12,11 @@ def summarize_for(adapter, events, coverage):
 
 def cohort_for(adapter, reports):
     return get_adapter(adapter).summarize_cohort(reports)
+
+
+def summarize_run(events, coverage):
+    return summarize_for(LEGACY_DEFAULT, events, coverage)
+
+
+def summarize_cohort(reports):
+    return cohort_for(LEGACY_DEFAULT, reports)

@@ -1,4 +1,4 @@
-{% load playtest_tags %}
+{% load playtest_tags lane_tags %}
 <section class="lab-section"><h2>Equipo y decisiones del combate</h2>
 <p>Intento {{ report.attempt|default_if_none:"desconocido" }} · Victorias previas: {{ report.wins_before|default_if_none:"desconocidas" }}. Oleadas completadas: {{ report.waves_completed|join:", "|default:"Sin observación" }}.</p>
 <dl class="lab-facts"><div><dt>Intercambios</dt><dd>{{ report.counts.swaps|default:0 }}</dd></div><div><dt>Rechazados</dt><dd>{{ report.counts.blocked_swaps|default:0 }}</dd></div><div><dt>Ultimates sin objetivo</dt><dd>{{ report.counts.no_target_ultimates|default:0 }}</dd></div><div><dt>Equipamientos guiados</dt><dd>{{ report.counts.assisted_equips|default:0 }}</dd></div></dl>

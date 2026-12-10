@@ -1,6 +1,7 @@
 from datetime import timedelta
-import uuid
+import json
 from unittest.mock import patch
+import uuid
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -8,11 +9,11 @@ from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.alumni.models import Project, Studio
+from apps.registry.models import Project, Studio
 
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
 from .permissions import can_review, is_operator
@@ -20,7 +21,22 @@ from .permissions import can_review, is_operator
 User = get_user_model()
 
 
+class StreamingClient(Client):
+    """The same JSON assertions work for buffered and streaming responses."""
+
+    def _parse_json(self, response, **extra):
+        if response.streaming:
+            if not hasattr(response, "_json"):
+                content = b"".join(response.streaming_content)
+                response.streaming_content = [content]
+                response._json = json.loads(content, **extra)
+            return response._json
+        return super()._parse_json(response, **extra)
+
+
 class LabFixture(TestCase):
+    client_class = StreamingClient
+
     @classmethod
     def setUpTestData(cls):
         cls.operator = User.objects.create_superuser("operator", "operator@example.invalid", "test-password")
@@ -40,7 +56,9 @@ class LabFixture(TestCase):
         cls.membership = PlaytestMembership.objects.create(project=cls.lab, user=cls.reader)
         PlaytestMembership.objects.create(project=cls.lab, user=cls.reviewer, role="reviewer")
         cls.build = PlaytestBuild.objects.create(project=cls.lab, label="Build A", source_revision="fixture-commit-a")
-        cls.other_build = PlaytestBuild.objects.create(project=cls.other_lab, label="Build B", source_revision="fixture-commit-b")
+        cls.other_build = PlaytestBuild.objects.create(
+            project=cls.other_lab, label="Build B", source_revision="fixture-commit-b"
+        )
         cls.round = PlaytestRound.objects.create(build=cls.build, label="Ronda A", question="¿Qué hacen al empezar?")
         cls.other_round = PlaytestRound.objects.create(build=cls.other_build, label="Ronda B", question="¿Qué usan?")
 
@@ -73,7 +91,9 @@ class ProjectAccessTests(LabFixture):
     def test_build_round_and_download_cannot_cross_project(self):
         self.client.force_login(self.reader)
         for suffix, obj in (("build", self.build), ("round", self.round)):
-            self.assertEqual(self.client.get(reverse(f"playtests:{suffix}", args=[self.lab.pk, obj.pk])).status_code, 200)
+            self.assertEqual(
+                self.client.get(reverse(f"playtests:{suffix}", args=[self.lab.pk, obj.pk])).status_code, 200
+            )
         for name, args in (
             ("build", [self.lab.pk, self.other_build.pk]),
             ("round", [self.lab.pk, self.other_round.pk]),
@@ -126,14 +146,18 @@ class ProjectAccessTests(LabFixture):
         self.client.force_login(self.reader)
         self.assertEqual(self.client.get(self.detail()).status_code, 200)
         self.assertFalse(self.round.accepts_collection)
-        self.assertEqual(self.client.post("/api/playtests/v1/batches/", {}, content_type="application/json").status_code, 503)
+        self.assertEqual(
+            self.client.post("/api/playtests/v1/batches/", {}, content_type="application/json").status_code, 503
+        )
 
     def test_deactivating_user_revokes_access_without_deleting_team_work(self):
         self.reader.is_active = False
         self.reader.save()
         self.assertFalse(PlaytestProject.objects.visible_to(self.reader).exists())
         self.assertTrue(PlaytestProject.objects.filter(pk=self.lab.pk).exists())
-        self.assertTrue(PlaytestMembership.objects.filter(project=self.lab, user=self.reviewer, is_active=True).exists())
+        self.assertTrue(
+            PlaytestMembership.objects.filter(project=self.lab, user=self.reviewer, is_active=True).exists()
+        )
 
 
 class LifecycleTests(LabFixture):
@@ -245,30 +269,54 @@ class LifecycleTests(LabFixture):
 class AdminAccessTests(LabFixture):
     def test_admin_creates_build_round_and_performs_lifecycle_actions(self):
         self.client.force_login(self.operator)
-        response = self.client.post(reverse("admin:playtests_playtestbuild_add"), {
-            "project": self.lab.pk, "label": "Build creada", "source_revision": "export-fixture-2",
-            "adapter": "awakening-1", "ruleset": "alignment-1", "_save": "Guardar",
-        })
+        response = self.client.post(
+            reverse("admin:playtests_playtestbuild_add"),
+            {
+                "project": self.lab.pk,
+                "label": "Build creada",
+                "source_revision": "export-fixture-2",
+                "adapter": "awakening-1",
+                "ruleset": "alignment-1",
+                "_save": "Guardar",
+            },
+        )
         self.assertEqual(response.status_code, 302)
         build = PlaytestBuild.objects.get(label="Build creada")
         closes = timezone.localtime(timezone.now() + timedelta(days=3))
-        response = self.client.post(reverse("admin:playtests_playtestround_add"), {
-            "build": build.pk, "label": "Ronda creada", "question": "¿Cuál es el primer poder?",
-            "player_profile": "Equipo interno", "closes_at_0": closes.strftime("%Y-%m-%d"),
-            "closes_at_1": closes.strftime("%H:%M:%S"), "collection_paused": "on", "_save": "Guardar",
-        })
+        response = self.client.post(
+            reverse("admin:playtests_playtestround_add"),
+            {
+                "build": build.pk,
+                "label": "Ronda creada",
+                "question": "¿Cuál es el primer poder?",
+                "player_profile": "Equipo interno",
+                "closes_at_0": closes.strftime("%Y-%m-%d"),
+                "closes_at_1": closes.strftime("%H:%M:%S"),
+                "collection_paused": "on",
+                "_save": "Guardar",
+            },
+        )
         self.assertEqual(response.status_code, 302)
         round_ = PlaytestRound.objects.get(label="Ronda creada")
         for action, expected in (("open_rounds", "open"), ("close_rounds", "closed")):
-            response = self.client.post(reverse("admin:playtests_playtestround_changelist"), {
-                "action": action, "_selected_action": str(round_.pk),
-            })
+            response = self.client.post(
+                reverse("admin:playtests_playtestround_changelist"),
+                {
+                    "action": action,
+                    "_selected_action": str(round_.pk),
+                },
+            )
             self.assertEqual(response.status_code, 302)
             round_.refresh_from_db()
             self.assertEqual(round_.status, expected)
-        response = self.client.post(reverse("admin:playtests_playtestround_changelist"), {
-            "action": "open_rounds", "_selected_action": str(round_.pk),
-        }, follow=True)
+        response = self.client.post(
+            reverse("admin:playtests_playtestround_changelist"),
+            {
+                "action": "open_rounds",
+                "_selected_action": str(round_.pk),
+            },
+            follow=True,
+        )
         self.assertContains(response, "Crea otra ronda")
         round_.refresh_from_db()
         self.assertEqual(round_.status, "closed")
@@ -276,12 +324,17 @@ class AdminAccessTests(LabFixture):
     def test_staff_with_all_model_permissions_still_needs_operator_permission(self):
         self.reader.is_staff = True
         self.reader.save()
-        self.reader.user_permissions.add(*Permission.objects.filter(content_type__app_label="playtests").exclude(codename="manage_playtests"))
+        self.reader.user_permissions.add(
+            *Permission.objects.filter(content_type__app_label="playtests").exclude(codename="manage_playtests")
+        )
         self.client.force_login(self.reader)
         for name in ("playtestproject", "playtestmembership", "playtestbuild", "playtestround"):
             with self.subTest(model=name):
                 self.assertEqual(self.client.get(reverse(f"admin:playtests_{name}_changelist")).status_code, 403)
-        self.assertEqual(self.client.get(reverse("admin:playtests_playtestproject_change", args=[self.other_lab.pk])).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("admin:playtests_playtestproject_change", args=[self.other_lab.pk])).status_code,
+            403,
+        )
 
     def test_operator_can_administer_without_alumni_or_auth_model_permissions(self):
         self.stranger.is_staff = True
@@ -296,18 +349,28 @@ class AdminAccessTests(LabFixture):
     def test_admin_can_create_configuration_and_membership_for_non_alumni(self):
         self.client.force_login(self.operator)
         game = Project.objects.create(studio=self.studio, title="Nuevo", slug="new")
-        response = self.client.post(reverse("admin:playtests_playtestproject_add"), {"project": game.pk, "is_enabled": "on", "_save": "Guardar"})
+        response = self.client.post(
+            reverse("admin:playtests_playtestproject_add"), {"project": game.pk, "is_enabled": "on", "_save": "Guardar"}
+        )
         self.assertEqual(response.status_code, 302)
         lab = PlaytestProject.objects.get(project=game)
-        response = self.client.post(reverse("admin:playtests_playtestmembership_add"), {"project": lab.pk, "user": self.stranger.pk, "role": "reader", "is_active": "on", "_save": "Guardar"})
+        response = self.client.post(
+            reverse("admin:playtests_playtestmembership_add"),
+            {"project": lab.pk, "user": self.stranger.pk, "role": "reader", "is_active": "on", "_save": "Guardar"},
+        )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(PlaytestProject.objects.visible_to(self.stranger).filter(pk=lab.pk).exists())
 
     def test_admin_cannot_delete_lab_or_protected_portfolio(self):
         self.client.force_login(self.operator)
-        self.assertEqual(self.client.post(reverse("admin:playtests_playtestproject_delete", args=[self.lab.pk]), {"post": "yes"}).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("admin:playtests_playtestproject_delete", args=[self.lab.pk]), {"post": "yes"}
+            ).status_code,
+            403,
+        )
         for model, obj in (("project", self.project), ("studio", self.studio)):
             with self.subTest(model=model):
-                response = self.client.post(reverse(f"admin:alumni_{model}_delete", args=[obj.pk]), {"post": "yes"})
+                response = self.client.post(reverse(f"admin:registry_{model}_delete", args=[obj.pk]), {"post": "yes"})
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(type(obj).objects.filter(pk=obj.pk).exists())

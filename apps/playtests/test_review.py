@@ -9,7 +9,14 @@ from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import PlaytestBuild, PlaytestComment, PlaytestDecision, PlaytestEvent, PlaytestMembership, PlaytestRound, PlaytestRun
+from .models import (
+    PlaytestBuild,
+    PlaytestComment,
+    PlaytestDecision,
+    PlaytestMembership,
+    PlaytestRound,
+    PlaytestRun,
+)
 from .tests import LabFixture
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts/playtests"
@@ -59,8 +66,12 @@ class ReviewFixture(LabFixture):
         PlaytestRun.objects.filter(pk=cls.expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         _, _response = ingest(client, cls.other_round, cls.base_body)
         cls.foreign_run = PlaytestRun.objects.get(project=cls.other_lab)
-        cls.follow_build = PlaytestBuild.objects.create(project=cls.lab, label="Build de seguimiento", source_revision="e5-next")
-        cls.follow_round = PlaytestRound.objects.create(build=cls.follow_build, label="Ensayo siguiente", question="¿Mejoró el recorrido?")
+        cls.follow_build = PlaytestBuild.objects.create(
+            project=cls.lab, label="Build de seguimiento", source_revision="e5-next"
+        )
+        cls.follow_round = PlaytestRound.objects.create(
+            build=cls.follow_build, label="Ensayo siguiente", question="¿Mejoró el recorrido?"
+        )
         # Same random tester UUID in another round must not link the rounds.
         cls.follow_round.closes_at = timezone.now() + timedelta(days=1)
         cls.follow_round.collection_paused = False
@@ -73,15 +84,24 @@ class ReviewFixture(LabFixture):
 
     def route(self, name="review_round", *, lab=None, round_=None, run=None):
         args = [(lab or self.lab).pk]
-        if name != "review_project": args.append((round_ or self.round).pk)
-        if name in ("run", "run_export"): args.append((run or self.base_run).pk)
+        if name != "review_project":
+            args.append((round_ or self.round).pk)
+        if name in ("run", "run_export"):
+            args.append((run or self.base_run).pk)
         return reverse("playtests:" + name, args=args)
 
     def note_data(self, **extra):
-        return {"question": "¿Se entiende la expansión?", "evidence_summary": "Se observó demora antes de expandir.",
-                "limitations": "Muestra pequeña y captura parcial.", "decision": "Aclarar el costo y el alcance.",
-                "follow_up_plan": "Repetir el escenario en la build siguiente.", "evidence_run": self.base_run.pk,
-                "follow_up_build": self.follow_build.pk, "follow_up_round": self.follow_round.pk, **extra}
+        return {
+            "question": "¿Se entiende la expansión?",
+            "evidence_summary": "Se observó demora antes de expandir.",
+            "limitations": "Muestra pequeña y captura parcial.",
+            "decision": "Aclarar el costo y el alcance.",
+            "follow_up_plan": "Repetir el escenario en la build siguiente.",
+            "evidence_run": self.base_run.pk,
+            "follow_up_build": self.follow_build.pk,
+            "follow_up_round": self.follow_round.pk,
+            **extra,
+        }
 
 
 class ReviewAccessTests(ReviewFixture):
@@ -101,7 +121,9 @@ class ReviewAccessTests(ReviewFixture):
     def test_build_release_notes_show_escaped_on_round_and_project(self):
         self.client.force_login(self.reader)
         self.assertNotContains(self.client.get(self.route()), "Cambios de esta build")
-        PlaytestBuild.objects.filter(pk=self.round.build_id).update(release_notes="0.3.4 · escala original\n<script>x</script>")
+        PlaytestBuild.objects.filter(pk=self.round.build_id).update(
+            release_notes="0.3.4 · escala original\n<script>x</script>"
+        )
         response = self.client.get(self.route())
         self.assertContains(response, "Cambios de esta build")
         self.assertContains(response, "0.3.4 · escala original<br>&lt;script&gt;")
@@ -112,7 +134,12 @@ class ReviewAccessTests(ReviewFixture):
         for name in ("review_project", "review_round", "round_export", "run", "run_export"):
             with self.subTest(route=name):
                 self.assertEqual(self.client.get(self.route(name)).status_code, 200)
-                self.assertEqual(self.client.get(self.route(name, lab=self.other_lab, round_=self.other_round, run=self.foreign_run)).status_code, 404)
+                self.assertEqual(
+                    self.client.get(
+                        self.route(name, lab=self.other_lab, round_=self.other_round, run=self.foreign_run)
+                    ).status_code,
+                    404,
+                )
         self.assertEqual(self.client.get(self.route("run", run=self.foreign_run)).status_code, 404)
         self.assertEqual(self.client.get(self.route("run_export", round_=self.follow_round)).status_code, 404)
         self.assertEqual(self.client.get(self.route("review_project", lab=self.third_lab)).status_code, 404)
@@ -140,7 +167,8 @@ class ReviewAccessTests(ReviewFixture):
             self.assertIn("noindex", response["X-Robots-Tag"])
             self.assertEqual(response["Referrer-Policy"], "same-origin")
             self.assertNotContains(response, "G-PRIVATE-TEST")
-            if not headers: self.assertContains(response, 'hx-history="false"')
+            if not headers:
+                self.assertContains(response, 'hx-history="false"')
             self.assertNotContains(response, "googletagmanager.com")
         self.assertNotContains(response, "<!DOCTYPE html>")
         self.assertContains(response, 'id="lab-round-content"')
@@ -177,14 +205,21 @@ class ReviewAccessTests(ReviewFixture):
         self.assertEqual(self.client.get(self.route("review_project"), {"build": "bad"}).status_code, 400)
         selected = self.client.get(self.route("review_project"), {"build": self.build.pk, "round": self.round.pk})
         self.assertRedirects(selected, self.route())
-        self.assertEqual(self.client.get(self.route("review_project"), {"build": self.build.pk, "round": self.follow_round.pk}).status_code, 404)
+        self.assertEqual(
+            self.client.get(
+                self.route("review_project"), {"build": self.build.pk, "round": self.follow_round.pk}
+            ).status_code,
+            404,
+        )
 
     def test_pagination_order_is_sequence_not_arrival_and_download_contains_all_events(self):
         self.client.force_login(self.reader)
         run = PlaytestRun.objects.filter(round=self.round, events__sequence__gt=100).first()
         first = self.client.get(self.route("run", run=run))
         self.assertEqual([e.sequence for e in first.context["events"]], list(range(1, 51)))
-        second = self.client.get(self.route("run", run=run), {"page": 2}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="lab-timeline")
+        second = self.client.get(
+            self.route("run", run=run), {"page": 2}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="lab-timeline"
+        )
         self.assertEqual([e.sequence for e in second.context["events"]], list(range(51, 101)))
         self.assertNotContains(second, "<!DOCTYPE html>")
         exported = self.client.get(self.route("run_export", run=run)).json()
@@ -202,27 +237,37 @@ class ReviewAccessTests(ReviewFixture):
             self.assertEqual(report["outcome"], expected["outcome"])
             for resource, value in expected["expected_costs"].items():
                 self.assertAlmostEqual(report["spent"][resource], value)
-        PlaytestComment.objects.create(run=self.base_run, client_id=uuid.uuid4(), text='<script>alert("private")</script>')
+        PlaytestComment.objects.create(
+            run=self.base_run, client_id=uuid.uuid4(), text='<script>alert("private")</script>'
+        )
         response = self.client.get(self.route("run"))
         self.assertNotContains(response, '<script>alert("private")</script>')
         self.assertContains(response, "&lt;script&gt;")
 
-
     def test_new_run_arriving_during_summary_does_not_change_selected_run_set(self):
         from unittest.mock import patch
+
         from .ingestion import receive_batch
         from .summaries import observed_summary
+
         self.client.force_login(self.reader)
         body = deepcopy(self.base_body)
-        body.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk),
-                    run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))
+        body.update(
+            collection_id=str(self.round.collection_id),
+            build_id=str(self.build.pk),
+            round_id=str(self.round.pk),
+            run_id=str(uuid.uuid4()),
+            batch_id=str(uuid.uuid4()),
+        )
         inserted = False
+
         def build(run):
             nonlocal inserted
             if not inserted:
                 inserted = True
                 receive_batch(body)
             return observed_summary(run)
+
         with patch("apps.playtests.review.observed_summary", side_effect=build):
             response = self.client.get(self.route("round_export"))
         self.assertEqual(response.status_code, 200)
@@ -255,14 +300,27 @@ class DecisionTests(ReviewFixture):
 
     def test_foreign_or_expired_evidence_and_follow_up_are_rejected(self):
         self.client.force_login(self.reviewer)
-        for changed in ({"evidence_run": self.foreign_run.pk}, {"evidence_run": self.expired.pk},
-                        {"follow_up_build": self.other_build.pk}, {"follow_up_round": self.other_round.pk},
-                        {"follow_up_round": self.round.pk}):
+        for changed in (
+            {"evidence_run": self.foreign_run.pk},
+            {"evidence_run": self.expired.pk},
+            {"follow_up_build": self.other_build.pk},
+            {"follow_up_round": self.other_round.pk},
+            {"follow_up_round": self.round.pk},
+        ):
             with self.subTest(changed=changed):
                 self.assertEqual(self.client.post(self.route(), self.note_data(**changed)).status_code, 400)
         self.assertFalse(PlaytestDecision.objects.exists())
-        note = PlaytestDecision(round=self.round, **{key: value for key, value in self.note_data().items() if key not in ("evidence_run", "follow_up_build", "follow_up_round")}, evidence_run=self.foreign_run)
-        with self.assertRaises(ValidationError): note.save()
+        note = PlaytestDecision(
+            round=self.round,
+            **{
+                key: value
+                for key, value in self.note_data().items()
+                if key not in ("evidence_run", "follow_up_build", "follow_up_round")
+            },
+            evidence_run=self.foreign_run,
+        )
+        with self.assertRaises(ValidationError):
+            note.save()
 
     def test_note_generalization_rejects_identifiers_and_payloads(self):
         self.client.force_login(self.reviewer)

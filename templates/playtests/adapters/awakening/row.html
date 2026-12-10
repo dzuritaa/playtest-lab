@@ -1,0 +1,2 @@
+{% load playtest_tags awakening_tags %}
+<td>{{ report.difficulty|difficulty }}</td><td>{{ report.first_action|action }}</td><td>{{ report.outcome|outcome }}{% if report.telemetry_v3 %}<small>{{ report.reason_label }}</small>{% endif %}</td>

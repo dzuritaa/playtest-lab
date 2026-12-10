@@ -1,12 +1,14 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 
+from .forms import BuildForm
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
 from .permissions import is_operator
 
 
 class OperatorAdmin(admin.ModelAdmin):
     """Standard model permissions alone must never grant Lab administration."""
+
     readonly_fields = ("created_at", "updated_at")
 
     def has_module_permission(self, request):
@@ -51,6 +53,7 @@ class PlaytestMembershipAdmin(OperatorAdmin):
 
 @admin.register(PlaytestBuild)
 class PlaytestBuildAdmin(OperatorAdmin):
+    form = BuildForm
     list_display = ("label", "project", "source_revision", "adapter", "created_at")
     search_fields = ("label", "project__project__title", "source_revision")
     list_select_related = ("project__project__studio",)
@@ -68,8 +71,13 @@ class PlaytestRoundAdmin(OperatorAdmin):
     search_fields = ("label", "build__label", "build__project__project__title")
     list_select_related = ("build__project__project__studio",)
     readonly_fields = OperatorAdmin.readonly_fields + (
-        "collection_id", "opened_at", "closed_at", "collection_revoked_at", "status",
-        "upload_deadline", "accepts_collection",
+        "collection_id",
+        "opened_at",
+        "closed_at",
+        "collection_revoked_at",
+        "status",
+        "upload_deadline",
+        "accepts_collection",
     )
     actions = ("open_rounds", "close_rounds", "revoke_collections")
 

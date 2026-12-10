@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('title', models.CharField(max_length=160)),
                 ('slug', models.SlugField(max_length=80)),
-                ('studio', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='projects', to='alumni.studio')),
+                ('studio', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='projects', to='registry.studio')),
             ],
             options={
                 'ordering': ['title'],

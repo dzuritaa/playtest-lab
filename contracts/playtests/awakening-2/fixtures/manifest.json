@@ -1,0 +1,8 @@
+{
+  "valid_batches": [
+    "threat-answers.json"
+  ],
+  "invalid_batches": [
+    "invalid-discriminator.json"
+  ]
+}

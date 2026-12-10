@@ -1,4 +1,5 @@
 """Contract and receiver checks using exact synthetic Unity sealed bodies."""
+
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -14,7 +15,7 @@ from django.utils import timezone
 from .adapters import get_adapter
 from .adapters.awakening3 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
-from .errors import IngestionError
+from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
 from .tests import LabFixture
 
@@ -49,7 +50,19 @@ class Awakening3ContractTests(SimpleTestCase):
     def test_decisions_and_annual_state_do_not_double_count_spending_or_clock(self):
         report = summary(MANIFEST["synthetic_stream"])
         occult = next(row for row in report["threats"] if row["kind"] == "occult")
-        self.assertEqual(occult, {"kind": "occult", "label": "Amenaza oculta", "spawned": 4, "resolved": 4, "counter": 1, "scatter": 1, "silence": 1, "ignored": 1})
+        self.assertEqual(
+            occult,
+            {
+                "kind": "occult",
+                "label": "Amenaza oculta",
+                "spawned": 4,
+                "resolved": 4,
+                "counter": 1,
+                "scatter": 1,
+                "silence": 1,
+                "ignored": 1,
+            },
+        )
         self.assertEqual(report["snapshots"][0]["game_month"], 12)
         self.assertEqual(report["snapshots"][0]["awareness"], 25)
         self.assertEqual(report["awareness_points"], "12,75.0000")
@@ -87,7 +100,7 @@ class Awakening3ContractTests(SimpleTestCase):
         self.assertEqual(result["awareness_curve"], [{"game_month": 12, "awareness": 35, "samples": 2}])
         self.assertEqual(result["speed_changes"], [{"previous": 0, "new": 2, "count": 2}])
         self.assertEqual(sum(t["ignored"] for t in result["threats"]), 2)
-        html = render_to_string("playtests/_awakening3.html", {"telemetry": result, "cohort": True})
+        html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result, "cohort": True})
         self.assertIn('points="12,65.0000"', html)
         self.assertIn("Ignoradas", html)
         self.assertIn("Mediana", html)
@@ -99,11 +112,16 @@ class Awakening3ContractTests(SimpleTestCase):
         duplicate = deepcopy(snapshot)
         duplicate["sequence"] += 1
         # A separate direct validator check isolates the new month singleton invariant.
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream([(session, snapshot), (session, duplicate)], "partial")
 
     def test_each_finish_reason_and_v3_ruleset_remain_explicit(self):
-        for reason, outcome, month, label in (("awakened", "won", 213, "Victoria"), ("world_awareness", "lost", 213, "Awareness"), ("deadline", "lost", 224, "Plazo"), ("conceded", "lost", 213, "Cierre voluntario")):
+        for reason, outcome, month, label in (
+            ("awakened", "won", 213, "Victoria"),
+            ("world_awareness", "lost", 213, "Awareness"),
+            ("deadline", "lost", 224, "Plazo"),
+            ("conceded", "lost", 213, "Cierre voluntario"),
+        ):
             with self.subTest(reason=reason):
                 b = load("conceded.json")
                 b["events"][-1].update(game_month=month, data={"reason": reason, "outcome": outcome})

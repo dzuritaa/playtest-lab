@@ -1,0 +1,1 @@
+{% load awakening_tags %}{{ report.outcome|outcome }}{% if report.telemetry_v3 %} · {{ report.reason_label }}{% endif %} · {{ report.difficulty|difficulty }} · hasta el mes {{ report.last_month|default_if_none:"desconocido" }}

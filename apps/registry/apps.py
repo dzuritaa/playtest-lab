@@ -1,7 +1,7 @@
 from django.apps import AppConfig
 
 
-class AlumniConfig(AppConfig):
+class RegistryConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
-    name = "apps.alumni"
+    name = "apps.registry"
     verbose_name = "Studios & Games Registry"

@@ -1,32 +1,26 @@
 """Shared offline/runtime contract validation. No Django or database access."""
+
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
+
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts/playtests"
 LIMITS = json.loads((ROOT / "v1/limits.json").read_text())
-SCHEMA = json.loads((ROOT / "v1/batch.schema.json").read_text())
-Draft202012Validator.check_schema(SCHEMA)
-VALIDATOR = Draft202012Validator(SCHEMA)
-LANE_SCHEMA = json.loads((ROOT / "laneheroes-1/batch.schema.json").read_text())
-Draft202012Validator.check_schema(LANE_SCHEMA)
-LANE_VALIDATOR = Draft202012Validator(LANE_SCHEMA)
-AWAKENING_2_SCHEMA = json.loads((ROOT / "awakening-2/batch.schema.json").read_text())
-Draft202012Validator.check_schema(AWAKENING_2_SCHEMA)
-VALIDATORS = {"awakening-1": VALIDATOR, "awakening-2": Draft202012Validator(AWAKENING_2_SCHEMA), "laneheroes-1": LANE_VALIDATOR}
-AWAKENING_3_SCHEMA = json.loads((ROOT / "awakening-3/batch.schema.json").read_text())
-Draft202012Validator.check_schema(AWAKENING_3_SCHEMA)
-VALIDATORS["awakening-3"] = Draft202012Validator(AWAKENING_3_SCHEMA)
-AWAKENING_4_SCHEMA = json.loads((ROOT / "awakening-4/batch.schema.json").read_text())
-Draft202012Validator.check_schema(AWAKENING_4_SCHEMA)
-VALIDATORS["awakening-4"] = Draft202012Validator(AWAKENING_4_SCHEMA)
-AWAKENING_5_SCHEMA = json.loads((ROOT / "awakening-5/batch.schema.json").read_text())
-Draft202012Validator.check_schema(AWAKENING_5_SCHEMA)
-VALIDATORS["awakening-5"] = Draft202012Validator(AWAKENING_5_SCHEMA)
-AWAKENING_6_SCHEMA = json.loads((ROOT / "awakening-6/batch.schema.json").read_text())
-Draft202012Validator.check_schema(AWAKENING_6_SCHEMA)
-VALIDATORS["awakening-6"] = Draft202012Validator(AWAKENING_6_SCHEMA)
+ENVELOPE = json.loads((ROOT / "v1/envelope.schema.json").read_text())
+SCHEMAS = Registry().with_resource(ENVELOPE["$id"], Resource.from_contents(ENVELOPE))
+
+
+@lru_cache(maxsize=64)
+def validator_for(path):
+    schema = json.loads(path.read_text())
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema, registry=SCHEMAS)
+
+
 CLOCK_PARTS = ("simulation_ms", "planning_ms", "background_ms", "excluded_ms")
 
 
@@ -68,21 +62,25 @@ def validate_bytes(raw):
     if len(raw) > LIMITS["max_body_bytes"]:
         raise ValueError("body_too_large")
     try:
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys, parse_constant=reject_constant, parse_float=finite_float)
+        value = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=unique_keys, parse_constant=reject_constant, parse_float=finite_float
+        )
     except (ValueError, UnicodeError, RecursionError):
         raise InvalidJSON("invalid_json") from None
     if isinstance(value, dict) and "schema_version" in value and value["schema_version"] != "1.0":
         raise ValueError("unsupported_version")
     if depth(value) > LIMITS["max_json_depth"]:
         raise ValueError("json_too_deep")
-    from .adapters import get_adapter
-    adapter = get_adapter(value.get("adapter", "awakening-1")) if isinstance(value, dict) else get_adapter("awakening-1")
-    # get_adapter has already rejected an adapter outside the registry.
-    validator = VALIDATORS[value.get("adapter", "awakening-1")] if isinstance(value, dict) else VALIDATOR
+    from .adapters import LEGACY_DEFAULT, descriptor
+
+    if isinstance(value, dict):
+        value.setdefault("adapter", LEGACY_DEFAULT)
+    adapter = descriptor(value.get("adapter", LEGACY_DEFAULT) if isinstance(value, dict) else LEGACY_DEFAULT)
+    validator = validator_for(adapter.schema_path)
     error = next(validator.iter_errors(value), None)
     if error:
         # Report the field path, not the payload or caller-supplied values.
         location = "/".join(str(part) for part in error.absolute_path) or "/"
         raise ValueError(f"schema_invalid at {location} ({error.validator})")
-    adapter.validate_batch(value)
+    adapter.implementation.validate_batch(value)
     return value

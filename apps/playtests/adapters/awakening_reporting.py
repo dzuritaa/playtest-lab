@@ -3,16 +3,55 @@
 Session clocks are cumulative. Totals sum each session's last counters; phase
 allocation uses only adjacent observations. Unattributed time stays explicit.
 """
+
 from collections import Counter
 from statistics import median
 
+from ..errors import ContractViolation
+
 CLOCKS = ("elapsed_ms", "simulation_ms", "planning_ms", "background_ms", "excluded_ms")
-PHASES = {"placing": "Preparación inicial", "playing": "Expansión", "alignment": "Alineación", "awakening": "Rito final"}
+PHASES = {
+    "placing": "Preparación inicial",
+    "playing": "Expansión",
+    "alignment": "Alineación",
+    "awakening": "Rito final",
+}
 DIFFICULTIES = {"easy": "Fácil", "normal": "Normal", "hard": "Difícil"}
-REGIONS = {"north_america": "Norteamérica", "latin_america": "Latinoamérica", "europe": "Europa", "africa": "África", "middle_east": "Medio Oriente", "south_asia": "Asia del Sur", "east_asia": "Asia Oriental", "oceania": "Oceanía"}
-ACTIONS = {"recruit": "Reclutar", "expand": "Expandir", "sacrifice": "Sacrificar", "reveal": "Revelar culto", "hide": "Ocultar culto", "conceal": "Ocultar evidencia", "manifest": "Manifestación", "prepare": "Preparar sitio", "counter": "Obstruir amenaza", "scatter": "Dispersar célula", "silence": "Silenciar testigos", "exploit": "Aprovechar oportunidad", "convert": "Convertir figura", "reveal_figure": "Revelar figura", "bury": "Enterrar el registro", "restore": "Restaurar el sitio"}
+REGIONS = {
+    "north_america": "Norteamérica",
+    "latin_america": "Latinoamérica",
+    "europe": "Europa",
+    "africa": "África",
+    "middle_east": "Medio Oriente",
+    "south_asia": "Asia del Sur",
+    "east_asia": "Asia Oriental",
+    "oceania": "Oceanía",
+}
+ACTIONS = {
+    "recruit": "Reclutar",
+    "expand": "Expandir",
+    "sacrifice": "Sacrificar",
+    "reveal": "Revelar culto",
+    "hide": "Ocultar culto",
+    "conceal": "Ocultar evidencia",
+    "manifest": "Manifestación",
+    "prepare": "Preparar sitio",
+    "counter": "Obstruir amenaza",
+    "scatter": "Dispersar célula",
+    "silence": "Silenciar testigos",
+    "exploit": "Aprovechar oportunidad",
+    "convert": "Convertir figura",
+    "reveal_figure": "Revelar figura",
+    "bury": "Enterrar el registro",
+    "restore": "Restaurar el sitio",
+}
 DOCTRINES = {"recruitment": "Reclutamiento", "infiltration": "Infiltración", "terror": "Terror"}
-OUTCOMES = {"won": "Victoria", "lost": "Derrota", "abandoned": "Abandono explícito", "unfinished": "Sin final confirmado"}
+OUTCOMES = {
+    "won": "Victoria",
+    "lost": "Derrota",
+    "abandoned": "Abandono explícito",
+    "unfinished": "Sin final confirmado",
+}
 
 
 def clock_zero():
@@ -53,7 +92,7 @@ class RunSummary:
     def add(self, session_id, event):
         sequence, kind, phase = event["sequence"], event["type"], event["phase"]
         if sequence <= self.sequence:
-            raise ValueError("Reports require distinct events in ascending sequence")
+            raise ContractViolation("Reports require distinct events in ascending sequence")
         if sequence != self.sequence + 1:
             self.gaps += sequence - self.sequence - 1
             self.prefix = False
@@ -73,17 +112,25 @@ class RunSummary:
         prior_clock = previous["clock"] if previous else clock_zero()
         delta = {key: event["clock"][key] - prior_clock[key] for key in CLOCKS}
         if any(value < 0 for value in delta.values()):
-            raise ValueError("Session clock decreased")
-        allocate = (previous and sequence == previous["sequence"] + 1
-                    and previous["phase"] in PHASES and kind != "capture_gap"
-                    and previous["type"] != "capture_gap")
+            raise ContractViolation("Session clock decreased")
+        allocate = (
+            previous
+            and sequence == previous["sequence"] + 1
+            and previous["phase"] in PHASES
+            and kind != "capture_gap"
+            and previous["type"] != "capture_gap"
+        )
         destination = self.phase_clocks[previous["phase"]] if allocate else self.unattributed
         for key in CLOCKS:
             self.clock[key] += delta[key]
             destination[key] += delta[key]
         self.previous[session_id] = event
         data = event["data"]
-        transitions = {"starting_region_selected": ("placing", "playing"), "phase_changed": ("playing", "alignment"), "awakening_started": ("alignment", "awakening")}
+        transitions = {
+            "starting_region_selected": ("placing", "playing"),
+            "phase_changed": ("playing", "alignment"),
+            "awakening_started": ("alignment", "awakening"),
+        }
         if kind in transitions:
             source, target = transitions[kind]
             if self.prefix and source in self.entered:
@@ -103,10 +150,20 @@ class RunSummary:
             if self.prefix and previous and previous["phase"] in self.entered:
                 self.bounded.add(previous["phase"])
         if kind == "checkpoint_reached":
-            self.checkpoints.append({"checkpoint": data["checkpoint"], "region": data.get("region"), "sequence": sequence, "game_month": event["game_month"]})
+            self.checkpoints.append(
+                {
+                    "checkpoint": data["checkpoint"],
+                    "region": data.get("region"),
+                    "sequence": sequence,
+                    "game_month": event["game_month"],
+                }
+            )
         if "spent" in data:
-            action = (data.get("action") or ("talent:" + data["talent"] if "talent" in data else None)
-                      or ("doctrine:" + data["doctrine"] if "doctrine" in data else "awakening"))
+            action = (
+                data.get("action")
+                or ("talent:" + data["talent"] if "talent" in data else None)
+                or ("doctrine:" + data["doctrine"] if "doctrine" in data else "awakening")
+            )
             row = {"kind": kind, "action": action, "region": data.get("region"), "count": 0, "spent": spent_zero()}
             key = usage_key(row)
             row = self.usage.setdefault(key, row)
@@ -117,17 +174,39 @@ class RunSummary:
 
     def result(self):
         observed_ms = self.clock["simulation_ms"] + self.clock["planning_ms"]
-        return {"coverage": self.coverage, "difficulty": self.difficulty, "seed": self.seed,
-                "starting_region": self.starting_region, "first_action": self.first_action, "doctrine": self.doctrine,
-                "outcome": self.outcome, "reason": self.reason, "clock": self.clock, "observed_ms": observed_ms,
-                "unattributed_clock": self.unattributed, "sessions": len(self.previous), "last_sequence": self.sequence,
-                "last_month": self.last_month, "missing_sequences": self.gaps, "capture_gaps": self.capture_gaps,
-                "complete": self.prefix and self.outcome != "unfinished", "spent": self.spent,
-                "phases": [{"id": phase, "label": label, "clock": self.phase_clocks[phase],
-                            "observed_ms": self.phase_clocks[phase]["simulation_ms"] + self.phase_clocks[phase]["planning_ms"],
-                            "seen": phase in self.phase_seen, "bounded": phase in self.bounded} for phase, label in PHASES.items()],
-                "usage": sorted(self.usage.values(), key=lambda row: (-row["count"], row["action"], row["region"] or "")),
-                "checkpoints": self.checkpoints}
+        return {
+            "coverage": self.coverage,
+            "difficulty": self.difficulty,
+            "seed": self.seed,
+            "starting_region": self.starting_region,
+            "first_action": self.first_action,
+            "doctrine": self.doctrine,
+            "outcome": self.outcome,
+            "reason": self.reason,
+            "clock": self.clock,
+            "observed_ms": observed_ms,
+            "unattributed_clock": self.unattributed,
+            "sessions": len(self.previous),
+            "last_sequence": self.sequence,
+            "last_month": self.last_month,
+            "missing_sequences": self.gaps,
+            "capture_gaps": self.capture_gaps,
+            "complete": self.prefix and self.outcome != "unfinished",
+            "spent": self.spent,
+            "phases": [
+                {
+                    "id": phase,
+                    "label": label,
+                    "clock": self.phase_clocks[phase],
+                    "observed_ms": self.phase_clocks[phase]["simulation_ms"] + self.phase_clocks[phase]["planning_ms"],
+                    "seen": phase in self.phase_seen,
+                    "bounded": phase in self.bounded,
+                }
+                for phase, label in PHASES.items()
+            ],
+            "usage": sorted(self.usage.values(), key=lambda row: (-row["count"], row["action"], row["region"] or "")),
+            "checkpoints": self.checkpoints,
+        }
 
 
 def summarize_run(events, coverage):
@@ -140,12 +219,27 @@ def summarize_run(events, coverage):
 def summarize_cohort(reports):
     reports = list(reports)
     choices = {}
-    for key, labels in (("difficulty", DIFFICULTIES), ("starting_region", REGIONS), ("first_action", ACTIONS), ("doctrine", DOCTRINES)):
+    for key, labels in (
+        ("difficulty", DIFFICULTIES),
+        ("starting_region", REGIONS),
+        ("first_action", ACTIONS),
+        ("doctrine", DOCTRINES),
+    ):
         counts = Counter(report[key] for report in reports)
-        choices[key] = [{"id": value, "label": labels.get(value, "Desconocido"), "count": count,
-                         "percent": round(count / len(reports) * 100)} for value, count in counts.most_common()]
+        choices[key] = [
+            {
+                "id": value,
+                "label": labels.get(value, "Desconocido"),
+                "count": count,
+                "percent": round(count / len(reports) * 100),
+            }
+            for value, count in counts.most_common()
+        ]
     usage = {}
-    phases = [{"id": phase, "label": label, "observed_ms": 0, "runs_observed": 0, "runs_bounded": 0} for phase, label in PHASES.items()]
+    phases = [
+        {"id": phase, "label": label, "observed_ms": 0, "runs_observed": 0, "runs_bounded": 0}
+        for phase, label in PHASES.items()
+    ]
     totals = clock_zero()
     spent = spent_zero()
     for report in reports:
@@ -158,19 +252,40 @@ def summarize_cohort(reports):
             target["runs_observed"] += source["seen"]
             target["runs_bounded"] += source["bounded"]
         for source in report["usage"]:
-            row = usage.setdefault(usage_key(source), {"kind": source["kind"], "action": source["action"], "region": source["region"], "count": 0, "runs": 0, "spent": spent_zero()})
+            row = usage.setdefault(
+                usage_key(source),
+                {
+                    "kind": source["kind"],
+                    "action": source["action"],
+                    "region": source["region"],
+                    "count": 0,
+                    "runs": 0,
+                    "spent": spent_zero(),
+                },
+            )
             row["count"] += source["count"]
             row["runs"] += 1
             for resource in row["spent"]:
                 row["spent"][resource] += source["spent"][resource]
     outcomes = Counter(report["outcome"] for report in reports)
     finished = [report for report in reports if report["outcome"] in ("won", "lost")]
-    return {"runs": len(reports), "testers": len({report["tester_id"] for report in reports}),
-            "outcomes": [{"id": key, "label": label, "count": outcomes[key]} for key, label in OUTCOMES.items()],
-            "finished": len(finished), "unfinished": outcomes["unfinished"], "abandoned": outcomes["abandoned"],
-            "incomplete": sum(not report["complete"] for report in reports),
-            "finished_incomplete": sum(not report["complete"] for report in finished),
-            "finished_median_ms": median(report["observed_ms"] for report in finished) if finished else None,
-            "clock": totals, "spent": spent, "choices": choices, "phases": phases,
-            "unattributed_ms": sum(report["unattributed_clock"]["simulation_ms"] + report["unattributed_clock"]["planning_ms"] for report in reports),
-            "usage": sorted(usage.values(), key=lambda row: (-row["count"], row["action"], row["region"] or ""))}
+    return {
+        "runs": len(reports),
+        "testers": len({report["tester_id"] for report in reports}),
+        "outcomes": [{"id": key, "label": label, "count": outcomes[key]} for key, label in OUTCOMES.items()],
+        "finished": len(finished),
+        "unfinished": outcomes["unfinished"],
+        "abandoned": outcomes["abandoned"],
+        "incomplete": sum(not report["complete"] for report in reports),
+        "finished_incomplete": sum(not report["complete"] for report in finished),
+        "finished_median_ms": median(report["observed_ms"] for report in finished) if finished else None,
+        "clock": totals,
+        "spent": spent,
+        "choices": choices,
+        "phases": phases,
+        "unattributed_ms": sum(
+            report["unattributed_clock"]["simulation_ms"] + report["unattributed_clock"]["planning_ms"]
+            for report in reports
+        ),
+        "usage": sorted(usage.values(), key=lambda row: (-row["count"], row["action"], row["region"] or "")),
+    }

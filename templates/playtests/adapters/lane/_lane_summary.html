@@ -1,4 +1,4 @@
-{% load playtest_tags %}
+{% load playtest_tags lane_tags %}
 <section class="lab-section"><h2>Decisiones observadas en Lane Heroes</h2>
 <dl class="lab-facts"><div><dt>Recorridos identificados</dt><dd>{{ summary.playthroughs }}</dd></div><div><dt>Intercambios realizados</dt><dd>{{ summary.swaps }}</dd></div><div><dt>Intercambios rechazados</dt><dd>{{ summary.blocked_swaps }}</dd></div><div><dt>Ultimates sin objetivo</dt><dd>{{ summary.no_target_ultimates }}</dd></div><div><dt>Cambios de equipo guiados</dt><dd>{{ summary.assisted_equips }}</dd></div><div><dt>Recompensas observadas</dt><dd>{{ summary.rewards }}</dd></div></dl>
 <p>Mediana de juego observado en finalizadas: <strong>{{ summary.finished_median_ms|duration }}</strong> ({{ summary.finished }} partidas; {{ summary.finished_incomplete }} con cobertura incompleta). {{ summary.incomplete }} capturas incompletas o todavía abiertas.</p>

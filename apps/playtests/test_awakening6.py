@@ -1,4 +1,5 @@
 """Alignment-7 contract, durable ingestion and observed Lab summaries."""
+
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -13,7 +14,7 @@ from django.utils import timezone
 from .adapters import get_adapter
 from .adapters.awakening6 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
-from .errors import IngestionError
+from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
 from .tests import LabFixture
 
@@ -26,8 +27,12 @@ def load(name):
 
 
 def stream(names=None):
-    return [(batch["session_id"], event) for name in names or MANIFEST["synthetic_stream"]
-            for batch in [load(name)] for event in batch["events"]]
+    return [
+        (batch["session_id"], event)
+        for name in names or MANIFEST["synthetic_stream"]
+        for batch in [load(name)]
+        for event in batch["events"]
+    ]
 
 
 def summary(items=None, coverage="from_start"):
@@ -66,11 +71,14 @@ class Awakening6ContractTests(SimpleTestCase):
     def test_latest_cumulative_yields_are_not_summed_between_snapshots(self):
         report = summary()
         self.assertTrue(report["complete"])
-        self.assertEqual(report["talent_yields"], [
-            {"talent": "congregation", "value": 15.5, "game_month": 216},
-            {"talent": "hidden_hand", "value": 0, "game_month": 216},
-            {"talent": "world_forgets", "value": 25, "game_month": 216},
-        ])
+        self.assertEqual(
+            report["talent_yields"],
+            [
+                {"talent": "congregation", "value": 15.5, "game_month": 216},
+                {"talent": "hidden_hand", "value": 0, "game_month": 216},
+                {"talent": "world_forgets", "value": 25, "game_month": 216},
+            ],
+        )
         self.assertEqual(report["spent"], {"influence": 402.5, "dread": 55, "followers": 24})
         self.assertEqual(next(r for r in report["usage"] if r["action"] == "awakening")["count"], 1)
         self.assertEqual((report["bury_count"], report["restore_count"], report["cornered_count"]), (1, 1, 1))
@@ -80,7 +88,9 @@ class Awakening6ContractTests(SimpleTestCase):
         report = summary()
         self.assertEqual(report["capstone_invocations"][0]["game_month"], 205)
         self.assertEqual(report["capstone_invocations"][0]["threats_cancelled"], 2)
-        self.assertEqual((report["rite_observed_months"], report["rite_halted_count"], report["rite_required"]), (4, 2, 12))
+        self.assertEqual(
+            (report["rite_observed_months"], report["rite_halted_count"], report["rite_required"]), (4, 2, 12)
+        )
         self.assertEqual([r["game_month"] for r in report["rite_halted_months"]], [206, 207])
         self.assertEqual([r["months"] for r in report["rite_blocker_causes"]], [2, 1, 1, 1, 0])
         self.assertEqual(report["rite_sacrifices_advanced"], 1)
@@ -100,15 +110,20 @@ class Awakening6ContractTests(SimpleTestCase):
         self.assertEqual(rite["capstone_invocations"][0]["talent"], "future_capstone_6")
 
     def test_cohort_uses_one_latest_sample_per_talent_and_partida(self):
-        reports = [{**summary(), "tester_id": "a"},
-                   {**summary(stream(["partial.json"]), "partial"), "tester_id": "b"}]
+        reports = [{**summary(), "tester_id": "a"}, {**summary(stream(["partial.json"]), "partial"), "tester_id": "b"}]
         result = summarize_cohort(reports)
-        self.assertEqual(result["capstones"], [{"talent": "world_forgets", "count": 1, "median_month": 205, "months": [205]}])
-        self.assertEqual(result["talent_yields"][0], {"talent": "congregation", "samples": 2, "total": 20.5, "median": 10.25})
+        self.assertEqual(
+            result["capstones"], [{"talent": "world_forgets", "count": 1, "median_month": 205, "months": [205]}]
+        )
+        self.assertEqual(
+            result["talent_yields"][0], {"talent": "congregation", "samples": 2, "total": 20.5, "median": 10.25}
+        )
         self.assertEqual((result["rite_halted_count"], result["rite_observed_months"]), (2, 4))
         self.assertEqual(summarize_cohort([])["talent_yields"], [])
         for report, cohort in ((reports[0], False), (result, True)):
-            html = render_to_string("playtests/_awakening5.html", {"telemetry": report, "cohort": cohort})
+            html = render_to_string(
+                "playtests/adapters/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
+            )
             for text in ("Remates invocados", "Rito detenido", "Rendimiento por talento", "world_forgets"):
                 self.assertIn(text, html)
 
@@ -128,8 +143,7 @@ class Awakening6ContractTests(SimpleTestCase):
     def test_cohort_weights_regional_observations_and_preserves_unknowns(self):
         partial_items = deepcopy(stream(["partial.json"]))
         partial_items[-1][1]["data"].update(madness={"africa": 100}, madness_dread=5, quickened_sites=1)
-        reports = [{**summary(), "tester_id": "a"},
-                   {**summary(partial_items, "partial"), "tester_id": "b"}]
+        reports = [{**summary(), "tester_id": "a"}, {**summary(partial_items, "partial"), "tester_id": "b"}]
         cohort = summarize_cohort(reports)
         self.assertEqual(cohort["madness_mean"], 53.125)
         self.assertEqual(cohort["madness_samples"], 16)
@@ -148,7 +162,7 @@ class Awakening6ContractTests(SimpleTestCase):
         self.assertIsNone(empty_regions["madness_max"])
         self.assertEqual(empty_regions["madness_dread_approx"], 0)
         self.assertEqual(empty_regions["quickened_sites_max"], 0)
-        html = render_to_string("playtests/_awakening6.html", {"telemetry": empty})
+        html = render_to_string("playtests/adapters/awakening/_awakening6.html", {"telemetry": empty})
         self.assertIn("Sin datos", html)
         self.assertNotIn("None", html)
 
@@ -170,15 +184,22 @@ class Awakening6ContractTests(SimpleTestCase):
         for response in ("counter", "silence"):
             for months in (0, 24):
                 batch = load("batch-02.json")
-                next(e for e in batch["events"] if e["type"] == "threat_resolved" and e["data"]["response"] == response)["data"]["grace_months"] = months
+                next(
+                    e for e in batch["events"] if e["type"] == "threat_resolved" and e["data"]["response"] == response
+                )["data"]["grace_months"] = months
                 validate_bytes(compact(batch))
         for value in (-1, 100.1, True, "50", None):
             batch = load("batch-01.json")
             next(e for e in batch["events"] if e["type"] == "action_performed")["data"]["madness_after"] = value
             with self.subTest(madness_after=value), self.assertRaises(ValueError):
                 validate_bytes(compact(batch))
-        for key, value in (("madness", []), ("madness", None), ("madness_dread", True),
-                           ("quickened_sites", -1), ("quickened_sites", True)):
+        for key, value in (
+            ("madness", []),
+            ("madness", None),
+            ("madness_dread", True),
+            ("quickened_sites", -1),
+            ("quickened_sites", True),
+        ):
             batch = load("batch-01.json")
             next(e for e in batch["events"] if e["type"] == "month_snapshot")["data"][key] = value
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
@@ -186,19 +207,29 @@ class Awakening6ContractTests(SimpleTestCase):
 
     def test_madness_and_grace_render_in_run_and_cohort(self):
         for report, cohort in ((summary(), False), (summarize_cohort([{**summary(), "tester_id": "a"}]), True)):
-            html = render_to_string("playtests/_awakening6.html", {"telemetry": report, "cohort": cohort})
-            for text in ("Madness media observada", "Madness máxima observada", "Dread de Madness acumulado (aproximación)",
-                         "Máximo de sitios acelerados", "Respiros otorgados observados", "10 meses concedidos"):
+            html = render_to_string(
+                "playtests/adapters/awakening/_awakening6.html", {"telemetry": report, "cohort": cohort}
+            )
+            for text in (
+                "Madness media observada",
+                "Madness máxima observada",
+                "Dread de Madness acumulado (aproximación)",
+                "Máximo de sitios acelerados",
+                "Respiros otorgados observados",
+                "10 meses concedidos",
+            ):
                 self.assertIn(text, html)
         # Historical adapters never acquire v6 labels or fabricated values.
-        self.assertEqual(render_to_string("playtests/_awakening6.html", {"telemetry": {}}).strip(), "")
+        self.assertEqual(
+            render_to_string("playtests/adapters/awakening/_awakening6.html", {"telemetry": {}}).strip(), ""
+        )
 
     def test_duplicate_invocations_and_months_conflict_even_across_gaps(self):
         for kind in ("capstone_invoked", "rite_month"):
             sid, event = next((sid, deepcopy(e)) for sid, e in stream() if e["type"] == kind)
             duplicate = deepcopy(event)
             duplicate["sequence"] += 2
-            with self.subTest(kind=kind), self.assertRaises(IngestionError):
+            with self.subTest(kind=kind), self.assertRaises(ContractViolation):
                 validate_stream([(sid, event), (sid, duplicate)], "partial")
 
     def test_rite_limit_and_fixed_duration_apply_across_batches(self):
@@ -209,24 +240,24 @@ class Awakening6ContractTests(SimpleTestCase):
             event.update(sequence=index + 10, game_month=index + 1)
             items.append((sid, event))
         self.assertTrue(validate_stream(items[:24], "partial"))
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream(items, "partial")
         items[1][1]["data"]["required"] = 8
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream(items[:2], "partial")
 
     def test_ownership_is_checked_only_when_observable(self):
         items = deepcopy(stream())
         invocation = next(e for _, e in items if e["type"] == "capstone_invoked")
         invocation["data"]["talent"] = "future_capstone_6"
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream(items, "from_start")
         # Without the missing prefix this observation is valid, not a fabricated purchase.
         self.assertTrue(validate_stream(items[18:], "from_start"))
         items = deepcopy(stream())
         snapshot = next(e for _, e in items if e["type"] == "month_snapshot" and e["data"]["talents"] == 2)
         snapshot["data"]["yields"] = {"hidden_hand": 0, "unknown_talent": 1}
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream(items, "from_start")
 
     def test_adapter_pairing_keeps_history_and_uses_open_talent_ids(self):
@@ -245,7 +276,7 @@ class Awakening6ContractTests(SimpleTestCase):
         later = deepcopy(snapshot)
         later.update(sequence=4, game_month=84)
         later["data"]["yields"] = {"congregation": 6, "unknown_talent": 0}
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream([*items, (sid, later)], "partial")
 
 
@@ -261,7 +292,9 @@ class Awakening6ReceiverTests(LabFixture):
 
     def send(self, name):
         batch = load(name)
-        batch.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        batch.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
         return self.client.post("/api/playtests/v1/batches/", compact(batch), content_type="application/json")
 
     def test_out_of_order_ingestion_persisted_summary_views_export_and_idempotency(self):
@@ -278,20 +311,38 @@ class Awakening6ReceiverTests(LabFixture):
         self.assertEqual(self.send("batch-03.json").status_code, 200)
         self.assertEqual(PlaytestEvent.objects.count(), count)
         self.client.force_login(self.reader)
-        for name, args in (("run", [self.lab.pk, self.round.pk, run.pk]), ("review_round", [self.lab.pk, self.round.pk])):
+        for name, args in (
+            ("run", [self.lab.pk, self.round.pk, run.pk]),
+            ("review_round", [self.lab.pk, self.round.pk]),
+        ):
             response = self.client.get(reverse("playtests:" + name, args=args))
-            for text in ("Remates invocados", "Rito detenido", "Rendimiento por talento", "world_forgets", "Madness y respiros", "10 meses concedidos"):
+            for text in (
+                "Remates invocados",
+                "Rito detenido",
+                "Rendimiento por talento",
+                "world_forgets",
+                "Madness y respiros",
+                "10 meses concedidos",
+            ):
                 self.assertContains(response, text)
             self.assertNotContains(response, "Doctrina")
         response = self.client.get(reverse("playtests:run_export", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, '"telemetry_v6": true')
-        self.assertContains(response, '"madness_mean": 50.0')
-        self.assertContains(response, '"grace_months_total": 10')
+        exported = response.json()
+        self.assertTrue(exported["summary"]["telemetry_v6"])
+        self.assertEqual(exported["summary"]["madness_mean"], 50.0)
+        self.assertEqual(exported["summary"]["grace_months_total"], 10)
 
     def test_invalid_payload_does_not_persist_a_run(self):
-        for name in ("missing-yields.json", "negative-madness.json", "unknown-madness-region.json",
-                     "madness-after-on-recruit.json", "grace-on-scatter.json", "grace-on-ignored.json",
-                     "negative-madness-dread.json", "wrong-ruleset.json"):
+        for name in (
+            "missing-yields.json",
+            "negative-madness.json",
+            "unknown-madness-region.json",
+            "madness-after-on-recruit.json",
+            "grace-on-scatter.json",
+            "grace-on-ignored.json",
+            "negative-madness-dread.json",
+            "wrong-ruleset.json",
+        ):
             with self.subTest(name=name):
                 self.assertEqual(self.send(name).status_code, 422)
                 self.assertFalse(PlaytestRun.objects.exists())

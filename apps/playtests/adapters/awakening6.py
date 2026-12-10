@@ -1,4 +1,5 @@
 """Observed regional Madness, annual Dread samples and granted threat grace."""
+
 from . import awakening5
 
 SUMMARY_VERSION = "awakening-6:1"
@@ -35,8 +36,10 @@ def summarize_cohort(reports):
     reports = list(reports)
     result = awakening5.summarize_cohort(reports)
     # Weight each received regional value equally, rather than each run mean.
-    result.update(madness_metrics(
-        (row for report in reports for row in report["snapshots"]),
-        (row for report in reports for row in report["threat_decisions"]),
-    ))
+    result.update(
+        madness_metrics(
+            (row for report in reports for row in report["snapshots"]),
+            (row for report in reports for row in report["threat_decisions"]),
+        )
+    )
     return result

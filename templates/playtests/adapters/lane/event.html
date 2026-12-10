@@ -1,0 +1,3 @@
+{% load playtest_tags lane_tags %}
+<div class="lab-timeline-meta">#{{ entry.sequence }} · {{ entry.payload.type|lane_event_label }} · {{ entry.payload.phase|lane_phase }} · Sesión {{ entry.session.client_id|stringformat:"s"|slice:":8" }}</div><h3>{{ entry.payload|lane_event_title }}</h3>
+<details><summary>Detalle observado</summary><pre>{{ entry.payload.data|detail }}</pre></details>

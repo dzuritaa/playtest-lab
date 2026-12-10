@@ -1,0 +1,330 @@
+{
+  "envelope_version": "1.0",
+  "legacy_default": "awakening-1",
+  "adapters": {
+    "awakening-1": {
+      "label": "Awakening 1",
+      "module": "apps.playtests.adapters.awakening",
+      "schema": "v1/batch.schema.json",
+      "fixtures": "v1/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-1",
+        "alignment-2"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "awakening-2": {
+      "label": "Awakening 2",
+      "module": "apps.playtests.adapters.awakening",
+      "schema": "awakening-2/batch.schema.json",
+      "fixtures": "awakening-2/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-3"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "awakening-3": {
+      "label": "Awakening 3",
+      "module": "apps.playtests.adapters.awakening3",
+      "schema": "awakening-3/batch.schema.json",
+      "fixtures": "awakening-3/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-3",
+        "alignment-4"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "awakening-4": {
+      "label": "Awakening 4",
+      "module": "apps.playtests.adapters.awakening4",
+      "schema": "awakening-4/batch.schema.json",
+      "fixtures": "awakening-4/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-5"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "awakening-5": {
+      "label": "Awakening 5",
+      "module": "apps.playtests.adapters.awakening5",
+      "schema": "awakening-5/batch.schema.json",
+      "fixtures": "awakening-5/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-6"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "awakening-6": {
+      "label": "Awakening 6",
+      "module": "apps.playtests.adapters.awakening6",
+      "schema": "awakening-6/batch.schema.json",
+      "fixtures": "awakening-6/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-7"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "playtests/adapters/awakening/cohort.html",
+        "run_template": "playtests/adapters/awakening/run.html",
+        "timeline_template": "playtests/adapters/awakening/event.html",
+        "row_template": "playtests/adapters/awakening/row.html",
+        "run_heading_template": "playtests/adapters/awakening/heading.html"
+      },
+      "labels": [
+        "Dificultad",
+        "Primer poder"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Dificultad",
+          "choices": [
+            [
+              "",
+              "Todas"
+            ],
+            [
+              "easy",
+              "Fácil"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Difícil"
+            ],
+            [
+              "unknown",
+              "Desconocida"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ]
+    },
+    "laneheroes-1": {
+      "label": "Laneheroes 1",
+      "module": "apps.playtests.adapters.laneheroes",
+      "schema": "laneheroes-1/batch.schema.json",
+      "fixtures": "laneheroes-1/fixtures/manifest.json",
+      "rulesets": [
+        "prototype-1"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "playtests/adapters/lane/cohort.html",
+        "run_template": "playtests/adapters/lane/run.html",
+        "timeline_template": "playtests/adapters/lane/event.html",
+        "row_template": "playtests/adapters/lane/row.html",
+        "run_heading_template": "playtests/adapters/lane/heading.html"
+      },
+      "labels": [
+        "Intento",
+        "Intercambios"
+      ],
+      "filters": []
+    }
+  }
+}

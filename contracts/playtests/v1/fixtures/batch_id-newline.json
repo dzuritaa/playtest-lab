@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "adapter": "awakening-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-00000000000b",
+  "session_id": "00000000-0000-4000-8000-000000000015",
+  "batch_id": "00000000-0000-4000-8000-00000000001f\n",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003e9",
+      "sequence": 1,
+      "type": "run_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "rlyeh",
+        "ruleset": "alignment-1"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ea",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "new"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003eb",
+      "sequence": 3,
+      "type": "starting_region_selected",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 5000,
+        "simulation_ms": 0,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ec",
+      "sequence": 4,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 6000,
+        "simulation_ms": 0,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "expand",
+        "region": "latin_america",
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ed",
+      "sequence": 5,
+      "type": "time_checkpoint",
+      "phase": "playing",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 20000,
+        "simulation_ms": 14000,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "reason": "before_save"
+      }
+    }
+  ]
+}

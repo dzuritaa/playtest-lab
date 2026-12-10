@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playtest-lab:envelope:1.0",
+  "title": "Playtest Lab envelope v1.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "collection_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "build_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "round_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "tester_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "session_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "batch_id": {
+      "$ref": "#/$defs/uuid_v4"
+    },
+    "participation_version": {
+      "const": "playtests-v1"
+    },
+    "coverage": {
+      "enum": [
+        "from_start",
+        "partial"
+      ]
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comment_id",
+        "text"
+      ],
+      "properties": {
+        "comment_id": {
+          "$ref": "#/$defs/uuid_v4"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64
+    }
+  },
+  "required": [
+    "schema_version",
+    "collection_id",
+    "build_id",
+    "round_id",
+    "tester_id",
+    "run_id",
+    "session_id",
+    "batch_id",
+    "participation_version",
+    "coverage",
+    "events"
+  ],
+  "$defs": {
+    "uuid_v4": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "maxLength": 36
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "simulation_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "planning_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "background_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        },
+        "excluded_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800000
+        }
+      },
+      "required": [
+        "elapsed_ms",
+        "simulation_ms",
+        "planning_ms",
+        "background_ms",
+        "excluded_ms"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/uuid_v4"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "clock": {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/clock"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "clock",
+        "data"
+      ]
+    },
+    "session_started": {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "session_started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "new",
+                  "resume",
+                  "partial"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        }
+      }
+    },
+    "capture_gap": {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "capture_gap"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "queue_full",
+                  "storage_unavailable",
+                  "session_conflict",
+                  "unknown_time",
+                  "expired_queue"
+                ]
+              },
+              "missing_events": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 20000
+              }
+            },
+            "required": [
+              "reason",
+              "missing_events"
+            ]
+          }
+        }
+      }
+    },
+    "run_abandoned": {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "run_abandoned"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "valid_batches": [],
+  "invalid_batches": [
+    "invalid-discriminator.json"
+  ],
+  "valid_streams": [
+    "native-stream.json",
+    "two-battles.json"
+  ]
+}

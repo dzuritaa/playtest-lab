@@ -4,7 +4,7 @@
 # ///
 """Offline contract checker; no Django setup, network calls, database or receiver.
 
-Examples (from gtc-web):
+Examples (from the repository root):
   uv run --script contracts/playtests/validate.py --self-test
   uv run --script contracts/playtests/validate.py --json contracts/playtests/v1/fixtures/new-run.json
 Exit codes: 0 valid, 1 rejected input/self-test failure, 2 usage/dependency error.
@@ -72,14 +72,16 @@ def self_test():
     case("action-before-placement", lambda x: x["events"][3].update(phase="placing"))
     case("comment-too-long", lambda x: x.update(comment={"comment_id": x["batch_id"], "text": "x" * 1001}))
     case("comment-without-id", lambda x: x.update(comment={"text": "example"}))
-    mutations.extend([
-        ("duplicate-json-key", b'{"schema_version":"1.0","schema_version":"1.0"}'),
-        ("non-finite", b'{"value":NaN}'),
-        ("invalid-utf8", b'\xff'),
-        ("invalid-json", b'{'),
-        ("oversized-body", b' ' * (LIMITS["max_body_bytes"] + 1)),
-        ("too-deep", b'[' * 13 + b'0' + b']' * 13),
-    ])
+    mutations.extend(
+        [
+            ("duplicate-json-key", b'{"schema_version":"1.0","schema_version":"1.0"}'),
+            ("non-finite", b'{"value":NaN}'),
+            ("invalid-utf8", b"\xff"),
+            ("invalid-json", b"{"),
+            ("oversized-body", b" " * (LIMITS["max_body_bytes"] + 1)),
+            ("too-deep", b"[" * 13 + b"0" + b"]" * 13),
+        ]
+    )
     for name, raw in mutations:
         try:
             validate_bytes(raw)
@@ -88,87 +90,111 @@ def self_test():
         else:
             raise AssertionError(f"Invalid input accepted: {name}")
     # Keep the new adapter's committed Unity exports and rejection fixtures executable.
-    v3 = ROOT / "awakening-3/fixtures"
-    v3_manifest = json.loads((v3 / "manifest.json").read_text())
-    for name in v3_manifest["valid_batches"]:
-        validate_file(v3 / name)
-    for name in v3_manifest["invalid_batches"]:
-        try:
-            validate_file(v3 / name)
-        except ValueError:
-            rejected += 1
-        else:
-            raise AssertionError(f"Invalid awakening-3 input accepted: {name}")
     v4 = ROOT / "awakening-4/fixtures"
     v4_manifest = json.loads((v4 / "manifest.json").read_text())
-    for name in v4_manifest["valid_batches"]:
-        validate_file(v4 / name)
-    for name in v4_manifest["invalid_batches"]:
-        try:
-            validate_file(v4 / name)
-        except ValueError:
-            rejected += 1
-        else:
-            raise AssertionError(f"Invalid awakening-4 input accepted: {name}")
     from apps.playtests.adapters.awakening4 import validate_stream
+
     v4_batches = [validate_file(v4 / name) for name in v4_manifest["synthetic_stream"]]
     validate_stream([(batch["session_id"], event) for batch in v4_batches for event in batch["events"]], "from_start")
     for engine in v4_manifest.get("engine_streams", []):
         exports = [validate_file(v4 / name) for name in engine["batches"]]
-        assert not validate_stream([(batch["session_id"], event) for batch in exports for event in batch["events"]], engine["coverage"])
+        assert not validate_stream(
+            [(batch["session_id"], event) for batch in exports for event in batch["events"]], engine["coverage"]
+        )
     v5 = ROOT / "awakening-5/fixtures"
     v5_manifest = json.loads((v5 / "manifest.json").read_text())
-    for name in v5_manifest["valid_batches"]:
-        validate_file(v5 / name)
-    for name in v5_manifest["invalid_batches"]:
-        try:
-            validate_file(v5 / name)
-        except ValueError:
-            rejected += 1
-        else:
-            raise AssertionError(f"Invalid awakening-5 input accepted: {name}")
     from apps.playtests.adapters.awakening5 import validate_stream as validate_v5_stream
-    for stream in [{"batches": v5_manifest["synthetic_stream"], "coverage": "from_start"}, *v5_manifest["partial_streams"], *v5_manifest.get("engine_streams", [])]:
+
+    for stream in [
+        {"batches": v5_manifest["synthetic_stream"], "coverage": "from_start"},
+        *v5_manifest["partial_streams"],
+        *v5_manifest.get("engine_streams", []),
+    ]:
         bodies = [validate_file(v5 / name) for name in stream["batches"]]
-        assert not validate_v5_stream([(body["session_id"], event) for body in bodies for event in body["events"]], stream["coverage"])
+        assert not validate_v5_stream(
+            [(body["session_id"], event) for body in bodies for event in body["events"]], stream["coverage"]
+        )
     v6 = ROOT / "awakening-6/fixtures"
     v6_manifest = json.loads((v6 / "manifest.json").read_text())
-    for name in v6_manifest["valid_batches"]:
-        validate_file(v6 / name)
-    for name in v6_manifest["invalid_batches"]:
-        try:
-            validate_file(v6 / name)
-        except ValueError:
-            rejected += 1
-        else:
-            raise AssertionError(f"Invalid awakening-6 input accepted: {name}")
     from apps.playtests.adapters.awakening6 import validate_stream as validate_v6_stream
-    for stream in [{"batches": v6_manifest["synthetic_stream"], "coverage": "from_start"}, *v6_manifest["partial_streams"], *v6_manifest.get("engine_streams", [])]:
+
+    for stream in [
+        {"batches": v6_manifest["synthetic_stream"], "coverage": "from_start"},
+        *v6_manifest["partial_streams"],
+        *v6_manifest.get("engine_streams", []),
+    ]:
         bodies = [validate_file(v6 / name) for name in stream["batches"]]
-        assert not validate_v6_stream([(body["session_id"], event) for body in bodies for event in body["events"]], stream["coverage"])
+        assert not validate_v6_stream(
+            [(body["session_id"], event) for body in bodies for event in body["events"]], stream["coverage"]
+        )
     # Check known timing/choices across two sessions. This is not a receiver simulation.
     batches = [validate_file(fixtures / name) for name in manifest["ordered_stream"]]
     events = [event for batch in batches for event in batch["events"]]
     assert [event["sequence"] for event in events] == list(range(1, 11))
-    spent = {key: sum(event["data"].get("spent", {}).get(key, 0) for event in events) for key in ("influence", "dread", "followers")}
+    spent = {
+        key: sum(event["data"].get("spent", {}).get(key, 0) for event in events)
+        for key in ("influence", "dread", "followers")
+    }
     clocks = [batch["events"][-1]["clock"] for batch in batches]
     observed = {
         "distinct_runs": len({b["run_id"] for b in batches}),
-        "distinct_sessions": len({b["session_id"] for b in batches}), "events": len(events),
-        "difficulty": events[0]["data"]["difficulty"], "initial_region": events[2]["data"]["region"],
+        "distinct_sessions": len({b["session_id"] for b in batches}),
+        "events": len(events),
+        "difficulty": events[0]["data"]["difficulty"],
+        "initial_region": events[2]["data"]["region"],
         "first_action": next(e["data"]["action"] for e in events if e["type"] == "action_performed"),
-        "spent": spent, "simulation_ms": sum(c["simulation_ms"] for c in clocks),
+        "spent": spent,
+        "simulation_ms": sum(c["simulation_ms"] for c in clocks),
         "planning_ms": sum(c["planning_ms"] for c in clocks),
         "foreground_ms": sum(c["simulation_ms"] + c["planning_ms"] for c in clocks),
-        "background_ms": sum(c["background_ms"] for c in clocks), "result": events[-1]["data"]["reason"],
+        "background_ms": sum(c["background_ms"] for c in clocks),
+        "result": events[-1]["data"]["reason"],
     }
     assert observed == manifest["expected_stream"], "Known stream totals changed"
     reference = manifest["reference_stream"]
     source_events = [e for name in reference["batches"] for e in validate_file(fixtures / name)["events"]]
-    reference_spent = {key: sum(e["data"].get("spent", {}).get(key, 0) for e in source_events) for key in ("influence", "dread", "followers")}
+    reference_spent = {
+        key: sum(e["data"].get("spent", {}).get(key, 0) for e in source_events)
+        for key in ("influence", "dread", "followers")
+    }
     assert reference_spent == reference["expected_spent"], "Reference spending disagrees with actual engine export"
     assert source_events[-1]["data"]["outcome"] == reference["expected_result"]
-    return {"valid_batches": len(manifest["valid_batches"]) + len(v3_manifest["valid_batches"]) + len(v4_manifest["valid_batches"]) + len(v5_manifest["valid_batches"]) + len(v6_manifest["valid_batches"]), "rejected_cases": rejected, "known_stream": "passed", "engine_reference": "passed", "awakening_5_streams": "passed", "awakening_6_streams": "passed"}
+    from apps.playtests.adapters import ADAPTERS
+
+    valid_count = 0
+    for name, adapter in ADAPTERS.items():
+        fixture_manifest = json.loads(adapter.fixtures_path.read_text())
+        for filename in fixture_manifest["valid_batches"]:
+            validate_file(adapter.fixtures_path.parent / filename)
+            valid_count += 1
+        for filename in fixture_manifest.get("valid_streams", []):
+            batches = json.loads((adapter.fixtures_path.parent / filename).read_text())
+            for batch in batches:
+                validate_bytes(compact(batch))
+                valid_count += 1
+            grouped = {}
+            for batch in batches:
+                grouped.setdefault((batch["run_id"], batch["coverage"]), []).extend(
+                    (batch["session_id"], event) for event in batch["events"]
+                )
+            for (_, coverage), items in grouped.items():
+                adapter.implementation.validate_stream(items, coverage)
+        for filename in fixture_manifest.get("invalid_batches", []):
+            try:
+                validate_file(adapter.fixtures_path.parent / filename)
+            except ValueError:
+                rejected += 1
+            else:
+                raise AssertionError(f"Invalid {name} input accepted: {filename}")
+    return {
+        "valid_batches": valid_count,
+        "rejected_cases": rejected,
+        "adapters": list(ADAPTERS),
+        "known_stream": "passed",
+        "engine_reference": "passed",
+        "awakening_5_streams": "passed",
+        "awakening_6_streams": "passed",
+    }
 
 
 def main():
