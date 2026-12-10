@@ -25,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Moved `/healthz/` and `/readyz/` to `apps/playtests/health.py` (breaking the `apps.core` -> `apps.playtests` import cycle) and fixed `/readyz/` to return bounded `503` on database outage and require a fresh purge heartbeat.
 - Reordered receiver admission so malformed payloads, invalid adapters/UUIDs, and unknown `collection_id` values fail with `4xx` before touching the global rate circuit breaker.
 - Replaced model `choices` on `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` with registry validation in `clean()`.
-- Switched round listings to SQL pagination, bounded cohort aggregation (`COHORT_LIMIT = 1000`), and chunked streaming JSON exports (`StreamingHttpResponse`).
+- Switched round listings to SQL pagination, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), and chunked streaming JSON exports (`StreamingHttpResponse`).
 - Updated adapters to raise transport-agnostic `ContractViolation` instead of HTTP status errors.
 - One full-replay implementation shared by ingestion fallback, `import_playtest_config` and `rebuild_playtest_summaries`; summary and state histories are bounded with exact counters.
 - `/readyz/` and `playtest_status --check` keep checking the purge heartbeat whenever stored runs or testers exist, even with collection disabled.

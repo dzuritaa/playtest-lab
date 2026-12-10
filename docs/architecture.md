@@ -24,7 +24,7 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, and `PlaytestTrafficHour`. |
 | `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
 | `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
-| `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`COHORT_LIMIT = 1000`), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
+| `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
 | `apps/playtests/views.py` | Private configuration JSON endpoints (`/playtests/projects/...`). |
 | `apps/playtests/reporting.py` | Pure adapter-dispatch facade (`summarize_for`, `cohort_for`) with no game vocabulary. |
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
@@ -86,7 +86,7 @@ Browser (authenticated session cookie)
            and PlaytestRun.objects.visible_to(user) (excludes unassigned projects & expired runs)
         3. Adapter dispatch via adapters.descriptor(round_.build.adapter)
            - Filter form fields from adapter.filter_fields
-           - Cohort summary bounded to COHORT_LIMIT (1000 most recent runs)
+           - Cohort summary bounded to `cohort_limit` (1000 most recent runs)
            - Run table paginated in SQL (50 per page); never scans PlaytestEvent rows on GET
            - Stale summaries reported explicitly instead of replaying events on GET
            - Exports use StreamingHttpResponse (chunked iterator across all matching runs/events)
