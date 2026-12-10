@@ -304,6 +304,10 @@ See [deploy/README.md](../deploy/README.md#3-postgresql-backup-and-restore) for 
 
 If you are migrating an existing deployment or live game client from `gtc-web`, follow [docs/upgrading-from-gtc-web.md](upgrading-from-gtc-web.md) instead of running `migrate` against a `gtc-web` dump.
 
+### Dependency and base-image updates
+
+Dependency, GitHub Actions, and Docker base-image updates are performed manually on demand (automated Dependabot pull requests are disabled). When updating dependencies, refresh `uv.lock` (`uv lock --upgrade`), pin new base-image digests in `Dockerfile`, and run the full verification suite including `pip-audit` (see [CONTRIBUTING.md](../CONTRIBUTING.md#4-lint-formatting-type-checking-and-dependency-audit)).
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |

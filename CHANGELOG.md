@@ -41,9 +41,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Summary rebuild failures:** permanently failing runs are marked (`rebuild_failed_at`, `rebuild_error`), skipped by scheduled passes and retried with `--retry-failed`; `playtest_status` and Prometheus report `summaries_failed_rebuild`.
 - **External adapter registries:** `PLAYTESTS_ADAPTER_REGISTRIES` accepts JSON paths or modules exporting `REGISTRY_PATH`, merged with the built-in registry; duplicates and invalid entries fail as `playtests.E011`. The offline validator and `scripts/i18n.py` accept repeatable `--registry`.
 - Adapters may implement `ruleset_of(event)` to pin a ruleset per event; the default is no event-level pinning.
-- **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, Dependabot config, and Ruff `PIE`/`RET` rules.
+- **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, and Ruff `PIE`/`RET` rules.
 
 ### Changed
+- Dependency, GitHub Actions, and Docker base-image updates are managed manually on demand (removed `.github/dependabot.yml`; CI continues to enforce `pip-audit` against `uv.lock`).
 - HSTS subdomain coverage and preload now default to false and require explicit operator opt-in; CI enables both for deployment checks. Compose supports `PLAYTEST_LAB_IMAGE_TAG` (default `local`).
 - Nginx protects private/probe paths with or without trailing slashes and applies ingestion limits/log suppression to the whole `/api/playtests` prefix.
 - Project round listings are paginated while preserving the build filter. Ingestion and retention share calendar-month expiry arithmetic with existing import names preserved.
@@ -75,7 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Scheduled purge isolates projects: a failing project is skipped for the rest of the pass and readiness still fails closed.
 - The reference nginx config returns exact-origin CORS headers on its own 413/429/502/503/504 responses, so browser clients can read the status and retry.
 - The Compose maintenance loop carries the rebuild cursor across passes and logs each failing command with its exit code.
-- Docker base images are pinned by digest and tracked by Dependabot.
+- Docker base images are pinned by digest.
 - Retired adapters keep their contract evidence: the self-test validates their fixtures explicitly while live ingestion rejects them.
 
 ### Fixed
