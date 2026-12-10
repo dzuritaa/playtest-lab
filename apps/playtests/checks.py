@@ -105,10 +105,13 @@ def check_stored_adapters(app_configs, databases=None, **kwargs):
         return []  # E011 owns invalid trusted registries; do not replace it with a traceback.
     errors = []
     for alias in databases or []:
-        connection = connections[alias]
-        if PlaytestBuild._meta.db_table not in connection.introspection.table_names():
+        try:
+            if PlaytestBuild._meta.db_table not in connections[alias].introspection.table_names():
+                continue
+            required = set(PlaytestBuild.objects.using(alias).values_list("adapter", flat=True).distinct())
+        except (OperationalError, ProgrammingError):
+            # Unreachable DB at boot: /readyz/ reports it and `migrate` still enforces E012 before deploy.
             continue
-        required = set(PlaytestBuild.objects.using(alias).values_list("adapter", flat=True).distinct())
         missing = sorted(required - set(known))
         if missing:
             errors.append(

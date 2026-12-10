@@ -11,12 +11,13 @@ import secrets
 import tempfile
 from unittest import TestCase as UnitTestCase
 from unittest import skipUnless
+from unittest.mock import patch
 import uuid
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import OperationalError, connection
 from django.test import Client, LiveServerTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -168,6 +169,10 @@ class RemoteTests(RemoteFixture, TestCase):
         with self.assertRaises(CommandError):
             call_command("playtest_adapters", "--check", stdout=io.StringIO())
         with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=["adapters_builtin"]):
+            self.assertEqual(check_stored_adapters(None, databases=["default"]), [])
+
+    def test_stored_adapter_preflight_lets_startup_continue_without_database(self):
+        with patch.object(connection.introspection, "table_names", side_effect=OperationalError("unreachable")):
             self.assertEqual(check_stored_adapters(None, databases=["default"]), [])
 
     def test_local_provision_and_revoke_keep_secret_in_new_file_only(self):
