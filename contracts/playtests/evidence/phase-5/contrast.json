@@ -1,0 +1,17 @@
+{
+  "method": "WCAG sRGB relative luminance, actual scoped text/token pairs",
+  "ratios": {
+    "carbon / white": 14.15,
+    "carbon / marfil": 11.67,
+    "azul / white": 8.09,
+    "azul / marfil": 6.67,
+    "white / azul": 8.09,
+    "coral-text / white": 6.03,
+    "coral-text / marfil": 4.98,
+    "coral button": 5.09,
+    "ink-60 / #FFFFFF": 5.36,
+    "ink-60 / #EFE8E3": 4.88
+  },
+  "minimum_text_ratio": 4.5,
+  "not_a_full_accessibility_audit": true
+}

@@ -1,0 +1,15 @@
+F
+======================================================================
+FAIL: test_first_received_power_is_unknown_for_partial_capture (apps.playtests.test_reporting.ReportingTests.test_first_received_power_is_unknown_for_partial_capture)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/1tb-p/Proyects/GTC-page/gtc-web/apps/playtests/test_reporting.py", line 19, in test_first_received_power_is_unknown_for_partial_capture
+    self.assertIsNone(report["first_action"])
+AssertionError: 'recruit' is not None
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)
+Found 1 test(s).
+System check identified no issues (0 silenced).

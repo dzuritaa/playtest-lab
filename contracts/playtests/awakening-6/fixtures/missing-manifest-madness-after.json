@@ -1,0 +1,261 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000065",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "60000000-0000-4000-8000-000000000001",
+      "sequence": 1,
+      "type": "run_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "synthetic-v6",
+        "ruleset": "alignment-7"
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000002",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "new"
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000003",
+      "sequence": 3,
+      "type": "starting_region_selected",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 100,
+        "simulation_ms": 100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa"
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000004",
+      "sequence": 4,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 1,
+      "clock": {
+        "elapsed_ms": 200,
+        "simulation_ms": 200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "manifest",
+        "region": "africa",
+        "spent": {
+          "influence": 12.5,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000005",
+      "sequence": 5,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 12,
+      "clock": {
+        "elapsed_ms": 300,
+        "simulation_ms": 300,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 0,
+        "unused_slots": 0,
+        "bury_uses": 0,
+        "yields": {},
+        "madness": {
+          "africa": 20,
+          "europe": 0,
+          "oceania": 40
+        },
+        "madness_dread": 3,
+        "quickened_sites": 0
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000006",
+      "sequence": 6,
+      "type": "threat_spawned",
+      "phase": "playing",
+      "game_month": 20,
+      "clock": {
+        "elapsed_ms": 400,
+        "simulation_ms": 400,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 26,
+        "legal_responses": [
+          "scatter"
+        ],
+        "cornered": true
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000007",
+      "sequence": 7,
+      "type": "threat_resolved",
+      "phase": "playing",
+      "game_month": 26,
+      "clock": {
+        "elapsed_ms": 500,
+        "simulation_ms": 500,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 26,
+        "response": "ignored",
+        "legal_responses": [
+          "scatter"
+        ],
+        "losses": {
+          "followers": 24,
+          "preparation_months": 6,
+          "income_per_month": 0.48,
+          "cells": 0,
+          "sites": 0
+        },
+        "grace_months": 0
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000008",
+      "sequence": 8,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 27,
+      "clock": {
+        "elapsed_ms": 600,
+        "simulation_ms": 600,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "restore",
+        "region": "africa",
+        "spent": {
+          "influence": 90,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000009",
+      "sequence": 9,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 28,
+      "clock": {
+        "elapsed_ms": 700,
+        "simulation_ms": 700,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "bury",
+        "region": "africa",
+        "spent": {
+          "influence": 50,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000000a",
+      "sequence": 10,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 36,
+      "clock": {
+        "elapsed_ms": 800,
+        "simulation_ms": 800,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 0,
+        "unused_slots": 1,
+        "bury_uses": 1,
+        "yields": {},
+        "madness": {
+          "africa": 55,
+          "europe": 25,
+          "oceania": 10
+        },
+        "madness_dread": 4.5,
+        "quickened_sites": 1
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

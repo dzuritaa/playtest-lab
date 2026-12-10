@@ -1,0 +1,679 @@
+{
+  "actions": {
+    "conceal": 31.0,
+    "counter": 12.0,
+    "expand": 3.0,
+    "exploit": 7.0,
+    "hide": 2.0,
+    "prepare": 3.0,
+    "recruit": 36.0,
+    "reveal": 3.0,
+    "sacrifice": 18.0
+  },
+  "awareness": 75.9318841324322,
+  "difficulty": "normal",
+  "dreadEarned": 545.0,
+  "dreadSpent": 420.0,
+  "finalProgress": 12.0,
+  "followers": 1772.24663693587,
+  "influenceEarned": 2283.44827271463,
+  "influenceSpent": 2278.0,
+  "log": [
+    {
+      "id": 96.0,
+      "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 113.0
+    },
+    {
+      "id": 97.0,
+      "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 115.0
+    },
+    {
+      "id": 98.0,
+      "message": "A minister studies forbidden texts passes in Africa.",
+      "month": 116.0
+    },
+    {
+      "id": 99.0,
+      "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 116.0
+    },
+    {
+      "id": 100.0,
+      "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+      "month": 118.0
+    },
+    {
+      "id": 101.0,
+      "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+      "month": 119.0
+    },
+    {
+      "id": 102.0,
+      "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 42 followers · income −0.59 Influence/month · Exposure +5.",
+      "month": 120.0
+    },
+    {
+      "id": 103.0,
+      "message": "A minister studies forbidden texts in Oceania. Opportunity lasts 8 months.",
+      "month": 120.0
+    },
+    {
+      "id": 104.0,
+      "message": "Secret gathering · Oceania. +35 followers; +3 Exposure.",
+      "month": 120.0
+    },
+    {
+      "id": 105.0,
+      "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 122.0
+    },
+    {
+      "id": 106.0,
+      "message": "Sacrifice followers · Africa. +0 Dread. 261 followers remain; income falls by 0.56/month.",
+      "month": 122.0
+    },
+    {
+      "id": 107.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 123.0
+    },
+    {
+      "id": 108.0,
+      "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 124.0
+    },
+    {
+      "id": 109.0,
+      "message": "Sacrifice followers · Latin America. +0 Dread. 422 followers remain; income falls by 0.56/month.",
+      "month": 124.0
+    },
+    {
+      "id": 110.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 126.0
+    },
+    {
+      "id": 111.0,
+      "message": "A minister studies forbidden texts passes in Oceania.",
+      "month": 128.0
+    },
+    {
+      "id": 112.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 70 followers · income −0.98 Influence/month · Exposure +5.",
+      "month": 128.0
+    },
+    {
+      "id": 113.0,
+      "message": "Prepare a ritual site · Latin America. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+      "month": 128.0
+    },
+    {
+      "id": 114.0,
+      "message": "Sacrifice followers · Africa. +25 Dread. 270 followers remain; income falls by 0.56/month.",
+      "month": 128.0
+    },
+    {
+      "id": 115.0,
+      "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+      "month": 130.0
+    },
+    {
+      "id": 116.0,
+      "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 131.0
+    },
+    {
+      "id": 117.0,
+      "message": "Return underground · West Asia. End public recruitment. Existing evidence and rituals remain visible.",
+      "month": 131.0
+    },
+    {
+      "id": 118.0,
+      "message": "A minister studies forbidden texts in Latin America. Opportunity lasts 8 months.",
+      "month": 132.0
+    },
+    {
+      "id": 119.0,
+      "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 132.0
+    },
+    {
+      "id": 120.0,
+      "message": "Latin America loses 77 followers to occult; income −1.08/month. Ritual loses 4 preparation months.",
+      "month": 133.0
+    },
+    {
+      "id": 121.0,
+      "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 68 followers · income −0.95 Influence/month · Exposure +5.",
+      "month": 135.0
+    },
+    {
+      "id": 122.0,
+      "message": "Prepare a ritual site · West Asia. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+      "month": 135.0
+    },
+    {
+      "id": 123.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 136.0
+    },
+    {
+      "id": 124.0,
+      "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 36 followers · income −0.50 Influence/month · Exposure +5.",
+      "month": 139.0
+    },
+    {
+      "id": 125.0,
+      "message": "Prepare a ritual site · Oceania. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+      "month": 139.0
+    },
+    {
+      "id": 126.0,
+      "message": "A minister studies forbidden texts passes in Latin America.",
+      "month": 140.0
+    },
+    {
+      "id": 127.0,
+      "message": "West Asia loses 70 followers to occult; income −0.97/month. Ritual loses 4 preparation months.",
+      "month": 140.0
+    },
+    {
+      "id": 128.0,
+      "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+      "month": 140.0
+    },
+    {
+      "id": 129.0,
+      "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+      "month": 142.0
+    },
+    {
+      "id": 130.0,
+      "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 143.0
+    },
+    {
+      "id": 131.0,
+      "message": "Oceania loses 36 followers to occult; income −0.50/month. Ritual loses 4 preparation months.",
+      "month": 144.0
+    },
+    {
+      "id": 132.0,
+      "message": "A lightless eclipse in Latin America. Opportunity lasts 8 months.",
+      "month": 144.0
+    },
+    {
+      "id": 133.0,
+      "message": "Exploit the omen · Latin America. +8 months of site preparation once.",
+      "month": 144.0
+    },
+    {
+      "id": 134.0,
+      "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 145.0
+    },
+    {
+      "id": 135.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 147.0
+    },
+    {
+      "id": 136.0,
+      "message": "The ritual site in Latin America is prepared.",
+      "month": 148.0
+    },
+    {
+      "id": 137.0,
+      "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 31 followers · income −0.42 Influence/month · ritual −5 preparation months · Exposure +5.",
+      "month": 148.0
+    },
+    {
+      "id": 138.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 148.0
+    },
+    {
+      "id": 139.0,
+      "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 70 followers · income −0.97 Influence/month · ritual −6 preparation months · Exposure +5.",
+      "month": 152.0
+    },
+    {
+      "id": 140.0,
+      "message": "Oceania loses 30 followers to occult; income −0.42/month. Ritual loses 6 preparation months.",
+      "month": 153.0
+    },
+    {
+      "id": 141.0,
+      "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 153.0
+    },
+    {
+      "id": 142.0,
+      "message": "A minister studies forbidden texts in Latin America. Opportunity lasts 8 months.",
+      "month": 156.0
+    },
+    {
+      "id": 143.0,
+      "message": "The cult commits to recruitment. Other doctrines are closed for this run.",
+      "month": 158.0
+    },
+    {
+      "id": 144.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 159.0
+    },
+    {
+      "id": 145.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 160.0
+    },
+    {
+      "id": 146.0,
+      "message": "The ritual site in West Asia is prepared.",
+      "month": 163.0
+    },
+    {
+      "id": 147.0,
+      "message": "A minister studies forbidden texts passes in Latin America.",
+      "month": 164.0
+    },
+    {
+      "id": 148.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 168.0
+    },
+    {
+      "id": 149.0,
+      "message": "A celebrated artist seeks the truth in Africa. Opportunity lasts 8 months.",
+      "month": 168.0
+    },
+    {
+      "id": 150.0,
+      "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 168.0
+    },
+    {
+      "id": 151.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 171.0
+    },
+    {
+      "id": 152.0,
+      "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 78 followers · income −1.09 Influence/month · Exposure +5.",
+      "month": 172.0
+    },
+    {
+      "id": 153.0,
+      "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 26 followers · income −0.36 Influence/month · ritual −6 preparation months · Exposure +5.",
+      "month": 172.0
+    },
+    {
+      "id": 154.0,
+      "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 172.0
+    },
+    {
+      "id": 155.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 172.0
+    },
+    {
+      "id": 156.0,
+      "message": "The ritual site in Oceania is prepared.",
+      "month": 173.0
+    },
+    {
+      "id": 157.0,
+      "message": "A celebrated artist seeks the truth passes in Africa.",
+      "month": 176.0
+    },
+    {
+      "id": 158.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 176.0
+    },
+    {
+      "id": 159.0,
+      "message": "Africa loses 86 followers to investigation; income −1.20/month.",
+      "month": 177.0
+    },
+    {
+      "id": 160.0,
+      "message": "A shared nightmare in Oceania. Opportunity lasts 8 months.",
+      "month": 180.0
+    },
+    {
+      "id": 161.0,
+      "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 180.0
+    },
+    {
+      "id": 162.0,
+      "message": "Exploit the omen · Oceania. +30 Dread once, up to the resource cap.",
+      "month": 180.0
+    },
+    {
+      "id": 163.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 183.0
+    },
+    {
+      "id": 164.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 184.0
+    },
+    {
+      "id": 165.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 188.0
+    },
+    {
+      "id": 166.0,
+      "message": "A shared nightmare in Oceania. Opportunity lasts 8 months.",
+      "month": 192.0
+    },
+    {
+      "id": 167.0,
+      "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 192.0
+    },
+    {
+      "id": 168.0,
+      "message": "Exploit the omen · Oceania. +30 Dread once, up to the resource cap.",
+      "month": 192.0
+    },
+    {
+      "id": 169.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 195.0
+    },
+    {
+      "id": 170.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 196.0
+    },
+    {
+      "id": 171.0,
+      "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+      "month": 196.0
+    },
+    {
+      "id": 172.0,
+      "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 96 followers · income −1.33 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 200.0
+    },
+    {
+      "id": 173.0,
+      "message": "The stars align. Time is paused. You have 24 months to complete the awakening.",
+      "month": 200.0
+    },
+    {
+      "id": 174.0,
+      "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 200.0
+    },
+    {
+      "id": 175.0,
+      "message": "The final rite begins. Maintain three supported sites for 12 months.",
+      "month": 200.0
+    },
+    {
+      "id": 176.0,
+      "message": "Latin America loses 83 followers to occult; income −1.16/month. Ritual loses 6 preparation months. Ritual support is interrupted.",
+      "month": 201.0
+    },
+    {
+      "id": 177.0,
+      "message": "Sacrifice followers · Africa. +25 Dread. 565 followers remain; income falls by 0.56/month.",
+      "month": 201.0
+    },
+    {
+      "id": 178.0,
+      "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 201.0
+    },
+    {
+      "id": 179.0,
+      "message": "Sacrifice followers · West Asia. +25 Dread. 558 followers remain; income falls by 0.56/month.",
+      "month": 201.0
+    },
+    {
+      "id": 180.0,
+      "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 202.0
+    },
+    {
+      "id": 181.0,
+      "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 202.0
+    },
+    {
+      "id": 182.0,
+      "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 70 followers · income −0.97 Influence/month · ritual −6 preparation months · Exposure +5.",
+      "month": 204.0
+    },
+    {
+      "id": 183.0,
+      "message": "A lightless eclipse in Oceania. Opportunity lasts 8 months.",
+      "month": 204.0
+    },
+    {
+      "id": 184.0,
+      "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 204.0
+    },
+    {
+      "id": 185.0,
+      "message": "The ritual site in Latin America is prepared.",
+      "month": 206.0
+    },
+    {
+      "id": 186.0,
+      "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+      "month": 207.0
+    },
+    {
+      "id": 187.0,
+      "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 92 followers · income −1.28 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 208.0
+    },
+    {
+      "id": 188.0,
+      "message": "Secret gathering · Africa. +17 followers; +3 Exposure.",
+      "month": 208.0
+    },
+    {
+      "id": 189.0,
+      "message": "A lightless eclipse passes in Oceania.",
+      "month": 212.0
+    },
+    {
+      "id": 190.0,
+      "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 212.0
+    },
+    {
+      "id": 191.0,
+      "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 39 followers · income −0.53 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+      "month": 216.0
+    },
+    {
+      "id": 192.0,
+      "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+      "month": 216.0
+    },
+    {
+      "id": 193.0,
+      "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+      "month": 216.0
+    },
+    {
+      "id": 194.0,
+      "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+      "month": 216.0
+    },
+    {
+      "id": 195.0,
+      "message": "Three surviving ritual sites opened the way. Cthulhu awakens.",
+      "month": 217.0
+    }
+  ],
+  "logCoverage": {
+    "firstMonth": 113.0,
+    "lastMonth": 217.0,
+    "retained": 100.0,
+    "total": 195.0,
+    "truncated": true
+  },
+  "month": 217.0,
+  "raidLosses": 587.75336306413,
+  "readySites": 3.0,
+  "regions": {
+    "africa": {
+      "exposure": 8.16000000000007,
+      "population": {
+        "believers": 0.0,
+        "deniers": 300.0,
+        "followers": 606.895709778117,
+        "losses": 593.104290221883,
+        "unaware": 0.0
+      },
+      "public": false,
+      "site": {
+        "invested": false,
+        "progress": 0.0
+      },
+      "threat": null
+    },
+    "east_asia": {
+      "exposure": 0.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 563.0,
+        "followers": 0.0,
+        "losses": 0.0,
+        "unaware": 937.0
+      },
+      "public": false,
+      "site": {
+        "invested": false,
+        "progress": 0.0
+      },
+      "threat": null
+    },
+    "europe": {
+      "exposure": 0.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 455.0,
+        "followers": 0.0,
+        "losses": 0.0,
+        "unaware": 845.0
+      },
+      "public": false,
+      "site": {
+        "invested": false,
+        "progress": 0.0
+      },
+      "threat": null
+    },
+    "latin_america": {
+      "exposure": 40.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 270.0,
+        "followers": 434.84871835013,
+        "losses": 495.15128164987,
+        "unaware": 0.0
+      },
+      "public": false,
+      "site": {
+        "invested": true,
+        "progress": 24.0
+      },
+      "threat": null
+    },
+    "middle_east": {
+      "exposure": 40.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 275.0,
+        "followers": 571.742208807624,
+        "losses": 153.257791192377,
+        "unaware": 0.0
+      },
+      "public": false,
+      "site": {
+        "invested": true,
+        "progress": 24.0
+      },
+      "threat": null
+    },
+    "north_america": {
+      "exposure": 0.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 455.0,
+        "followers": 0.0,
+        "losses": 0.0,
+        "unaware": 945.0
+      },
+      "public": false,
+      "site": {
+        "invested": false,
+        "progress": 0.0
+      },
+      "threat": null
+    },
+    "oceania": {
+      "exposure": 46.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 75.0,
+        "followers": 158.76,
+        "losses": 66.24,
+        "unaware": 0.0
+      },
+      "public": true,
+      "site": {
+        "invested": true,
+        "progress": 24.0
+      },
+      "threat": null
+    },
+    "south_asia": {
+      "exposure": 0.0,
+      "population": {
+        "believers": 0.0,
+        "deniers": 450.0,
+        "followers": 0.0,
+        "losses": 0.0,
+        "unaware": 1350.0
+      },
+      "public": false,
+      "site": {
+        "invested": false,
+        "progress": 0.0
+      },
+      "threat": null
+    }
+  },
+  "resources": {
+    "dread": 145.0,
+    "influence": 40.448272714631
+  },
+  "resultReason": "Three surviving ritual sites opened the way. Cthulhu awakens.",
+  "revelations": {
+    "latin_america": 11.0,
+    "middle_east": 59.0,
+    "oceania": 86.0
+  },
+  "ruleset": "alignment-1",
+  "sacrificed": 720.0,
+  "seed": "rlyeh",
+  "specialization": "recruitment",
+  "status": "won",
+  "threatsCountered": 12.0
+}

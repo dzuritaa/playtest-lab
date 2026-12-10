@@ -1,0 +1,28 @@
+{
+  "traces": [
+    {
+      "trace": "strategy-early-rlyeh.json.gz",
+      "batches": 5,
+      "outcome": "won",
+      "retry_same_receipt": true,
+      "events": 123
+    },
+    {
+      "trace": "strategy-early-resume.json.gz",
+      "batches": 5,
+      "outcome": "lost",
+      "retry_same_receipt": true,
+      "events": 114
+    },
+    {
+      "trace": "fuzz-hard-east-asia.json.gz",
+      "batches": 3,
+      "outcome": "lost",
+      "retry_same_receipt": true,
+      "events": 35
+    }
+  ],
+  "events": 272,
+  "receipts": 13,
+  "database": "isolated PostgreSQL 18"
+}

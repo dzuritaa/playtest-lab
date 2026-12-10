@@ -1,0 +1,70 @@
+{
+  "valid_batches": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json",
+    "partial.json",
+    "offering.json",
+    "unity-batch-manual-alignment5-01.json",
+    "unity-batch-manual-alignment5-02.json",
+    "unity-batch-manual-alignment5-03.json",
+    "unity-batch-cornered-alignment5-01.json",
+    "unity-batch-partial-alignment5-01.json"
+  ],
+  "invalid_batches": [
+    "old-ruleset.json",
+    "old-adapter.json",
+    "doctrine-removed.json",
+    "invalid-branch.json",
+    "invalid-tier.json",
+    "slot-zero.json",
+    "slot-seven.json",
+    "invalid-talent-id.json",
+    "negative-spend.json",
+    "missing-talent-spend.json",
+    "talent-outside-play.json",
+    "duplicate-talent.json",
+    "reversed-slot.json",
+    "missing-legal-responses.json",
+    "duplicate-legal-response.json",
+    "invalid-legal-response.json",
+    "missing-cornered.json",
+    "cornered-mismatch.json",
+    "cornered-with-counter.json",
+    "expired-spawn.json",
+    "missing-snapshot-talents.json",
+    "negative-unused-slots.json",
+    "impossible-slots.json",
+    "negative-bury-uses.json",
+    "nonannual-snapshot.json",
+    "unknown-action.json",
+    "offering-with-losses.json"
+  ],
+  "synthetic_stream": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json"
+  ],
+  "engine_streams": [
+    {
+      "batches": [
+        "unity-batch-manual-alignment5-01.json",
+        "unity-batch-manual-alignment5-02.json",
+        "unity-batch-manual-alignment5-03.json"
+      ],
+      "coverage": "from_start"
+    },
+    {
+      "batches": [
+        "unity-batch-cornered-alignment5-01.json"
+      ],
+      "coverage": "from_start"
+    },
+    {
+      "batches": [
+        "unity-batch-partial-alignment5-01.json"
+      ],
+      "coverage": "partial"
+    }
+  ]
+}

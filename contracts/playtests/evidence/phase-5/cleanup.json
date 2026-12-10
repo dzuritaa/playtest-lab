@@ -1,0 +1,9 @@
+{
+  "temporary_postgresql_container_removed": true,
+  "review_server_removed": true,
+  "browser_contexts_closed": true,
+  "temporary_session_fixture_removed": true,
+  "local_image_retained": "gtc-playtest-e5:local",
+  "personal_sqlite_sha256": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+  "production_touched": false
+}

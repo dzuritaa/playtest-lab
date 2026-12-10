@@ -1,0 +1,1 @@
+PASS review UI: desktop/mobile, HTMX + no JS, downloads, CSRF note and privacy

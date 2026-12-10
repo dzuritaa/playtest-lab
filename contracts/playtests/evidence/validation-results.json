@@ -1,0 +1,48 @@
+{
+  "checks": [
+    {
+      "case": "help",
+      "exit_code": 0
+    },
+    {
+      "case": "self-test",
+      "exit_code": 0,
+      "result": [
+        {
+          "input": "self-test",
+          "valid": true,
+          "valid_batches": 11,
+          "rejected_cases": 29,
+          "known_stream": "passed",
+          "engine_reference": "passed"
+        }
+      ]
+    },
+    {
+      "case": "valid",
+      "exit_code": 0,
+      "result": [
+        {
+          "input": "contracts/playtests/v1/fixtures/new-run.json",
+          "valid": true,
+          "events": 5
+        }
+      ]
+    },
+    {
+      "case": "invalid",
+      "exit_code": 1,
+      "result": [
+        {
+          "input": "contracts/playtests/v1/fixtures/legacy-report.json",
+          "valid": false,
+          "error": "schema_invalid at / (additionalProperties)"
+        }
+      ]
+    },
+    {
+      "case": "usage",
+      "exit_code": 2
+    }
+  ]
+}

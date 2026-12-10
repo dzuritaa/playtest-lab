@@ -1,0 +1,8 @@
+----------------------------------------------------------------------
+Ran 57 tests in 5.798s
+
+OK
+Destroying test database for alias 'default'...
+Found 57 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).

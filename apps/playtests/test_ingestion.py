@@ -1,0 +1,471 @@
+from datetime import timedelta
+from datetime import datetime, timezone as datetime_timezone
+from copy import deepcopy
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+from threading import Barrier, Event
+from unittest import skipUnless
+from unittest.mock import patch
+import uuid
+
+from django.db import DatabaseError, close_old_connections, connection, connections, transaction
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .tests import LabFixture
+from .models import (
+    PlaytestBudget, PlaytestComment, PlaytestEvent, PlaytestProject, PlaytestRateWindow,
+    PlaytestReceipt, PlaytestRound, PlaytestRun, PlaytestSession, PlaytestTester,
+)
+from .ingestion import six_months_after
+from .rates import cleanup_rate_windows, consume_rate
+from .errors import IngestionError
+
+FIXTURES = Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures"
+ORIGIN = "https://build.example.invalid"
+ENDPOINT = "/api/playtests/v1/batches/"
+
+
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PLAYTESTS_ALLOWED_ORIGINS=[ORIGIN])
+class ReceiverTests(LabFixture):
+    def setUp(self):
+        self.round.closes_at = timezone.now() + timedelta(days=2)
+        self.round.browser_origin = ORIGIN
+        self.round.collection_paused = False
+        self.round.save()
+        self.round.open()
+        self.client = Client(enforce_csrf_checks=True)
+
+    def payload(self, name="new-run.json"):
+        value = json.loads((FIXTURES / name).read_text())
+        value.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        return value
+
+    def post(self, payload=None, **headers):
+        return self.client.post(ENDPOINT, json.dumps(payload or self.payload()), content_type="application/json", **headers)
+
+    def test_confirmed_receipt_means_events_are_persisted(self):
+        response = self.post(HTTP_ORIGIN=ORIGIN)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["accepted_events"], 5)
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertTrue(PlaytestReceipt.objects.filter(pk=response.json()["receipt_id"]).exists())
+
+    def test_start_event_ruleset_must_match_the_build(self):
+        payload = self.payload()
+        for event in payload["events"]:
+            if event["type"] == "run_started":
+                event["data"]["ruleset"] = "alignment-2"
+        response = self.post(payload, HTTP_ORIGIN=ORIGIN)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["error"], "unsupported_version")
+        self.assertEqual(PlaytestEvent.objects.count(), 0)
+        self.assertEqual(PlaytestReceipt.objects.count(), 0)
+        type(self.build).objects.filter(pk=self.build.pk).update(ruleset="alignment-2")
+        self.assertEqual(self.post(payload, HTTP_ORIGIN=ORIGIN).status_code, 201)
+
+    def test_awakening_2_accepts_scatter_and_silence_only_for_its_own_builds(self):
+        answers = json.loads((FIXTURES.parents[1] / "awakening-2/fixtures/threat-answers.json").read_text())
+        answers.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        # The fixture build is awakening-1 / alignment-1: another adapter's batch is not its round.
+        self.assertEqual(self.post(answers, HTTP_ORIGIN=ORIGIN).status_code, 404)
+        # awakening-1 keeps its twelve actions.
+        old = self.payload()
+        old["events"][3]["data"]["action"] = "scatter"
+        self.assertEqual(self.post(old, HTTP_ORIGIN=ORIGIN).status_code, 422)
+        self.assertEqual(PlaytestEvent.objects.count(), 0)
+        type(self.build).objects.filter(pk=self.build.pk).update(adapter="awakening-2", ruleset="alignment-3")
+        response = self.post(answers, HTTP_ORIGIN=ORIGIN)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["accepted_events"], len(answers["events"]))
+        run = PlaytestRun.objects.get()
+        used = {row["action"]: row["spent"] for row in run.summary["usage"]}
+        self.assertEqual(used["scatter"], {"influence": 0, "dread": 0, "followers": 0})
+        self.assertEqual(used["silence"]["dread"], 20)
+        # An awakening-2 build plays alignment-3 only.
+        stale = deepcopy(answers)
+        stale.update(run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()), session_id=str(uuid.uuid4()))
+        stale["events"][0]["data"]["ruleset"] = "alignment-2"
+        self.assertEqual(self.post(stale, HTTP_ORIGIN=ORIGIN).status_code, 422)
+
+    def test_retry_returns_original_receipt_without_charging_new_data(self):
+        payload = self.payload()
+        first = self.post(payload)
+        budget = PlaytestBudget.objects.get(project=self.lab)
+        counts = budget.daily_events, budget.daily_bytes
+        payload["events"][3]["data"]["spent"]["influence"] = 30.0
+        second = self.client.post(ENDPOINT, json.dumps(payload, sort_keys=True, indent=3), content_type="application/json")
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json(), second.json())
+        budget.refresh_from_db()
+        self.assertEqual((budget.daily_events, budget.daily_bytes), counts)
+        self.assertEqual(PlaytestReceipt.objects.count(), 1)
+
+    def test_same_events_in_another_batch_are_not_duplicated(self):
+        payload = self.payload()
+        self.assertEqual(self.post(payload).status_code, 201)
+        payload["batch_id"] = str(uuid.uuid4())
+        response = self.post(payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["accepted_events"], 0)
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertEqual(PlaytestBudget.objects.get(project=self.lab).daily_events, 5)
+
+    def test_batch_and_event_content_conflicts_never_overwrite(self):
+        payload = self.payload()
+        self.post(payload)
+        payload["events"][3]["data"]["spent"]["influence"] = 31
+        self.assertEqual(self.post(payload).status_code, 409)
+        payload["batch_id"] = str(uuid.uuid4())
+        self.assertEqual(self.post(payload).status_code, 409)
+        payload["events"][3]["event_id"] = str(uuid.uuid4())
+        self.assertEqual(self.post(payload).status_code, 409)
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertEqual(PlaytestReceipt.objects.count(), 1)
+        self.assertEqual(PlaytestEvent.objects.get(sequence=4).payload["data"]["spent"]["influence"], 30)
+
+    def test_out_of_order_batches_fill_gaps_and_preserve_run_and_sessions(self):
+        last = self.post(self.payload("resumed-run.json"))
+        self.assertEqual(last.status_code, 201)
+        run = PlaytestRun.objects.get()
+        self.assertTrue(run.has_gaps)
+        expiry = run.expires_at
+        self.assertEqual(self.post().status_code, 201)
+        run.refresh_from_db()
+        self.assertFalse(run.has_gaps)
+        self.assertEqual(run.expires_at, expiry)
+        self.assertEqual(list(run.events.values_list("sequence", flat=True)), list(range(1, 11)))
+        self.assertEqual(run.sessions.count(), 2)
+
+    def test_first_batch_can_be_partial_without_inventing_start(self):
+        self.assertEqual(self.post(self.payload("legacy-partial-run.json")).status_code, 201)
+        self.assertEqual(PlaytestRun.objects.get().coverage, "partial")
+        self.assertFalse(PlaytestEvent.objects.filter(payload__type="run_started").exists())
+
+    def test_all_reference_batches_are_accepted_including_doctrine_and_final_rite(self):
+        for index in range(1, 5):
+            with self.subTest(batch=index):
+                self.assertEqual(self.post(self.payload(f"reference-run-{index}.json")).status_code, 201)
+        self.assertEqual(PlaytestEvent.objects.count(), 122)
+        self.assertFalse(PlaytestRun.objects.get().has_gaps)
+
+    def test_comments_are_deduplicated_and_bound_to_expiry(self):
+        self.post()
+        self.post(self.payload("resumed-run.json"))
+        payload = self.payload("comment-run.json")
+        first = self.post(payload)
+        self.assertTrue(first.json()["accepted_comment"])
+        self.assertEqual(first.json()["accepted_events"], 0)
+        payload["batch_id"] = str(uuid.uuid4())
+        second = self.post(payload)
+        self.assertFalse(second.json()["accepted_comment"])
+        payload["batch_id"] = str(uuid.uuid4())
+        payload["comment"]["text"] = "Changed content"
+        self.assertEqual(self.post(payload).status_code, 409)
+        self.assertEqual(PlaytestComment.objects.count(), 1)
+
+    def test_rollback_on_storage_failure_preserves_no_partial_records(self):
+        with patch("apps.playtests.ingestion.PlaytestReceipt.objects.create", side_effect=DatabaseError("sensitive SQL")):
+            response = self.post()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"], "storage_unavailable")
+        self.assertNotContains(response, "sensitive SQL", status_code=503)
+        for model in (PlaytestRun, PlaytestSession, PlaytestTester, PlaytestEvent, PlaytestReceipt, PlaytestBudget):
+            self.assertEqual(model.objects.count(), 0)
+
+    def test_build_round_tester_and_coverage_cannot_be_swapped(self):
+        payload = self.payload()
+        wrong = deepcopy(payload)
+        wrong["build_id"] = str(self.other_build.pk)
+        self.assertEqual(self.post(wrong).status_code, 404)
+        self.post(payload)
+        for field, value in (("tester_id", str(uuid.uuid4())), ("coverage", "partial")):
+            changed = deepcopy(payload)
+            changed.update(batch_id=str(uuid.uuid4()))
+            changed[field] = value
+            changed["events"] = changed["events"][-1:]
+            self.assertEqual(self.post(changed).status_code, 409)
+        self.assertEqual(PlaytestRun.objects.count(), 1)
+
+    def test_cross_batch_clock_reversal_and_terminal_fork_are_rejected(self):
+        self.post()
+        payload = self.payload()
+        payload["batch_id"] = str(uuid.uuid4())
+        event = deepcopy(payload["events"][-1])
+        event.update(event_id=str(uuid.uuid4()), sequence=6)
+        event["clock"] = {key: 0 for key in event["clock"]}
+        payload["events"] = [event]
+        self.assertEqual(self.post(payload).status_code, 409)
+        self.assertEqual(self.post(self.payload("resumed-run.json")).status_code, 201)
+        event.update(event_id=str(uuid.uuid4()), sequence=11)
+        event["clock"] = {"elapsed_ms": 1, "planning_ms": 1, "simulation_ms": 0, "background_ms": 0, "excluded_ms": 0}
+        payload.update(batch_id=str(uuid.uuid4()), session_id=str(uuid.uuid4()))
+        self.assertEqual(self.post(payload).status_code, 409)
+
+    def test_late_gap_fill_revalidates_previously_received_state(self):
+        payload = self.payload()
+        payload["events"] = payload["events"][3:]
+        self.assertEqual(self.post(payload).status_code, 201)
+        fill = self.payload()
+        fill["batch_id"] = str(uuid.uuid4())
+        fill["events"] = fill["events"][:3]
+        fill["events"][2]["clock"].update(planning_ms=7000, elapsed_ms=7000)
+        self.assertEqual(self.post(fill).status_code, 409)
+        self.assertEqual(PlaytestEvent.objects.count(), 2)
+
+    def test_project_archive_origin_lock_and_non_interleaved_sessions(self):
+        self.lab.is_enabled = False
+        self.lab.is_archived = True
+        self.lab.save()
+        self.assertEqual(self.post().status_code, 503)
+        self.lab.is_archived = False
+        self.lab.is_enabled = True
+        self.lab.save()
+        self.round.browser_origin = "https://other.example.invalid"
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            self.round.save()
+        self.post()
+        payload = self.payload()
+        payload.update(batch_id=str(uuid.uuid4()), session_id=str(uuid.uuid4()))
+        payload["events"] = [deepcopy(payload["events"][-1])]
+        payload["events"][0].update(event_id=str(uuid.uuid4()), sequence=6)
+        self.assertEqual(self.post(payload).status_code, 409)
+        resumed = self.payload("resumed-run.json")
+        resumed["events"] = resumed["events"][:1]
+        self.assertEqual(self.post(resumed).status_code, 201)
+        old_session = self.payload()
+        old_session.update(batch_id=str(uuid.uuid4()))
+        old_session["events"] = [deepcopy(old_session["events"][-1])]
+        old_session["events"][0].update(event_id=str(uuid.uuid4()), sequence=7)
+        self.assertEqual(self.post(old_session).status_code, 409)
+
+    def test_expired_runs_and_purged_runs_are_not_recreated(self):
+        self.post()
+        PlaytestRun.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.post().status_code, 410)
+        PlaytestRun.objects.all().delete()
+        now = timezone.now()
+        PlaytestRound.objects.filter(pk=self.round.pk).update(opened_at=now-timedelta(days=20), closes_at=now-timedelta(days=8))
+        self.assertEqual(self.post().status_code, 410)
+        self.assertEqual(PlaytestRun.objects.count(), 0)
+
+    def test_pause_revoke_and_project_archive_stop_receiving(self):
+        self.round.collection_paused = True
+        self.round.save()
+        self.assertEqual(self.post().status_code, 503)
+        self.round.collection_paused = False
+        self.round.save()
+        self.round.revoke()
+        self.assertEqual(self.post().status_code, 410)
+
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"max_project_events_per_day": 4})
+    def test_quota_rejection_is_atomic_and_retry_after_is_present(self):
+        response = self.post()
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Retry-After", response)
+        self.assertEqual(PlaytestEvent.objects.count(), 0)
+        self.assertEqual(PlaytestRun.objects.count(), 0)
+
+    def test_retained_bytes_quota_and_receipt_limit_are_enforced(self):
+        with self.settings(PLAYTESTS_INGESTION_LIMITS={"max_project_retained_payload_bytes": 1}):
+            self.assertEqual(self.post().status_code, 429)
+        self.assertEqual(self.post().status_code, 201)
+        other = self.payload()
+        other["batch_id"] = str(uuid.uuid4())
+        with self.settings(PLAYTESTS_INGESTION_LIMITS={"max_receipts_per_run": 1}):
+            self.assertEqual(self.post(other).status_code, 429)
+            self.assertEqual(self.post().status_code, 200)
+
+    def test_global_rate_counts_invalid_json_and_project_rate_counts_retries(self):
+        with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 2}):
+            self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
+            self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
+            self.assertEqual(self.post().status_code, 429)
+        PlaytestRateWindow.objects.all().delete()
+        with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_per_project_per_minute": 1}):
+            self.assertEqual(self.post().status_code, 201)
+            self.assertEqual(self.post().status_code, 429)
+
+    def test_run_burst_limit_counts_duplicate_requests(self):
+        for _ in range(6):
+            self.assertIn(self.post().status_code, (200, 201))
+        self.assertEqual(self.post().status_code, 429)
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+
+    def test_preflight_has_no_credentials_and_uses_exact_origin(self):
+        response = self.client.options(ENDPOINT, HTTP_ORIGIN=ORIGIN, HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST", HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response["Access-Control-Allow-Origin"], ORIGIN)
+        self.assertNotIn("Access-Control-Allow-Credentials", response)
+        self.assertEqual(PlaytestRateWindow.objects.count(), 0)
+        self.assertEqual(self.post(HTTP_ORIGIN="https://evil.example.invalid").status_code, 403)
+        with self.settings(PLAYTESTS_ALLOWED_ORIGINS=[ORIGIN, "https://other.example.invalid"]):
+            self.assertEqual(self.post(HTTP_ORIGIN="https://other.example.invalid").status_code, 403)
+
+    def test_only_ingestion_is_csrf_exempt_and_http_read_is_disallowed(self):
+        self.assertEqual(self.post().status_code, 201)
+        self.assertEqual(self.client.get(ENDPOINT).status_code, 405)
+        self.assertEqual(self.client.post(reverse("login"), {"username": "x", "password": "y"}).status_code, 403)
+
+    def test_invalid_media_json_size_version_and_fields_are_controlled(self):
+        for raw, media, expected in (("{", "application/json", 400), ('{"x":NaN}', "application/json", 400), ('{"x":1,"x":2}', "application/json", 400), ('{"x":'+'9'*5000+'}', "application/json", 400), ("x", "text/plain", 415), (" "*65537, "application/json", 413)):
+            with self.subTest(expected=expected, media=media):
+                self.assertEqual(self.client.post(ENDPOINT, raw, content_type=media).status_code, expected)
+        payload = self.payload()
+        payload["schema_version"] = "unsupported"
+        self.assertEqual(self.post(payload).status_code, 422)
+        payload = self.payload()
+        payload["email"] = "not-accepted@example.invalid"
+        self.assertEqual(self.post(payload).status_code, 422)
+        self.assertEqual(PlaytestEvent.objects.count(), 0)
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=False)
+    def test_disabled_receiver_does_not_touch_database(self):
+        with self.assertNumQueries(0):
+            response = self.post()
+        self.assertEqual(response.status_code, 503)
+
+
+    def test_operational_counts_do_not_count_retries_as_new_events(self):
+        from .models import PlaytestTrafficHour
+        self.assertEqual(self.post().status_code, 201)
+        self.assertEqual(self.post().status_code, 200)
+        row = PlaytestTrafficHour.objects.get()
+        self.assertEqual(row.accepted_events, 5)
+        self.assertEqual(row.duplicates, 1)
+        self.assertEqual(row.posts, 2)
+
+
+class RateAndExpiryTests(TestCase):
+    def test_fixed_window_and_burst_refill(self):
+        now = timezone.now()
+        for index in range(12):
+            consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=5*index))
+        with self.assertRaises(IngestionError):
+            consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=59))
+        consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=60))
+        consume_rate("fixture", 12, burst=True, now=now+timedelta(seconds=59))
+        self.assertEqual(PlaytestRateWindow.objects.get(pk="fixture").refilled_at, now+timedelta(seconds=60))
+
+    def test_cleanup_is_bounded_and_preserves_live_keys(self):
+        now = timezone.now()
+        PlaytestRateWindow.objects.bulk_create([PlaytestRateWindow(key=f"expired-{i}", window_started_at=now-timedelta(minutes=3), refilled_at=now-timedelta(minutes=3), expires_at=now-timedelta(minutes=1)) for i in range(40)])
+        consume_rate("live", 240)
+        cleanup_rate_windows(now)
+        self.assertEqual(PlaytestRateWindow.objects.count(), 9)
+        self.assertTrue(PlaytestRateWindow.objects.filter(pk="live").exists())
+
+    def test_expiry_uses_six_calendar_months_with_month_end_clamping(self):
+        for source, expected in (((2026, 8, 31), (2027, 2, 28)), ((2026, 10, 31), (2027, 4, 30)), ((2027, 8, 31), (2028, 2, 29))):
+            self.assertEqual(six_months_after(datetime(*source, tzinfo=datetime_timezone.utc)), datetime(*expected, tzinfo=datetime_timezone.utc))
+
+
+@skipUnless(connection.vendor == "postgresql", "PostgreSQL is required for row-lock concurrency")
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+class ReceiverConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from apps.alumni.models import Project, Studio
+        from .models import PlaytestBuild
+        owner = get_user_model().objects.create_user("concurrency", "concurrency@example.invalid")
+        studio = Studio.objects.create(name="Synthetic", slug="synthetic", owner=owner)
+        project = Project.objects.create(studio=studio, title="Synthetic", slug="synthetic")
+        self.lab = PlaytestProject.objects.create(project=project, is_enabled=True)
+        self.build = PlaytestBuild.objects.create(project=self.lab, label="Synthetic", source_revision="fixture")
+        self.round = PlaytestRound.objects.create(build=self.build, label="Synthetic", question="Fixture", collection_paused=False, closes_at=timezone.now()+timedelta(days=1))
+        self.round.open()
+        self.body = json.loads((FIXTURES/"new-run.json").read_text())
+        self.body.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+
+    def test_upload_deadline_is_rechecked_after_waiting_for_project_lock(self):
+        from .ingestion import receive_batch
+
+        deadline = self.round.upload_deadline
+        now = [deadline - timedelta(seconds=1)]
+        waiting = Event()
+
+        def mark_lock_wait(execute, sql, params, many, context):
+            if "FOR UPDATE" in sql and "playtests_playtestproject" in sql:
+                waiting.set()
+            return execute(sql, params, many, context)
+
+        def receive():
+            close_old_connections()
+            try:
+                with connection.execute_wrapper(mark_lock_wait):
+                    receive_batch(self.body)
+                return None
+            except IngestionError as error:
+                return error.code, error.status
+            finally:
+                connections.close_all()
+
+        with patch("apps.playtests.ingestion.timezone.now", side_effect=lambda: now[0]):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with transaction.atomic():
+                    PlaytestProject.objects.select_for_update().get(pk=self.lab.pk)
+                    future = pool.submit(receive)
+                    self.assertTrue(waiting.wait(timeout=10))
+                    now[0] = deadline
+                result = future.result(timeout=15)
+        self.assertEqual(result, ("collection_closed", 410))
+        self.assertEqual(PlaytestRun.objects.count(), 0)
+        self.assertEqual(PlaytestReceipt.objects.count(), 0)
+
+    def race(self, bodies):
+        barrier = Barrier(len(bodies))
+        def send(body):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                response = Client().post(ENDPOINT, json.dumps(body), content_type="application/json")
+                return response.status_code, response.json()
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=len(bodies)) as workers:
+            futures = [workers.submit(send, body) for body in bodies]
+            return [future.result(timeout=20) for future in futures]
+
+    def test_simultaneous_retry_has_one_receipt_and_one_event_set(self):
+        result = self.race([self.body, deepcopy(self.body)])
+        self.assertEqual(sorted(status for status, _ in result), [200, 201])
+        self.assertEqual(result[0][1], result[1][1])
+        self.assertEqual(PlaytestReceipt.objects.count(), 1)
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertEqual(PlaytestTester.objects.count(), 1)
+
+    def test_simultaneous_new_batches_with_same_events_deduplicate(self):
+        other = deepcopy(self.body)
+        other["batch_id"] = str(uuid.uuid4())
+        result = self.race([self.body, other])
+        self.assertEqual([status for status, _ in result], [201, 201])
+        self.assertEqual(sorted(data["accepted_events"] for _, data in result), [0, 5])
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertEqual(PlaytestBudget.objects.get().daily_events, 5)
+
+    def test_simultaneous_conflict_cannot_overwrite_winner(self):
+        other = deepcopy(self.body)
+        other["events"][0]["data"]["difficulty"] = "hard"
+        result = self.race([self.body, other])
+        self.assertEqual(sorted(status for status, _ in result), [201, 409])
+        winner = "normal" if result[0][0] == 201 else "hard"
+        self.assertEqual(PlaytestEvent.objects.get(sequence=1).payload["data"]["difficulty"], winner)
+        self.assertEqual(PlaytestReceipt.objects.count(), 1)
+
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"max_project_events_per_day": 5})
+    def test_simultaneous_new_runs_cannot_exceed_project_quota(self):
+        other = deepcopy(self.body)
+        other.update(batch_id=str(uuid.uuid4()), run_id=str(uuid.uuid4()))
+        result = self.race([self.body, other])
+        self.assertEqual(sorted(status for status, _ in result), [201, 429])
+        self.assertEqual(PlaytestEvent.objects.count(), 5)
+        self.assertEqual(PlaytestRun.objects.count(), 1)
+        self.assertEqual(PlaytestBudget.objects.get().daily_events, 5)
+
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 1})
+    def test_global_rate_is_atomic_across_workers(self):
+        result = self.race([self.body, deepcopy(self.body)])
+        self.assertEqual(sorted(status for status, _ in result), [201, 429])

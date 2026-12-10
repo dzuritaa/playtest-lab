@@ -1,0 +1,15 @@
+{
+  "source_game_commit": "ae38ec0b6800ab267f2720c2addfe48f1e053285",
+  "engine": "Godot 4.7.2",
+  "trace": "res://tests/golden/strategy-early-rlyeh.json.gz",
+  "probe_sha256": "4f1f34d0259408eb101e305bde2f41e3ae35cb301482828253e526d40f1ebb4e",
+  "actual_engine_commands": 118,
+  "actual_game_months": 217.0,
+  "actual_result": "won",
+  "legacy_report_compact_bytes": 17373,
+  "legacy_save_compact_bytes": 12684,
+  "contract_events_without_periodic_checkpoints": 122,
+  "max_contract_event_compact_bytes": 345,
+  "max_reference_batch_compact_bytes": 11314,
+  "timing": "Synthetic examples. Not measured human gameplay, browser timing, network latency or database size."
+}

@@ -1,0 +1,8 @@
+{
+  "temporary_postgresql_container_removed": true,
+  "gunicorn_removed": true,
+  "isolated_xvfb_removed": true,
+  "test_browser_contexts_closed": true,
+  "personal_sqlite_sha256": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+  "production_touched": false
+}

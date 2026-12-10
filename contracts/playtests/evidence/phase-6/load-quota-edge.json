@@ -1,0 +1,17 @@
+{
+  "phase": "quota_edge",
+  "stored_events": 500000,
+  "run_event_cap": 20000,
+  "last_append_ms": 730.41,
+  "retained_quota_status": 429,
+  "private_round": {
+    "count": 3,
+    "p95_ms": 4278.76,
+    "max_ms": 4278.76
+  },
+  "budgets": {
+    "max_run_append_ms": 2000,
+    "max_round_review_p95_ms": 5000
+  },
+  "passed": true
+}

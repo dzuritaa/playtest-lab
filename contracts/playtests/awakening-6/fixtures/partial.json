@@ -1,0 +1,84 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000068",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "partial",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000b",
+      "sequence": 1,
+      "type": "capture_started",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "synthetic-v6",
+        "ruleset": "alignment-7"
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000c",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "partial"
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000d",
+      "sequence": 3,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 2,
+        "unused_slots": 0,
+        "bury_uses": 1,
+        "yields": {
+          "hidden_hand": 0,
+          "congregation": 5
+        },
+        "madness": {},
+        "madness_dread": 0,
+        "quickened_sites": 0
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

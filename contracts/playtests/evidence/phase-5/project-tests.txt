@@ -1,0 +1,24 @@
+----------------------------------------------------------------------
+Ran 612 tests in 68.912s
+
+OK
+Destroying test database for alias 'default'...
+Found 612 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Catálogo sembrado: 18 docentes (0 nuevos), 29 clases (0 nuevas), 10 paquetes (0 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Calendario sembrado: 29 clases confirmadas.
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Etiquetas sembradas: 13 tags; 29 clases etiquetadas.
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Calendario sembrado: 29 clases confirmadas.
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Catálogo sembrado: 18 docentes (0 nuevos), 29 clases (0 nuevas), 10 paquetes (0 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+Catálogo sembrado: 18 docentes (18 nuevos), 29 clases (29 nuevas), 10 paquetes (10 nuevos). Todo queda SIN publicar: revisa fichas, fechas y productos Hotmart en el admin.
+sent=0 due_examined=0 pending=0 aged_30m=0 failed=0
+Decisiones históricas fechadas: 0 · nuevas/más recientes: 0 · pendientes: 0.
+Resend sin configurar; decisiones guardadas para reintento.
+Procesadas 0 limpiezas pendientes.
+Procesadas 1 limpiezas pendientes.

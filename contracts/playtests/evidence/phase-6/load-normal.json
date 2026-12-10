@@ -1,0 +1,80 @@
+{
+  "phase": "normal",
+  "scope": "local Gunicorn/PostgreSQL only",
+  "clients": 9,
+  "batches_per_client": 3,
+  "events_per_batch": 32,
+  "wave_interval_seconds": 20,
+  "budgets": {
+    "post_p95_ms": 750,
+    "critical_p95_ms": 500,
+    "critical_delta_ms": 200
+  },
+  "post": {
+    "count": 27,
+    "p95_ms": 190.77,
+    "max_ms": 203.8
+  },
+  "statuses": {
+    "201": 27
+  },
+  "baseline_pages": {
+    "home": {
+      "count": 10,
+      "p95_ms": 10.98,
+      "max_ms": 10.98
+    },
+    "catalog": {
+      "count": 10,
+      "p95_ms": 51.85,
+      "max_ms": 51.85
+    },
+    "login": {
+      "count": 10,
+      "p95_ms": 11.03,
+      "max_ms": 11.03
+    },
+    "health": {
+      "count": 10,
+      "p95_ms": 1.02,
+      "max_ms": 1.02
+    },
+    "ready": {
+      "count": 10,
+      "p95_ms": 10.64,
+      "max_ms": 10.64
+    }
+  },
+  "loaded_pages": {
+    "home": {
+      "count": 31,
+      "p95_ms": 15.65,
+      "max_ms": 16.04
+    },
+    "catalog": {
+      "count": 31,
+      "p95_ms": 15.43,
+      "max_ms": 15.97
+    },
+    "login": {
+      "count": 31,
+      "p95_ms": 15.71,
+      "max_ms": 15.8
+    },
+    "health": {
+      "count": 31,
+      "p95_ms": 2.52,
+      "max_ms": 2.54
+    },
+    "ready": {
+      "count": 30,
+      "p95_ms": 15.33,
+      "max_ms": 15.43
+    }
+  },
+  "page_errors": [],
+  "retry_status": 200,
+  "conflict_status": 409,
+  "private_round_ms": 57.38,
+  "passed": true
+}

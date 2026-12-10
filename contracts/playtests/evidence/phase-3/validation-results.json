@@ -1,0 +1,39 @@
+{
+  "phase": "E3",
+  "status": "local_only",
+  "suites": [
+    {
+      "suite": "full-postgres",
+      "tests": 590,
+      "seconds": 67.62,
+      "skipped": 0,
+      "result": "passed"
+    },
+    {
+      "suite": "final-lab-postgres",
+      "tests": 56,
+      "seconds": 5.332,
+      "skipped": 0,
+      "result": "passed"
+    },
+    {
+      "suite": "lab-sqlite",
+      "tests": 56,
+      "seconds": 2.948,
+      "skipped": 5,
+      "result": "passed"
+    }
+  ],
+  "concurrent_postgres_cases": 5,
+  "contract": {
+    "valid_batches": 11,
+    "rejected_cases": 29
+  },
+  "system_check": "passed",
+  "migration_drift": "none",
+  "dependency_check": "compatible",
+  "local_sqlite_sha256_unchanged": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+  "game_changes": false,
+  "production_changes": false,
+  "actual_itch_origin_verified": false
+}

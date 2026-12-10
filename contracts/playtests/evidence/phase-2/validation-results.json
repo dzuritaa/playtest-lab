@@ -1,0 +1,51 @@
+{
+  "phase": "E2",
+  "status": "local_only",
+  "python": "3.12.14",
+  "django": "5.2.15",
+  "dependency_source": "requirements/prod.lock",
+  "postgres": "18.6",
+  "new_lab_tests": 25,
+  "suites": [
+    {
+      "suite": "relevant-sqlite",
+      "settings": "config.settings.test",
+      "tests": 125,
+      "seconds": 17.466,
+      "result": "passed"
+    },
+    {
+      "suite": "relevant-postgres",
+      "settings": "config.settings.ci",
+      "tests": 125,
+      "seconds": 18.221,
+      "result": "passed"
+    },
+    {
+      "suite": "full-postgres",
+      "settings": "config.settings.ci",
+      "tests": 559,
+      "seconds": 64.117,
+      "result": "passed"
+    },
+    {
+      "suite": "final-template-sqlite",
+      "settings": "config.settings.test",
+      "tests": 62,
+      "seconds": 9.408,
+      "result": "passed"
+    },
+    {
+      "suite": "final-template-postgres",
+      "settings": "config.settings.ci",
+      "tests": 62,
+      "seconds": 10.048,
+      "result": "passed"
+    }
+  ],
+  "system_check": "passed",
+  "migration_drift": "none",
+  "local_sqlite_sha256_unchanged": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+  "ingestion_endpoint": "not_implemented",
+  "production_changes": false
+}

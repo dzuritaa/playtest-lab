@@ -1,0 +1,735 @@
+{
+  "schema_version": "1.0",
+  "adapter": "awakening-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-0000000055f0",
+  "session_id": "00000000-0000-4000-8000-000000005208",
+  "batch_id": "00000000-0000-4000-8000-000000004e21",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000002711",
+      "sequence": 1,
+      "type": "run_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "rlyeh",
+        "ruleset": "alignment-1"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002712",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "new"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002713",
+      "sequence": 3,
+      "type": "starting_region_selected",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 2000,
+        "simulation_ms": 0,
+        "planning_ms": 2000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002714",
+      "sequence": 4,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 3000,
+        "simulation_ms": 0,
+        "planning_ms": 3000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "expand",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 30.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002715",
+      "sequence": 5,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 18000,
+        "simulation_ms": 14000,
+        "planning_ms": 4000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002716",
+      "sequence": 6,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 11,
+      "clock": {
+        "elapsed_ms": 27000,
+        "simulation_ms": 22000,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "reveal",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 10.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002717",
+      "sequence": 7,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 18,
+      "clock": {
+        "elapsed_ms": 42000,
+        "simulation_ms": 36000,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002718",
+      "sequence": 8,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 23,
+      "clock": {
+        "elapsed_ms": 53000,
+        "simulation_ms": 46000,
+        "planning_ms": 7000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002719",
+      "sequence": 9,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 28,
+      "clock": {
+        "elapsed_ms": 64000,
+        "simulation_ms": 56000,
+        "planning_ms": 8000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271a",
+      "sequence": 10,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 32,
+      "clock": {
+        "elapsed_ms": 73000,
+        "simulation_ms": 64000,
+        "planning_ms": 9000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271b",
+      "sequence": 11,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 36,
+      "clock": {
+        "elapsed_ms": 82000,
+        "simulation_ms": 72000,
+        "planning_ms": 10000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271c",
+      "sequence": 12,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 40,
+      "clock": {
+        "elapsed_ms": 91000,
+        "simulation_ms": 80000,
+        "planning_ms": 11000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271d",
+      "sequence": 13,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 44,
+      "clock": {
+        "elapsed_ms": 100000,
+        "simulation_ms": 88000,
+        "planning_ms": 12000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "counter",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 30.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271e",
+      "sequence": 14,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 47,
+      "clock": {
+        "elapsed_ms": 107000,
+        "simulation_ms": 94000,
+        "planning_ms": 13000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000271f",
+      "sequence": 15,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 48,
+      "clock": {
+        "elapsed_ms": 110000,
+        "simulation_ms": 96000,
+        "planning_ms": 14000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "exploit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 10.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002720",
+      "sequence": 16,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 48,
+      "clock": {
+        "elapsed_ms": 111000,
+        "simulation_ms": 96000,
+        "planning_ms": 15000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 40.0,
+          "influence": 0.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002721",
+      "sequence": 17,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 51,
+      "clock": {
+        "elapsed_ms": 118000,
+        "simulation_ms": 102000,
+        "planning_ms": 16000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002722",
+      "sequence": 18,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 54,
+      "clock": {
+        "elapsed_ms": 125000,
+        "simulation_ms": 108000,
+        "planning_ms": 17000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 40.0,
+          "influence": 0.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002723",
+      "sequence": 19,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 54,
+      "clock": {
+        "elapsed_ms": 126000,
+        "simulation_ms": 108000,
+        "planning_ms": 18000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002724",
+      "sequence": 20,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 58,
+      "clock": {
+        "elapsed_ms": 135000,
+        "simulation_ms": 116000,
+        "planning_ms": 19000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "expand",
+        "region": "middle_east",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 30.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002725",
+      "sequence": 21,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 59,
+      "clock": {
+        "elapsed_ms": 138000,
+        "simulation_ms": 118000,
+        "planning_ms": 20000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "reveal",
+        "region": "middle_east",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 10.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002726",
+      "sequence": 22,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 60,
+      "clock": {
+        "elapsed_ms": 141000,
+        "simulation_ms": 120000,
+        "planning_ms": 21000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "exploit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 10.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002727",
+      "sequence": 23,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 63,
+      "clock": {
+        "elapsed_ms": 148000,
+        "simulation_ms": 126000,
+        "planning_ms": 22000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002728",
+      "sequence": 24,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 151000,
+        "simulation_ms": 128000,
+        "planning_ms": 23000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 40.0,
+          "influence": 0.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002729",
+      "sequence": 25,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 65,
+      "clock": {
+        "elapsed_ms": 154000,
+        "simulation_ms": 130000,
+        "planning_ms": 24000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272a",
+      "sequence": 26,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 67,
+      "clock": {
+        "elapsed_ms": 159000,
+        "simulation_ms": 134000,
+        "planning_ms": 25000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272b",
+      "sequence": 27,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 69,
+      "clock": {
+        "elapsed_ms": 164000,
+        "simulation_ms": 138000,
+        "planning_ms": 26000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "middle_east",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272c",
+      "sequence": 28,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 171000,
+        "simulation_ms": 144000,
+        "planning_ms": 27000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "exploit",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 10.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272d",
+      "sequence": 29,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 73,
+      "clock": {
+        "elapsed_ms": 174000,
+        "simulation_ms": 146000,
+        "planning_ms": 28000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "latin_america",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272e",
+      "sequence": 30,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 75,
+      "clock": {
+        "elapsed_ms": 179000,
+        "simulation_ms": 150000,
+        "planning_ms": 29000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 18.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-00000000272f",
+      "sequence": 31,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 76,
+      "clock": {
+        "elapsed_ms": 182000,
+        "simulation_ms": 152000,
+        "planning_ms": 30000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "dread": 0.0,
+          "followers": 40.0,
+          "influence": 0.0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000002730",
+      "sequence": 32,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 76,
+      "clock": {
+        "elapsed_ms": 183000,
+        "simulation_ms": 152000,
+        "planning_ms": 31000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "conceal",
+        "region": "middle_east",
+        "spent": {
+          "dread": 0.0,
+          "followers": 0.0,
+          "influence": 20.0
+        }
+      }
+    }
+  ]
+}

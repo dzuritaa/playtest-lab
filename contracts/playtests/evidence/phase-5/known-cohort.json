@@ -1,0 +1,2656 @@
+{
+  "report_version": "1.0",
+  "project_id": "dc6a9f81-dc56-4d4a-a669-6838288e5123",
+  "round_id": "1cbca8fb-84bc-4eff-9470-070c7b78f9d0",
+  "build_id": "9453c675-b883-4c0b-8b74-6b870c497ab5",
+  "filters": {
+    "difficulty": "",
+    "tester": null
+  },
+  "summary": {
+    "runs": 9,
+    "testers": 4,
+    "outcomes": [
+      {
+        "id": "won",
+        "label": "Victoria",
+        "count": 1
+      },
+      {
+        "id": "lost",
+        "label": "Derrota",
+        "count": 3
+      },
+      {
+        "id": "abandoned",
+        "label": "Abandono explícito",
+        "count": 1
+      },
+      {
+        "id": "unfinished",
+        "label": "Sin final confirmado",
+        "count": 4
+      }
+    ],
+    "finished": 4,
+    "unfinished": 4,
+    "abandoned": 1,
+    "incomplete": 4,
+    "finished_incomplete": 0,
+    "finished_median_ms": 435.0,
+    "clock": {
+      "elapsed_ms": 533950,
+      "simulation_ms": 484819,
+      "planning_ms": 37131,
+      "background_ms": 12000,
+      "excluded_ms": 0
+    },
+    "spent": {
+      "influence": 4971,
+      "dread": 815,
+      "followers": 1360
+    },
+    "choices": {
+      "difficulty": [
+        {
+          "id": "normal",
+          "label": "Normal",
+          "count": 7,
+          "percent": 78
+        },
+        {
+          "id": null,
+          "label": "Desconocido",
+          "count": 1,
+          "percent": 11
+        },
+        {
+          "id": "hard",
+          "label": "Difícil",
+          "count": 1,
+          "percent": 11
+        }
+      ],
+      "starting_region": [
+        {
+          "id": "africa",
+          "label": "África",
+          "count": 6,
+          "percent": 67
+        },
+        {
+          "id": null,
+          "label": "Desconocido",
+          "count": 2,
+          "percent": 22
+        },
+        {
+          "id": "east_asia",
+          "label": "Asia Oriental",
+          "count": 1,
+          "percent": 11
+        }
+      ],
+      "first_action": [
+        {
+          "id": "expand",
+          "label": "Expandir",
+          "count": 5,
+          "percent": 56
+        },
+        {
+          "id": null,
+          "label": "Desconocido",
+          "count": 4,
+          "percent": 44
+        }
+      ],
+      "doctrine": [
+        {
+          "id": null,
+          "label": "Desconocido",
+          "count": 6,
+          "percent": 67
+        },
+        {
+          "id": "recruitment",
+          "label": "Reclutamiento",
+          "count": 2,
+          "percent": 22
+        },
+        {
+          "id": "terror",
+          "label": "Terror",
+          "count": 1,
+          "percent": 11
+        }
+      ]
+    },
+    "phases": [
+      {
+        "id": "placing",
+        "label": "Preparación inicial",
+        "observed_ms": 20001,
+        "runs_observed": 7,
+        "runs_bounded": 7
+      },
+      {
+        "id": "playing",
+        "label": "Expansión",
+        "observed_ms": 433819,
+        "runs_observed": 9,
+        "runs_bounded": 5
+      },
+      {
+        "id": "alignment",
+        "label": "Alineación",
+        "observed_ms": 48071,
+        "runs_observed": 4,
+        "runs_bounded": 4
+      },
+      {
+        "id": "awakening",
+        "label": "Rito final",
+        "observed_ms": 59,
+        "runs_observed": 1,
+        "runs_bounded": 1
+      }
+    ],
+    "unattributed_ms": 20000,
+    "usage": [
+      {
+        "kind": "action_performed",
+        "action": "recruit",
+        "region": "africa",
+        "count": 38,
+        "runs": 5,
+        "spent": {
+          "influence": 684,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "recruit",
+        "region": "latin_america",
+        "count": 22,
+        "runs": 3,
+        "spent": {
+          "influence": 396,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "latin_america",
+        "count": 21,
+        "runs": 2,
+        "spent": {
+          "influence": 420,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "sacrifice",
+        "region": "africa",
+        "count": 21,
+        "runs": 2,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 840
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "oceania",
+        "count": 19,
+        "runs": 2,
+        "spent": {
+          "influence": 380,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "middle_east",
+        "count": 15,
+        "runs": 2,
+        "spent": {
+          "influence": 300,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "recruit",
+        "region": "middle_east",
+        "count": 14,
+        "runs": 3,
+        "spent": {
+          "influence": 252,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "africa",
+        "count": 9,
+        "runs": 2,
+        "spent": {
+          "influence": 180,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "counter",
+        "region": "latin_america",
+        "count": 9,
+        "runs": 2,
+        "spent": {
+          "influence": 510,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "sacrifice",
+        "region": "latin_america",
+        "count": 9,
+        "runs": 2,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 360
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "counter",
+        "region": "middle_east",
+        "count": 6,
+        "runs": 2,
+        "spent": {
+          "influence": 300,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "exploit",
+        "region": "latin_america",
+        "count": 6,
+        "runs": 2,
+        "spent": {
+          "influence": 60,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "recruit",
+        "region": "oceania",
+        "count": 6,
+        "runs": 2,
+        "spent": {
+          "influence": 108,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "counter",
+        "region": "oceania",
+        "count": 5,
+        "runs": 2,
+        "spent": {
+          "influence": 300,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "latin_america",
+        "count": 5,
+        "runs": 5,
+        "spent": {
+          "influence": 150,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "exploit",
+        "region": "oceania",
+        "count": 4,
+        "runs": 2,
+        "spent": {
+          "influence": 40,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "reveal",
+        "region": "oceania",
+        "count": 4,
+        "runs": 3,
+        "spent": {
+          "influence": 40,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "middle_east",
+        "count": 3,
+        "runs": 3,
+        "spent": {
+          "influence": 90,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "oceania",
+        "count": 3,
+        "runs": 3,
+        "spent": {
+          "influence": 90,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "reveal",
+        "region": "latin_america",
+        "count": 3,
+        "runs": 3,
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "doctrine_selected",
+        "action": "doctrine:recruitment",
+        "region": null,
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 80,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "hide",
+        "region": "latin_america",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "hide",
+        "region": "middle_east",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "prepare",
+        "region": "latin_america",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 80,
+          "dread": 120,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "prepare",
+        "region": "middle_east",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 80,
+          "dread": 200,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "prepare",
+        "region": "oceania",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 80,
+          "dread": 320,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "recruit",
+        "region": "east_asia",
+        "count": 2,
+        "runs": 1,
+        "spent": {
+          "influence": 36,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "reveal",
+        "region": "middle_east",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 20,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "sacrifice",
+        "region": "middle_east",
+        "count": 2,
+        "runs": 2,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 80
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "sacrifice",
+        "region": "south_asia",
+        "count": 2,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 80
+        }
+      },
+      {
+        "kind": "awakening_started",
+        "action": "awakening",
+        "region": null,
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 100,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "east_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 20,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "conceal",
+        "region": "south_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 20,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "convert",
+        "region": "oceania",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 45,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "doctrine_selected",
+        "action": "doctrine:terror",
+        "region": null,
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 40,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "africa",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "europe",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "north_america",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "expand",
+        "region": "south_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 30,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "exploit",
+        "region": "middle_east",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 10,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "hide",
+        "region": "east_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "hide",
+        "region": "oceania",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "manifest",
+        "region": "africa",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 15,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "manifest",
+        "region": "east_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 15,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "manifest",
+        "region": "latin_america",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 15,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "manifest",
+        "region": "oceania",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 15,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "manifest",
+        "region": "south_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 0,
+          "dread": 15,
+          "followers": 0
+        }
+      },
+      {
+        "kind": "action_performed",
+        "action": "reveal",
+        "region": "east_asia",
+        "count": 1,
+        "runs": 1,
+        "spent": {
+          "influence": 10,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    ]
+  },
+  "runs": [
+    {
+      "coverage": "from_start",
+      "difficulty": null,
+      "seed": null,
+      "starting_region": null,
+      "first_action": null,
+      "doctrine": null,
+      "outcome": "unfinished",
+      "reason": null,
+      "clock": {
+        "elapsed_ms": 20000,
+        "simulation_ms": 14000,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 20000,
+      "unattributed_clock": {
+        "elapsed_ms": 20000,
+        "simulation_ms": 14000,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 5,
+      "last_month": 7,
+      "missing_sequences": 4,
+      "capture_gaps": 0,
+      "complete": false,
+      "spent": {
+        "influence": 0,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": true,
+          "bounded": false
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [],
+      "checkpoints": [],
+      "id": 9,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.733Z",
+      "expires_at": "2027-05-01T00:52:36.733Z",
+      "last_received_at": "2026-11-01T00:52:36.733Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "hard",
+      "seed": "fuzz-b",
+      "starting_region": "east_asia",
+      "first_action": "expand",
+      "doctrine": "terror",
+      "outcome": "lost",
+      "reason": "deadline",
+      "clock": {
+        "elapsed_ms": 80,
+        "simulation_ms": 71,
+        "planning_ms": 9,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 80,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 35,
+      "last_month": 224,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": true,
+      "spent": {
+        "influence": 491,
+        "dread": 75,
+        "followers": 80
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 1,
+            "simulation_ms": 0,
+            "planning_ms": 1,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 1,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 71,
+            "simulation_ms": 71,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 71,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 8,
+            "simulation_ms": 0,
+            "planning_ms": 8,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 8,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "africa",
+          "count": 3,
+          "spent": {
+            "influence": 54,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "east_asia",
+          "count": 2,
+          "spent": {
+            "influence": 36,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "oceania",
+          "count": 2,
+          "spent": {
+            "influence": 20,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "south_asia",
+          "count": 2,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 80
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "east_asia",
+          "count": 1,
+          "spent": {
+            "influence": 20,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "south_asia",
+          "count": 1,
+          "spent": {
+            "influence": 20,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "convert",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 45,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "doctrine_selected",
+          "action": "doctrine:terror",
+          "region": null,
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "africa",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "europe",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "north_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "south_asia",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "east_asia",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "manifest",
+          "region": "africa",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 15,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "manifest",
+          "region": "east_asia",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 15,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "manifest",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 15,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "manifest",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 15,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "manifest",
+          "region": "south_asia",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 15,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 18,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 18,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "east_asia",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        }
+      ],
+      "checkpoints": [],
+      "id": 8,
+      "tester_id": "bc7c0c7b-8ee6-417c-9c7d-42921dda474e",
+      "tester_label": "Tester bc7c0c7b",
+      "first_received_at": "2026-11-01T00:52:36.685Z",
+      "expires_at": "2027-05-01T00:52:36.685Z",
+      "last_received_at": "2026-11-01T00:52:36.721Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "resume",
+      "starting_region": "africa",
+      "first_action": "expand",
+      "doctrine": "recruitment",
+      "outcome": "lost",
+      "reason": "deadline",
+      "clock": {
+        "elapsed_ms": 441,
+        "simulation_ms": 382,
+        "planning_ms": 59,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 441,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 114,
+      "last_month": 224,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": true,
+      "spent": {
+        "influence": 2096,
+        "dread": 320,
+        "followers": 560
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 382,
+            "simulation_ms": 382,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 382,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 59,
+            "simulation_ms": 0,
+            "planning_ms": 59,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 59,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "africa",
+          "count": 16,
+          "spent": {
+            "influence": 288,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "latin_america",
+          "count": 11,
+          "spent": {
+            "influence": 220,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "latin_america",
+          "count": 11,
+          "spent": {
+            "influence": 198,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "oceania",
+          "count": 10,
+          "spent": {
+            "influence": 200,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "africa",
+          "count": 10,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 400
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "middle_east",
+          "count": 8,
+          "spent": {
+            "influence": 160,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "middle_east",
+          "count": 7,
+          "spent": {
+            "influence": 126,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "africa",
+          "count": 4,
+          "spent": {
+            "influence": 80,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "latin_america",
+          "count": 4,
+          "spent": {
+            "influence": 240,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "oceania",
+          "count": 3,
+          "spent": {
+            "influence": 54,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "latin_america",
+          "count": 3,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 120
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "middle_east",
+          "count": 2,
+          "spent": {
+            "influence": 90,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "oceania",
+          "count": 2,
+          "spent": {
+            "influence": 120,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "exploit",
+          "region": "oceania",
+          "count": 2,
+          "spent": {
+            "influence": 20,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "doctrine_selected",
+          "action": "doctrine:recruitment",
+          "region": null,
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "exploit",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "exploit",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 60,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 100,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 160,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 40
+          }
+        }
+      ],
+      "checkpoints": [
+        {
+          "checkpoint": "first_site_ready",
+          "region": "latin_america",
+          "sequence": 89,
+          "game_month": 150
+        }
+      ],
+      "id": 7,
+      "tester_id": "77fac00c-dd29-417e-b966-ea6c640d9f26",
+      "tester_label": "Tester 77fac00c",
+      "first_received_at": "2026-11-01T00:52:36.576Z",
+      "expires_at": "2027-05-01T00:52:36.576Z",
+      "last_received_at": "2026-11-01T00:52:36.669Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": "africa",
+      "first_action": "expand",
+      "doctrine": "recruitment",
+      "outcome": "won",
+      "reason": "awakened",
+      "clock": {
+        "elapsed_ms": 429,
+        "simulation_ms": 366,
+        "planning_ms": 63,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 429,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 123,
+      "last_month": 217,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": true,
+      "spent": {
+        "influence": 2278,
+        "dread": 420,
+        "followers": 720
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 366,
+            "simulation_ms": 366,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 366,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 4,
+            "simulation_ms": 0,
+            "planning_ms": 4,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 4,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 59,
+            "simulation_ms": 0,
+            "planning_ms": 59,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 59,
+          "seen": true,
+          "bounded": true
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "africa",
+          "count": 17,
+          "spent": {
+            "influence": 306,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "africa",
+          "count": 11,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 440
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "latin_america",
+          "count": 10,
+          "spent": {
+            "influence": 200,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "latin_america",
+          "count": 10,
+          "spent": {
+            "influence": 180,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "oceania",
+          "count": 9,
+          "spent": {
+            "influence": 180,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "middle_east",
+          "count": 7,
+          "spent": {
+            "influence": 140,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "middle_east",
+          "count": 6,
+          "spent": {
+            "influence": 108,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "latin_america",
+          "count": 6,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 240
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "conceal",
+          "region": "africa",
+          "count": 5,
+          "spent": {
+            "influence": 100,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "latin_america",
+          "count": 5,
+          "spent": {
+            "influence": 270,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "exploit",
+          "region": "latin_america",
+          "count": 5,
+          "spent": {
+            "influence": 50,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "middle_east",
+          "count": 4,
+          "spent": {
+            "influence": 210,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "counter",
+          "region": "oceania",
+          "count": 3,
+          "spent": {
+            "influence": 180,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "oceania",
+          "count": 3,
+          "spent": {
+            "influence": 54,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "exploit",
+          "region": "oceania",
+          "count": 2,
+          "spent": {
+            "influence": 20,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "awakening_started",
+          "action": "awakening",
+          "region": null,
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 100,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "doctrine_selected",
+          "action": "doctrine:recruitment",
+          "region": null,
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "hide",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 60,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 100,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "prepare",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 40,
+            "dread": 160,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "oceania",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "sacrifice",
+          "region": "middle_east",
+          "count": 1,
+          "spent": {
+            "influence": 0,
+            "dread": 0,
+            "followers": 40
+          }
+        }
+      ],
+      "checkpoints": [
+        {
+          "checkpoint": "first_site_ready",
+          "region": "latin_america",
+          "sequence": 91,
+          "game_month": 148
+        }
+      ],
+      "id": 6,
+      "tester_id": "a49fd394-3847-4ed6-8454-83d39e697b83",
+      "tester_label": "Tester a49fd394",
+      "first_received_at": "2026-11-01T00:52:36.469Z",
+      "expires_at": "2027-05-01T00:52:36.469Z",
+      "last_received_at": "2026-11-01T00:52:36.560Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": "africa",
+      "first_action": null,
+      "doctrine": null,
+      "outcome": "lost",
+      "reason": "deadline",
+      "clock": {
+        "elapsed_ms": 453000,
+        "simulation_ms": 448000,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 453000,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 5,
+      "last_month": 224,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": true,
+      "spent": {
+        "influence": 0,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 5000,
+            "simulation_ms": 0,
+            "planning_ms": 5000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 5000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 400000,
+            "simulation_ms": 400000,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 400000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 48000,
+            "simulation_ms": 48000,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 48000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [],
+      "checkpoints": [],
+      "id": 5,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.456Z",
+      "expires_at": "2027-05-01T00:52:36.456Z",
+      "last_received_at": "2026-11-01T00:52:36.456Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": "africa",
+      "first_action": "expand",
+      "doctrine": null,
+      "outcome": "unfinished",
+      "reason": null,
+      "clock": {
+        "elapsed_ms": 6000,
+        "simulation_ms": 0,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 6000,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 4,
+      "last_month": 0,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": false,
+      "spent": {
+        "influence": 30,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 5000,
+            "simulation_ms": 0,
+            "planning_ms": 5000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 5000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 1000,
+            "simulation_ms": 0,
+            "planning_ms": 1000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 1000,
+          "seen": true,
+          "bounded": false
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        }
+      ],
+      "checkpoints": [],
+      "id": 4,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.442Z",
+      "expires_at": "2027-05-01T00:52:36.442Z",
+      "last_received_at": "2026-11-01T00:52:36.442Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": "africa",
+      "first_action": null,
+      "doctrine": null,
+      "outcome": "unfinished",
+      "reason": null,
+      "clock": {
+        "elapsed_ms": 6000,
+        "simulation_ms": 0,
+        "planning_ms": 6000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 6000,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 5,
+      "last_month": 0,
+      "missing_sequences": 0,
+      "capture_gaps": 1,
+      "complete": false,
+      "spent": {
+        "influence": 0,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 5000,
+            "simulation_ms": 0,
+            "planning_ms": 5000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 5000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 1000,
+            "simulation_ms": 0,
+            "planning_ms": 1000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 1000,
+          "seen": true,
+          "bounded": false
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [],
+      "checkpoints": [
+        {
+          "checkpoint": "tutorial_completed",
+          "region": null,
+          "sequence": 4,
+          "game_month": 0
+        }
+      ],
+      "id": 3,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.427Z",
+      "expires_at": "2027-05-01T00:52:36.427Z",
+      "last_received_at": "2026-11-01T00:52:36.427Z"
+    },
+    {
+      "coverage": "partial",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": null,
+      "first_action": null,
+      "doctrine": null,
+      "outcome": "unfinished",
+      "reason": null,
+      "clock": {
+        "elapsed_ms": 2000,
+        "simulation_ms": 0,
+        "planning_ms": 2000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "observed_ms": 2000,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 1,
+      "last_sequence": 3,
+      "last_month": 100,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": false,
+      "spent": {
+        "influence": 18,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 2000,
+            "simulation_ms": 0,
+            "planning_ms": 2000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 2000,
+          "seen": true,
+          "bounded": false
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "africa",
+          "count": 1,
+          "spent": {
+            "influence": 18,
+            "dread": 0,
+            "followers": 0
+          }
+        }
+      ],
+      "checkpoints": [],
+      "id": 2,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.413Z",
+      "expires_at": "2027-05-01T00:52:36.413Z",
+      "last_received_at": "2026-11-01T00:52:36.413Z"
+    },
+    {
+      "coverage": "from_start",
+      "difficulty": "normal",
+      "seed": "rlyeh",
+      "starting_region": "africa",
+      "first_action": "expand",
+      "doctrine": null,
+      "outcome": "abandoned",
+      "reason": "explicit_abandon",
+      "clock": {
+        "elapsed_ms": 46000,
+        "simulation_ms": 22000,
+        "planning_ms": 12000,
+        "background_ms": 12000,
+        "excluded_ms": 0
+      },
+      "observed_ms": 34000,
+      "unattributed_clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "sessions": 2,
+      "last_sequence": 10,
+      "last_month": 11,
+      "missing_sequences": 0,
+      "capture_gaps": 0,
+      "complete": true,
+      "spent": {
+        "influence": 58,
+        "dread": 0,
+        "followers": 0
+      },
+      "phases": [
+        {
+          "id": "placing",
+          "label": "Preparación inicial",
+          "clock": {
+            "elapsed_ms": 5000,
+            "simulation_ms": 0,
+            "planning_ms": 5000,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 5000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "playing",
+          "label": "Expansión",
+          "clock": {
+            "elapsed_ms": 41000,
+            "simulation_ms": 22000,
+            "planning_ms": 7000,
+            "background_ms": 12000,
+            "excluded_ms": 0
+          },
+          "observed_ms": 29000,
+          "seen": true,
+          "bounded": true
+        },
+        {
+          "id": "alignment",
+          "label": "Alineación",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        },
+        {
+          "id": "awakening",
+          "label": "Rito final",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "observed_ms": 0,
+          "seen": false,
+          "bounded": false
+        }
+      ],
+      "usage": [
+        {
+          "kind": "action_performed",
+          "action": "expand",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 30,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "recruit",
+          "region": "africa",
+          "count": 1,
+          "spent": {
+            "influence": 18,
+            "dread": 0,
+            "followers": 0
+          }
+        },
+        {
+          "kind": "action_performed",
+          "action": "reveal",
+          "region": "latin_america",
+          "count": 1,
+          "spent": {
+            "influence": 10,
+            "dread": 0,
+            "followers": 0
+          }
+        }
+      ],
+      "checkpoints": [],
+      "id": 1,
+      "tester_id": "00000000-0000-4000-8000-000000000004",
+      "tester_label": "Tester 00000000",
+      "first_received_at": "2026-11-01T00:52:36.369Z",
+      "expires_at": "2027-05-01T00:52:36.369Z",
+      "last_received_at": "2026-11-01T00:52:36.398Z"
+    }
+  ],
+  "scope": "unexpired_received_observations",
+  "generated_at": "2026-11-01T01:02:24.406Z"
+}

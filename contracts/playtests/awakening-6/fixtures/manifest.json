@@ -1,0 +1,179 @@
+{
+  "valid_batches": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json",
+    "partial.json",
+    "partial-rite.json",
+    "forgotten.json",
+    "pre-rite-dreams.json",
+    "batch-alignment7-normal-01.json",
+    "batch-alignment7-normal-02.json",
+    "batch-alignment7-normal-03.json",
+    "batch-alignment7-normal-04.json",
+    "batch-alignment7-normal-05.json",
+    "batch-alignment7-normal-06.json",
+    "batch-alignment7-easy-01.json",
+    "batch-alignment7-easy-02.json",
+    "batch-alignment7-easy-03.json",
+    "batch-alignment7-easy-04.json",
+    "batch-alignment7-easy-05.json",
+    "batch-alignment7-easy-06.json"
+  ],
+  "invalid_batches": [
+    "old-adapter.json",
+    "old-ruleset.json",
+    "missing-yields.json",
+    "missing-owned-yield.json",
+    "negative-yield.json",
+    "invalid-yield-id.json",
+    "too-many-yields.json",
+    "missing-required.json",
+    "invalid-required.json",
+    "required-mismatch.json",
+    "invalid-progress.json",
+    "progress-exceeds-required.json",
+    "invalid-advancing.json",
+    "invalid-blocker-reason.json",
+    "invalid-blocker-region.json",
+    "duplicate-blocked-region.json",
+    "rite-outside-rite.json",
+    "rite-zero-month.json",
+    "duplicate-rite-month.json",
+    "missing-rite-advanced.json",
+    "rite-advanced-on-recruit.json",
+    "rite-advanced-outside-rite.json",
+    "invalid-rite-advanced.json",
+    "missing-capstone-field.json",
+    "invalid-capstone-id.json",
+    "invalid-awareness.json",
+    "invalid-cancel-count.json",
+    "capstone-outside-play.json",
+    "unknown-capstone-field.json",
+    "duplicate-talent.json",
+    "reversed-slot.json",
+    "invalid-talent-id.json",
+    "cornered-mismatch.json",
+    "negative-spend.json",
+    "nonannual-snapshot.json",
+    "doctrine-removed.json",
+    "offering-with-losses.json",
+    "duplicate-capstone.json",
+    "too-many-rite-months.json",
+    "offering.json",
+    "forgotten-with-losses.json",
+    "negative-madness.json",
+    "madness-over-100.json",
+    "unknown-madness-region.json",
+    "nonnumeric-madness.json",
+    "madness-after-on-recruit.json",
+    "negative-madness-dread.json",
+    "missing-madness.json",
+    "missing-madness-dread.json",
+    "missing-quickened-sites.json",
+    "quickened-sites-over-8.json",
+    "fractional-quickened-sites.json",
+    "missing-manifest-madness-after.json",
+    "missing-sacrifice-madness-after.json",
+    "madness-after-over-100.json",
+    "grace-on-scatter.json",
+    "grace-on-ignored.json",
+    "grace-on-forgotten.json",
+    "missing-grace-months.json",
+    "grace-over-24.json",
+    "fractional-grace-months.json",
+    "negative-grace-months.json",
+    "wrong-ruleset.json",
+    "wrong-capture-ruleset.json",
+    "nonfinite-madness-dread.json"
+  ],
+  "synthetic_stream": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json"
+  ],
+  "partial_streams": [
+    {
+      "batches": [
+        "partial.json"
+      ],
+      "coverage": "partial"
+    },
+    {
+      "batches": [
+        "partial-rite.json"
+      ],
+      "coverage": "partial"
+    },
+    {
+      "batches": [
+        "pre-rite-dreams.json"
+      ],
+      "coverage": "partial"
+    }
+  ],
+  "engine_streams": [
+    {
+      "name": "alignment7-normal-madness",
+      "source": "core-tests/Tests/PlaytestAlignment7Tests.cs:RealMadnessPoliciesExportNormalAndEasyBatches",
+      "difficulty": "normal",
+      "seed": "measure-0",
+      "strategy": "terror",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment7-normal-01.json",
+        "batch-alignment7-normal-02.json",
+        "batch-alignment7-normal-03.json",
+        "batch-alignment7-normal-04.json",
+        "batch-alignment7-normal-05.json",
+        "batch-alignment7-normal-06.json"
+      ],
+      "expected": {
+        "outcome": "won",
+        "rite_required": 12,
+        "rite_observed_months": 13,
+        "rite_halted_count": 6,
+        "rite_sacrifices_advanced": 5,
+        "madness_samples": 64,
+        "madness_max": 17.0,
+        "quickened_sites_max": 1,
+        "grace_periods_count": 15,
+        "grace_months_total": 75
+      },
+      "event_count": 184,
+      "game_commit": "39f3021"
+    },
+    {
+      "name": "alignment7-easy-madness",
+      "source": "core-tests/Tests/PlaytestAlignment7Tests.cs:RealMadnessPoliciesExportNormalAndEasyBatches",
+      "difficulty": "easy",
+      "seed": "dreams",
+      "strategy": "terror",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment7-easy-01.json",
+        "batch-alignment7-easy-02.json",
+        "batch-alignment7-easy-03.json",
+        "batch-alignment7-easy-04.json",
+        "batch-alignment7-easy-05.json",
+        "batch-alignment7-easy-06.json"
+      ],
+      "expected": {
+        "outcome": "won",
+        "rite_required": 12,
+        "rite_observed_months": 8,
+        "rite_halted_count": 1,
+        "rite_sacrifices_advanced": 5,
+        "madness_samples": 65,
+        "madness_max": 41.0,
+        "quickened_sites_max": 1,
+        "grace_periods_count": 20,
+        "grace_months_total": 100
+      },
+      "event_count": 166,
+      "game_commit": "39f3021"
+    }
+  ]
+}

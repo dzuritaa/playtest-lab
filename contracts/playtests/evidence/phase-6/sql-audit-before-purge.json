@@ -1,0 +1,92 @@
+{
+  "normal_latest_runs": 9,
+  "normal_latest_events": 864,
+  "edge_runs": 25,
+  "edge_events": 500000,
+  "reconciled_project_ledgers": [
+    {
+      "mode": "dry_run",
+      "before": {
+        "events": 2608,
+        "bytes": 682304
+      },
+      "expected": {
+        "events": 2608,
+        "bytes": 682304
+      },
+      "daily_counters_changed": false
+    },
+    {
+      "mode": "dry_run",
+      "before": {
+        "events": 500000,
+        "bytes": 130167906
+      },
+      "expected": {
+        "events": 500000,
+        "bytes": 130167906
+      },
+      "daily_counters_changed": false
+    }
+  ],
+  "status_and_default_purge_write_queries": 0,
+  "retention_check": "pass",
+  "global_status": {
+    "generated_at": "2026-11-01T03:12:05.727246+00:00",
+    "collection_enabled": true,
+    "projects": 2,
+    "enabled_projects": 2,
+    "rounds": 3,
+    "paused_rounds": 0,
+    "retention": {
+      "expired_runs": 0,
+      "oldest_expiry": null,
+      "orphan_testers": 0,
+      "last_run": "2026-11-01T03:09:17.473Z",
+      "last_success": "2026-11-01T03:09:17.473Z",
+      "last_failure_codes": "",
+      "problems": []
+    },
+    "stored": {
+      "runs": 54,
+      "sessions": 55,
+      "events": 502608,
+      "comments": 0,
+      "testers": 53,
+      "estimated_retained": {
+        "events": 502608,
+        "estimated_bytes": 130850210
+      },
+      "estimated_ingested_today_utc": {
+        "events": 2640,
+        "estimated_bytes": 690944
+      },
+      "postgres_relations_bytes": "327139328"
+    },
+    "traffic_last_24_hours": {
+      "requests": 96,
+      "posts": 96,
+      "received_bytes": 844812,
+      "accepted_events": 2640,
+      "accepted_payload_bytes": 668416,
+      "duplicates": 4,
+      "rejected": 4,
+      "conflicts": 3,
+      "throttled": 1,
+      "server_errors": 0,
+      "total_ms": 4981,
+      "lt50": 71,
+      "lt100": 23,
+      "lt250": 1,
+      "lt500": 0,
+      "lt1000": 1,
+      "lt2500": 0,
+      "ge2500": 0,
+      "max_ms": 724,
+      "mean_ms": 51.89,
+      "p95_bucket_upper_ms": 100
+    },
+    "traffic_scope": "global-admitted POSTs only; CORS/paused/global-denied requests do not write metrics; received bytes are bounded bytes read; latency excludes observation write"
+  },
+  "fixture_scope": "all synthetic; includes previous local SDK/load experiments"
+}

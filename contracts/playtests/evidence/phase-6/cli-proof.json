@@ -1,0 +1,59 @@
+[
+  {
+    "arguments": [
+      "purge_playtests",
+      "--help"
+    ],
+    "exit_code": 0,
+    "stdout": "usage: manage.py purge_playtests [-h] [--apply | --dry-run] [--limit LIMIT]\n                                 [--batch-size BATCH_SIZE]\n                                 [--time-budget TIME_BUDGET]\n                                 [--format {json,text}] [--version]\n                                 [-v {0,1,2,3}] [--settings SETTINGS]\n                                 [--pythonpath PYTHONPATH] [--traceback]\n                                 [--no-color] [--force-color] [--skip-checks]\n\nPurga acotada de telemetr\u00eda vencida. Por defecto simula sin escrituras.\nEjemplo: purge_playtests --apply --limit 25.\n\noptions:\n  -h, --help            show this help message and exit\n  --apply               Borrar datos vencidos y actualizar\n                        presupuesto/heartbeat.\n  --dry-run             Simular sin borrar, limpiar ni escribir heartbeat\n                        (predeterminado).\n  --limit LIMIT         M\u00e1ximo de partidas por ejecuci\u00f3n (1\u20131000).\n  --batch-size BATCH_SIZE\n                        Partidas por grupo transaccional (1\u201310).\n  --time-budget TIME_BUDGET\n                        Segundos antes de iniciar otro grupo (hasta 120).\n  --format {json,text}\n  --version             Show program's version number and exit.\n  -v {0,1,2,3}, --verbosity {0,1,2,3}\n                        Verbosity level; 0=minimal output, 1=normal output,\n                        2=verbose output, 3=very verbose output\n  --settings SETTINGS   The Python path to a settings module, e.g.\n                        \"myproject.settings.main\". If this isn't provided, the\n                        DJANGO_SETTINGS_MODULE environment variable will be\n                        used.\n  --pythonpath PYTHONPATH\n                        A directory to add to the Python path, e.g.\n                        \"/home/djangoprojects/myproject\".\n  --traceback           Display a full stack trace on CommandError exceptions.\n  --no-color            Don't colorize the command output.\n  --force-color         Force colorization of the command output.\n  --skip-checks         Skip system checks.\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "playtest_status",
+      "--help"
+    ],
+    "exit_code": 0,
+    "stdout": "usage: manage.py playtest_status [-h] [--check] [--version] [-v {0,1,2,3}]\n                                 [--settings SETTINGS]\n                                 [--pythonpath PYTHONPATH] [--traceback]\n                                 [--no-color] [--force-color] [--skip-checks]\n\nDiagn\u00f3stico solo lectura de retenci\u00f3n, cuotas y recepci\u00f3n; salida JSON sin\nidentificadores de tester/partida.\n\noptions:\n  -h, --help            show this help message and exit\n  --check               Terminar con error si la purga est\u00e1 retrasada, falla o\n                        tiene vencidos pendientes.\n  --version             Show program's version number and exit.\n  -v {0,1,2,3}, --verbosity {0,1,2,3}\n                        Verbosity level; 0=minimal output, 1=normal output,\n                        2=verbose output, 3=very verbose output\n  --settings SETTINGS   The Python path to a settings module, e.g.\n                        \"myproject.settings.main\". If this isn't provided, the\n                        DJANGO_SETTINGS_MODULE environment variable will be\n                        used.\n  --pythonpath PYTHONPATH\n                        A directory to add to the Python path, e.g.\n                        \"/home/djangoprojects/myproject\".\n  --traceback           Display a full stack trace on CommandError exceptions.\n  --no-color            Don't colorize the command output.\n  --force-color         Force colorization of the command output.\n  --skip-checks         Skip system checks.\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "reconcile_playtest_budget",
+      "--help"
+    ],
+    "exit_code": 0,
+    "stdout": "usage: manage.py reconcile_playtest_budget [-h] --project PROJECT\n                                           [--apply | --dry-run] [--version]\n                                           [-v {0,1,2,3}]\n                                           [--settings SETTINGS]\n                                           [--pythonpath PYTHONPATH]\n                                           [--traceback] [--no-color]\n                                           [--force-color] [--skip-checks]\n\nReconciliar cuotas retenidas de un proyecto; no borra detalle ni devuelve\ncuota diaria. Simula por defecto.\n\noptions:\n  -h, --help            show this help message and exit\n  --project PROJECT     UUID del proyecto de Playtest Lab (no del portafolio).\n  --apply\n  --dry-run\n  --version             Show program's version number and exit.\n  -v {0,1,2,3}, --verbosity {0,1,2,3}\n                        Verbosity level; 0=minimal output, 1=normal output,\n                        2=verbose output, 3=very verbose output\n  --settings SETTINGS   The Python path to a settings module, e.g.\n                        \"myproject.settings.main\". If this isn't provided, the\n                        DJANGO_SETTINGS_MODULE environment variable will be\n                        used.\n  --pythonpath PYTHONPATH\n                        A directory to add to the Python path, e.g.\n                        \"/home/djangoprojects/myproject\".\n  --traceback           Display a full stack trace on CommandError exceptions.\n  --no-color            Don't colorize the command output.\n  --force-color         Force colorization of the command output.\n  --skip-checks         Skip system checks.\n",
+    "stderr": ""
+  },
+  {
+    "arguments": [
+      "purge_playtests",
+      "--limit",
+      "0"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "CommandError: limit debe estar entre 1 y 1000\n"
+  },
+  {
+    "arguments": [
+      "purge_playtests",
+      "--apply",
+      "--dry-run"
+    ],
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: manage.py purge_playtests [-h] [--apply | --dry-run] [--limit LIMIT]\n                                 [--batch-size BATCH_SIZE]\n                                 [--time-budget TIME_BUDGET]\n                                 [--format {json,text}] [--version]\n                                 [-v {0,1,2,3}] [--settings SETTINGS]\n                                 [--pythonpath PYTHONPATH] [--traceback]\n                                 [--no-color] [--force-color] [--skip-checks]\nmanage.py purge_playtests: error: argument --dry-run: not allowed with argument --apply\n"
+  },
+  {
+    "arguments": [
+      "reconcile_playtest_budget",
+      "--project",
+      "invalid"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "CommandError: project inv\u00e1lido; usa un UUID de proyecto del Lab.\n"
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "scope": "only E6-owned local fixtures and services",
+  "removed_containers": [
+    "gtc-playtest-e6-web",
+    "gtc-playtest-e6-db"
+  ],
+  "removed_network": "gtc-playtest-e6-net",
+  "stopped_owned_display": "Xvfb :94",
+  "temporary_cookie_backup_manifest_dump_tls_removed": true,
+  "temporary_web_probe_project_removed": true,
+  "local_image_retained": "gtc-playtest-e6:local",
+  "personal_sqlite_sha256": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+  "production_touched": false,
+  "committed_or_pushed": false
+}

@@ -1,0 +1,71 @@
+{
+  "adapter": "awakening-4",
+  "batch_id": "40000000-0000-4000-8000-000000000067",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-000000000013",
+      "sequence": 19,
+      "type": "phase_changed",
+      "phase": "alignment",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 1900,
+        "simulation_ms": 1900,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "from_phase": "playing"
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000014",
+      "sequence": 20,
+      "type": "awakening_started",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2000,
+        "simulation_ms": 2000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "spent": {
+          "influence": 20,
+          "dread": 35,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000015",
+      "sequence": 21,
+      "type": "run_finished",
+      "phase": "ended",
+      "game_month": 217,
+      "clock": {
+        "elapsed_ms": 2100,
+        "simulation_ms": 2100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "outcome": "won",
+        "reason": "awakened"
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

@@ -1,0 +1,39 @@
+{
+  "engine": "Godot 4.7.2 Web release, Chromium",
+  "origin": "https://127.0.0.1:58485",
+  "endpoint": "https://127.0.0.1:58484",
+  "no_consent_no_requests": true,
+  "partial_legacy": true,
+  "legacy_filesystem_save_loaded": true,
+  "planning_ms": 431,
+  "background_ms": 1609,
+  "second_tab_readonly": true,
+  "durable_before_post": true,
+  "reload_preserves_bytes": true,
+  "retry_same_body": true,
+  "statuses": [
+    201,
+    200,
+    201,
+    201,
+    201,
+    201,
+    201
+  ],
+  "renewed_consent": true,
+  "resume_sessions": 2,
+  "confirmed_receipt": {
+    "accepted_comment": false,
+    "accepted_events": 1,
+    "batch_id": "3de7e0e5-bc2c-4378-859b-12f5c0514374",
+    "receipt_id": "ae02679e-b7d0-4546-887d-dcc992acedc8",
+    "run_expires_at": "2027-04-30T23:50:43.664Z"
+  },
+  "withdraw_clears_pending": true,
+  "storage_failure_allows_gameplay": true,
+  "errors": [
+    "Failed to load resource: net::ERR_EMPTY_RESPONSE"
+  ],
+  "real_phone": false,
+  "itch_io": false
+}

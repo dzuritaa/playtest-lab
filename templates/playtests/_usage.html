@@ -1,0 +1,5 @@
+{% load playtest_tags %}
+<div class="lab-table-wrap" tabindex="0" role="region" aria-label="Uso y gasto observado">
+<table class="lab-table"><caption>Uso y gasto observado · incluye doctrina y rito final</caption><thead><tr><th scope="col">Acción o selección</th><th scope="col">Región</th><th scope="col">Usos</th>{% if cohort_usage %}<th scope="col">Partidas</th>{% endif %}<th scope="col">Influencia</th><th scope="col">Dread</th><th scope="col">Seguidores consumidos</th></tr></thead><tbody>
+{% for row in usage %}<tr><th scope="row">{{ row.action|action }}</th><td>{% if row.region %}{{ row.region|region }}{% else %}No aplica{% endif %}</td><td>{{ row.count }}</td>{% if cohort_usage %}<td>{{ row.runs }}</td>{% endif %}<td>{{ row.spent.influence|floatformat:2 }}</td><td>{{ row.spent.dread|floatformat:2 }}</td><td>{{ row.spent.followers|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="7">Sin gastos ni acciones recibidos. No equivale a gasto cero de una partida sin observar.</td></tr>{% endfor %}
+</tbody></table></div>

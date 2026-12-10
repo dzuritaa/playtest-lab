@@ -1,0 +1,13 @@
+{
+  "gameplay_clock": "synthetic 1000ms planning",
+  "pending": 0,
+  "receipt": {
+    "accepted_comment": false,
+    "accepted_events": 5.0,
+    "batch_id": "c76ba2c6-9dd8-4b9f-9029-5386b13d2974",
+    "receipt_id": "a2d442ce-e00f-48aa-be4e-9e1d19b2746f",
+    "run_expires_at": "2027-04-30T23:50:23.532Z"
+  },
+  "saved_generation": 8,
+  "transport": "Godot HTTPRequest to local Gunicorn + PostgreSQL"
+}

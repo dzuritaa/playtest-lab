@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "adapter": "awakening-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-000000005dc0",
+  "session_id": "00000000-0000-4000-8000-000000000015",
+  "batch_id": "00000000-0000-4000-8000-0000000059d8",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003e9",
+      "sequence": 1,
+      "type": "run_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "rlyeh",
+        "ruleset": "alignment-1"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ea",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "placing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "new"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003eb",
+      "sequence": 3,
+      "type": "starting_region_selected",
+      "phase": "playing",
+      "game_month": 0,
+      "clock": {
+        "elapsed_ms": 5000,
+        "simulation_ms": 0,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000061ac",
+      "sequence": 4,
+      "type": "phase_changed",
+      "phase": "alignment",
+      "game_month": 200,
+      "clock": {
+        "elapsed_ms": 405000,
+        "simulation_ms": 400000,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "from_phase": "playing"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000061ad",
+      "sequence": 5,
+      "type": "run_finished",
+      "phase": "ended",
+      "game_month": 224,
+      "clock": {
+        "elapsed_ms": 453000,
+        "simulation_ms": 448000,
+        "planning_ms": 5000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "outcome": "lost",
+        "reason": "deadline"
+      }
+    }
+  ]
+}

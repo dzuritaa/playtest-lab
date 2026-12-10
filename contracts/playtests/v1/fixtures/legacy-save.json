@@ -1,0 +1,628 @@
+{
+  "lastResult": null,
+  "settings": {
+    "muted": true,
+    "volume": 40
+  },
+  "state": {
+    "awareness": 22.4015477590912,
+    "difficulty": "normal",
+    "dread": 285.0,
+    "elapsedMonths": 100,
+    "finalProgress": 0,
+    "influence": 16.5079261644791,
+    "log": [
+      {
+        "id": 1,
+        "message": "A hidden congregation gathers in Africa. The alignment is 200 months away.",
+        "month": 0
+      },
+      {
+        "id": 2,
+        "message": "Establish a cell · Latin America. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+        "month": 0
+      },
+      {
+        "id": 3,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 7
+      },
+      {
+        "id": 4,
+        "message": "Investigators follow the dream in Latin America. Respond within 5 months. If ignored: Lose 6 followers · income −0.08 Influence/month · Exposure +5.",
+        "month": 8
+      },
+      {
+        "id": 5,
+        "message": "Begin public worship · Latin America. Double ongoing recruitment. Invite scrutiny and backlash.",
+        "month": 11
+      },
+      {
+        "id": 6,
+        "message": "A celebrated artist seeks the truth in Latin America. Opportunity lasts 8 months.",
+        "month": 12
+      },
+      {
+        "id": 7,
+        "message": "Latin America loses 6 followers to investigation; income −0.08/month.",
+        "month": 13
+      },
+      {
+        "id": 8,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 18
+      },
+      {
+        "id": 9,
+        "message": "A celebrated artist seeks the truth passes in Latin America.",
+        "month": 20
+      },
+      {
+        "id": 10,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 23
+      },
+      {
+        "id": 11,
+        "message": "A celebrated artist seeks the truth in Latin America. Opportunity lasts 8 months.",
+        "month": 24
+      },
+      {
+        "id": 12,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 28
+      },
+      {
+        "id": 13,
+        "message": "A celebrated artist seeks the truth passes in Latin America.",
+        "month": 32
+      },
+      {
+        "id": 14,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 32
+      },
+      {
+        "id": 15,
+        "message": "A lightless eclipse in Africa. Opportunity lasts 8 months.",
+        "month": 36
+      },
+      {
+        "id": 16,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 36
+      },
+      {
+        "id": 17,
+        "message": "Authorities prepare a raid in Latin America. Respond within 5 months. If ignored: Lose 22 followers · income −0.30 Influence/month · Exposure +5.",
+        "month": 40
+      },
+      {
+        "id": 18,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 40
+      },
+      {
+        "id": 19,
+        "message": "A lightless eclipse passes in Africa.",
+        "month": 44
+      },
+      {
+        "id": 20,
+        "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 44
+      },
+      {
+        "id": 21,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 47
+      },
+      {
+        "id": 22,
+        "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+        "month": 48
+      },
+      {
+        "id": 23,
+        "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+        "month": 48
+      },
+      {
+        "id": 24,
+        "message": "Sacrifice followers · Africa. +25 Dread. 261 followers remain; income falls by 0.56/month.",
+        "month": 48
+      },
+      {
+        "id": 25,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 51
+      },
+      {
+        "id": 26,
+        "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 25 followers · income −0.34 Influence/month · Exposure +5.",
+        "month": 52
+      },
+      {
+        "id": 27,
+        "message": "Sacrifice followers · Africa. +25 Dread. 272 followers remain; income falls by 0.56/month.",
+        "month": 54
+      },
+      {
+        "id": 28,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 54
+      },
+      {
+        "id": 29,
+        "message": "Africa loses 22 followers to investigation; income −0.31/month.",
+        "month": 57
+      },
+      {
+        "id": 30,
+        "message": "Establish a cell · West Asia. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+        "month": 58
+      },
+      {
+        "id": 31,
+        "message": "Begin public worship · West Asia. Double ongoing recruitment. Invite scrutiny and backlash.",
+        "month": 59
+      },
+      {
+        "id": 32,
+        "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 22 followers · income −0.30 Influence/month · Exposure +5.",
+        "month": 60
+      },
+      {
+        "id": 33,
+        "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+        "month": 60
+      },
+      {
+        "id": 34,
+        "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+        "month": 60
+      },
+      {
+        "id": 35,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 63
+      },
+      {
+        "id": 36,
+        "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 8 followers · income −0.11 Influence/month · Exposure +5.",
+        "month": 64
+      },
+      {
+        "id": 37,
+        "message": "Sacrifice followers · Africa. +25 Dread. 269 followers remain; income falls by 0.56/month.",
+        "month": 64
+      },
+      {
+        "id": 38,
+        "message": "Africa loses 22 followers to investigation; income −0.30/month.",
+        "month": 65
+      },
+      {
+        "id": 39,
+        "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 65
+      },
+      {
+        "id": 40,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 67
+      },
+      {
+        "id": 41,
+        "message": "West Asia loses 8 followers to raid; income −0.11/month.",
+        "month": 69
+      },
+      {
+        "id": 42,
+        "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+        "month": 69
+      },
+      {
+        "id": 43,
+        "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+        "month": 72
+      },
+      {
+        "id": 44,
+        "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+        "month": 72
+      },
+      {
+        "id": 45,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 73
+      },
+      {
+        "id": 46,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 75
+      },
+      {
+        "id": 47,
+        "message": "Authorities prepare a raid in Latin America. Respond within 5 months. If ignored: Lose 53 followers · income −0.74 Influence/month · Exposure +5.",
+        "month": 76
+      },
+      {
+        "id": 48,
+        "message": "Sacrifice followers · Africa. +25 Dread. 270 followers remain; income falls by 0.56/month.",
+        "month": 76
+      },
+      {
+        "id": 49,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 76
+      },
+      {
+        "id": 50,
+        "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 78
+      },
+      {
+        "id": 51,
+        "message": "Return underground · Latin America. End public recruitment. Existing evidence and rituals remain visible.",
+        "month": 79
+      },
+      {
+        "id": 52,
+        "message": "Sacrifice followers · Latin America. +25 Dread. 422 followers remain; income falls by 0.56/month.",
+        "month": 79
+      },
+      {
+        "id": 53,
+        "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 13 followers · income −0.17 Influence/month · Exposure +5.",
+        "month": 80
+      },
+      {
+        "id": 54,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 80
+      },
+      {
+        "id": 55,
+        "message": "Latin America loses 55 followers to raid; income −0.77/month.",
+        "month": 81
+      },
+      {
+        "id": 56,
+        "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+        "month": 82
+      },
+      {
+        "id": 57,
+        "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 24 followers · income −0.32 Influence/month · Exposure +5.",
+        "month": 84
+      },
+      {
+        "id": 58,
+        "message": "A lightless eclipse in West Asia. Opportunity lasts 8 months.",
+        "month": 84
+      },
+      {
+        "id": 59,
+        "message": "West Asia loses 18 followers to raid; income −0.25/month.",
+        "month": 85
+      },
+      {
+        "id": 60,
+        "message": "Establish a cell · Oceania. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+        "month": 85
+      },
+      {
+        "id": 61,
+        "message": "Begin public worship · Oceania. Double ongoing recruitment. Invite scrutiny and backlash.",
+        "month": 86
+      },
+      {
+        "id": 62,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 87
+      },
+      {
+        "id": 63,
+        "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 17 followers · income −0.23 Influence/month · Exposure +5.",
+        "month": 88
+      },
+      {
+        "id": 64,
+        "message": "Sacrifice followers · Africa. +25 Dread. 294 followers remain; income falls by 0.56/month.",
+        "month": 88
+      },
+      {
+        "id": 65,
+        "message": "Africa loses 24 followers to investigation; income −0.33/month.",
+        "month": 89
+      },
+      {
+        "id": 66,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 89
+      },
+      {
+        "id": 67,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 91
+      },
+      {
+        "id": 68,
+        "message": "A lightless eclipse passes in West Asia.",
+        "month": 92
+      },
+      {
+        "id": 69,
+        "message": "West Asia loses 18 followers to raid; income −0.25/month.",
+        "month": 93
+      },
+      {
+        "id": 70,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 93
+      },
+      {
+        "id": 71,
+        "message": "Sacrifice followers · Latin America. +25 Dread. 447 followers remain; income falls by 0.56/month.",
+        "month": 94
+      },
+      {
+        "id": 72,
+        "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+        "month": 94
+      },
+      {
+        "id": 73,
+        "message": "A celebrated artist seeks the truth in Africa. Opportunity lasts 8 months.",
+        "month": 96
+      },
+      {
+        "id": 74,
+        "message": "Secret gathering · Oceania. +35 followers; +3 Exposure.",
+        "month": 96
+      },
+      {
+        "id": 75,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 98
+      },
+      {
+        "id": 76,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 99
+      }
+    ],
+    "nextLogId": 77,
+    "regions": {
+      "africa": {
+        "backlashUntil": 0,
+        "cooldowns": {
+          "conceal": 90,
+          "recruit": 111,
+          "sacrifice": 94
+        },
+        "exposure": 21.28,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": {
+          "expiresMonth": 104,
+          "kind": "celebrity"
+        },
+        "population": {
+          "believers": 0.0,
+          "deniers": 300.0,
+          "followers": 334.102202145699,
+          "losses": 267.216901739796,
+          "unaware": 598.680896114505
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "east_asia": {
+        "backlashUntil": 0,
+        "cooldowns": {},
+        "exposure": 0.0,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 563.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 937.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "europe": {
+        "backlashUntil": 0,
+        "cooldowns": {},
+        "exposure": 0.0,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 455.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 845.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "latin_america": {
+        "backlashUntil": 17,
+        "cooldowns": {
+          "conceal": 101,
+          "counter": 56,
+          "expand": 0,
+          "exploit": 72,
+          "hide": 85,
+          "recruit": 105,
+          "reveal": 17,
+          "sacrifice": 100
+        },
+        "exposure": 26.04,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 270.0,
+          "followers": 467.214001722605,
+          "losses": 141.222533565857,
+          "unaware": 321.563464711538
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "middle_east": {
+        "backlashUntil": 65,
+        "cooldowns": {
+          "conceal": 103,
+          "expand": 58,
+          "recruit": 106,
+          "reveal": 65
+        },
+        "exposure": 33.4,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 275.0,
+          "followers": 193.581428472098,
+          "losses": 43.6397742906129,
+          "unaware": 487.77879723729
+        },
+        "public": true,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "north_america": {
+        "backlashUntil": 0,
+        "cooldowns": {},
+        "exposure": 0.0,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 455.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 945.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "oceania": {
+        "backlashUntil": 92,
+        "cooldowns": {
+          "conceal": 110,
+          "expand": 85,
+          "recruit": 108,
+          "reveal": 92
+        },
+        "exposure": 21.2,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 75.0,
+          "followers": 91.315397591954,
+          "losses": 0.0,
+          "unaware": 133.684602408046
+        },
+        "public": true,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      },
+      "south_asia": {
+        "backlashUntil": 0,
+        "cooldowns": {},
+        "exposure": 0.0,
+        "figure": null,
+        "madness": 0.0,
+        "opportunity": null,
+        "population": {
+          "believers": 0.0,
+          "deniers": 450.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 1350.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0
+        },
+        "threat": null
+      }
+    },
+    "resultReason": null,
+    "rngState": 1590172301,
+    "ruleset": "alignment-1",
+    "seed": "rlyeh",
+    "specialization": null,
+    "speed": 1,
+    "status": "playing",
+    "telemetry": {
+      "actions": {
+        "conceal": 10,
+        "counter": 1,
+        "expand": 3,
+        "exploit": 3,
+        "hide": 1,
+        "recruit": 18,
+        "reveal": 3,
+        "sacrifice": 7
+      },
+      "dreadEarned": 265.0,
+      "dreadSpent": 0.0,
+      "influenceEarned": 685.507926164479,
+      "influenceSpent": 704.0,
+      "raidLosses": 172.079209596266,
+      "revelations": {
+        "latin_america": 11,
+        "middle_east": 59,
+        "oceania": 86
+      },
+      "sacrificed": 280.0,
+      "threatsCountered": 1
+    },
+    "version": 2
+  },
+  "tutorialComplete": false,
+  "version": 2
+}

@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "adapter": "awakening-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-00000000000b",
+  "session_id": "00000000-0000-4000-8000-000000000016",
+  "batch_id": "00000000-0000-4000-8000-000000000020",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ee",
+      "sequence": 6,
+      "type": "session_started",
+      "phase": "playing",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "resume"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003ef",
+      "sequence": 7,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 3000,
+        "simulation_ms": 0,
+        "planning_ms": 3000,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "influence": 18,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003f0",
+      "sequence": 8,
+      "type": "time_checkpoint",
+      "phase": "playing",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 15000,
+        "simulation_ms": 0,
+        "planning_ms": 3000,
+        "background_ms": 12000,
+        "excluded_ms": 0
+      },
+      "data": {
+        "reason": "visibility_changed"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003f1",
+      "sequence": 9,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 11,
+      "clock": {
+        "elapsed_ms": 25000,
+        "simulation_ms": 8000,
+        "planning_ms": 5000,
+        "background_ms": 12000,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "reveal",
+        "region": "latin_america",
+        "spent": {
+          "influence": 10,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003f2",
+      "sequence": 10,
+      "type": "run_abandoned",
+      "phase": "ended",
+      "game_month": 11,
+      "clock": {
+        "elapsed_ms": 26000,
+        "simulation_ms": 8000,
+        "planning_ms": 6000,
+        "background_ms": 12000,
+        "excluded_ms": 0
+      },
+      "data": {
+        "reason": "explicit_abandon"
+      }
+    }
+  ]
+}

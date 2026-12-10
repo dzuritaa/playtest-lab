@@ -1,0 +1,79 @@
+Purge red
+======================================================================
+FAIL: test_expired_run_is_physically_removed (apps.playtests.test_retention.RetentionTests.test_expired_run_is_physically_removed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/1tb-p/Proyects/GTC-page/gtc-web/apps/playtests/test_retention.py", line 36, in test_expired_run_is_physically_removed
+    self.assertEqual(result["deleted_runs"], 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 1 test in 0.131s
+
+FAILED (failures=1)
+Destroying test database for alias 'default'...
+Found 1 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).
+
+Purge green
+Creating test database for alias 'default'...
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.138s
+
+OK
+Destroying test database for alias 'default'...
+Found 1 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).
+
+Menu clock red
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  FAIL  test_playtest.gd:test_open_game_menu_counts_planning_not_simulation_or_excluded
+        guide, doctrine and menu keep observed planning time: : expected "planning", got "excluded"
+
+0 passed, 1 failed
+
+Cohort race red
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/gtc-playtest-e2-venv/lib/python3.12/site-packages/django/views/decorators/http.py", line 64, in inner
+    return func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/1tb-p/Proyects/GTC-page/gtc-web/apps/playtests/review.py", line 198, in round_export
+    reports, summary = cohort(request.user, lab, round_, form.cleaned_data)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/1tb-p/Proyects/GTC-page/gtc-web/apps/playtests/review.py", line 83, in cohort
+    accumulators[run_id].add(session_id, payload)
+    ~~~~~~~~~~~~^^^^^^^^
+KeyError: 13
+
+----------------------------------------------------------------------
+Ran 1 test in 0.550s
+
+FAILED (errors=1)
+Destroying test database for alias 'default'...
+Found 1 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).
+
+Cohort race green
+Creating test database for alias 'default'...
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.555s
+
+OK
+Destroying test database for alias 'default'...
+Found 1 test(s).
+Cache table 'gtc_cache' already exists.
+System check identified no issues (0 silenced).
+
+Final PostgreSQL suite
+Ran 636 tests in 70.925s
+OK
+Found 636 test(s).
+System check identified no issues (0 silenced).
+Final Godot suite
+30 passed, 0 failed

@@ -1,0 +1,58 @@
+{
+  "valid_batches": [
+    "new-run.json",
+    "resumed-run.json",
+    "unfinished-run.json",
+    "legacy-partial-run.json",
+    "reference-run-1.json",
+    "reference-run-2.json",
+    "reference-run-3.json",
+    "reference-run-4.json",
+    "loss-run.json",
+    "gap-run.json",
+    "comment-run.json"
+  ],
+  "not_batches": [
+    "legacy-report.json",
+    "legacy-save.json"
+  ],
+  "ordered_stream": [
+    "new-run.json",
+    "resumed-run.json"
+  ],
+  "expected_stream": {
+    "distinct_runs": 1,
+    "distinct_sessions": 2,
+    "events": 10,
+    "difficulty": "normal",
+    "initial_region": "africa",
+    "first_action": "expand",
+    "spent": {
+      "influence": 58,
+      "dread": 0,
+      "followers": 0
+    },
+    "simulation_ms": 22000,
+    "planning_ms": 12000,
+    "foreground_ms": 34000,
+    "background_ms": 12000,
+    "result": "explicit_abandon"
+  },
+  "synthetic_timing": true,
+  "reference_stream": {
+    "batches": [
+      "reference-run-1.json",
+      "reference-run-2.json",
+      "reference-run-3.json",
+      "reference-run-4.json"
+    ],
+    "source": "../../evidence/awakening-probe.json",
+    "expected_spent": {
+      "influence": 2278.0,
+      "dread": 420.0,
+      "followers": 720.0
+    },
+    "expected_result": "won",
+    "synthetic_timing": true
+  }
+}

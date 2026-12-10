@@ -1,0 +1,58 @@
+{
+  "phase": "E4",
+  "date": "2026-10-31",
+  "verdict": "completed_locally",
+  "sources": {
+    "game_head": "ae38ec0b6800ab267f2720c2addfe48f1e053285",
+    "gtc_head": "8bb9571e5d39ff0d32398d8d6064f977fdf53657",
+    "changes_uncommitted": true,
+    "game_sha256": {
+      "godot/main.gd": "3a95fdb330a8527ff0a9e24ca869d1c64465cc6a4845d31f816b4554df596cfe",
+      "godot/core/save_data.gd": "af6fe939f22fbb92a77b740d4a8889792adfe850b5075fdc91bf9aef04fc8c31",
+      "godot/core/playtest_capture.gd": "8bf3b41d1d464677d5be8910212c7b7040dea0723bc3dc23bd5488a124246395",
+      "godot/core/playtest_platform.gd": "fa74be8f5d396f45b29f0a4f747ea9bae3f3c6c12405d1ed121a0481eeaa9e64",
+      "godot/core/playtest_browser.js": "e8f8ed091a3968de29391882ffbe6621db00330d46146e9c372461d003132279",
+      "godot/core/playtest_client.gd": "2b3baadcda8c530319a936ab7409d817bcacd876b98db6c62763240b2341070c",
+      "godot/ui/start_screen.gd": "6c72f63865f6e6875f937e90daa379de3c287ddda28c5f0f664354b2f465255a",
+      "godot/ui/playtest_panel.gd": "e932e8d1fdeb5233997a941a6528b32068a133571031558687a7b736cc40aac2",
+      "godot/ui/dialogs.gd": "b3116c4e700acaa87a8ac8727be887bb52c9839d999a20d928dd85eb9a892e27",
+      "godot/ui/game_screen.gd": "c081d467028f32620bca3413025e5f50e5eccb5b3733fac27e99270ba0934e35",
+      "godot/export_presets.cfg": "00a2492be53d2285d1dee4e84137695749ef8b4c8ad63c6bc7efed71b75f41e2",
+      "godot/data/playtest-config.json": "e09f6a821c37202588d612bd5288e774e5901a195a07a5d5674d7be30f70cb95",
+      "godot/tests/test_playtest.gd": "ee5c07b765f90bb1bce50e9d3e549a128731054fedab9331aa3d4a0a32cd4a1a",
+      "godot/tests/playtest-web.mjs": "97cd32ad216170729a28dd71c6204bbe023e67bc072eb25ad4e8a2082237adb9",
+      "godot/tests/playtest_probe.gd": "7544e072080e1a0db70171ccf7719610a19697fd39a734126d999f590c6128cc",
+      "godot/tests/playtest_native.gd": "8984048f97a08c47467adbb99d5cd5d710b1bb3f298ee541729fe5b870058408"
+    },
+    "streams_sha256": "e56a51a6484b0a33d13e88c02effa5f90df9cbab2709680d5df999c3eb6b6f45",
+    "web_release_pck_sha256": "20fad64b4dfd8030ea60f722861f971cdbe019f1148acfde96019a8c8a22c25f"
+  },
+  "checks": {
+    "godot_tests": 29,
+    "godot_parse_errors": 0,
+    "django_postgresql_lab_tests": 57,
+    "golden_command_traces": 3,
+    "golden_batches": 13,
+    "golden_distinct_events": 272,
+    "golden_comments": 3,
+    "native_http": "pass",
+    "web_https_chromium": "pass",
+    "release_boot": "pass",
+    "lint": "pass"
+  },
+  "scope": {
+    "game_rules_changed": false,
+    "new_migration": false,
+    "personal_sqlite_sha256": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9",
+    "collection_in_shipping_config": false,
+    "production_touched": false,
+    "deployed": false,
+    "itch_io_tested": false,
+    "physical_phone_tested": false,
+    "real_participants": false,
+    "purge_implemented": false,
+    "temporary_services_removed": "see cleanup.json"
+  },
+  "clock_note": "Synthetic/automated durations only; not human behavior measurements",
+  "next_phase": "E5 private round/run review"
+}

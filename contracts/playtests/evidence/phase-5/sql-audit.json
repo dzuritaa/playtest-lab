@@ -1,0 +1,25 @@
+{
+  "source": "Independent PostgreSQL aggregations over authorized unexpired rows",
+  "runs": 9,
+  "tester_ids": 4,
+  "finished": 4,
+  "abandoned": 1,
+  "unfinished": 4,
+  "events": 300,
+  "sessions": 10,
+  "costs": {
+    "influence": 4971.0,
+    "dread": 815.0,
+    "followers": 1360.0
+  },
+  "clock": {
+    "elapsed_ms": 533950.0,
+    "simulation_ms": 484819.0,
+    "planning_ms": 37131.0,
+    "background_ms": 12000.0,
+    "excluded_ms": 0.0
+  },
+  "phase_and_unattributed_reconcile": true,
+  "notes_saved_from_browser": 3,
+  "real_participants": false
+}

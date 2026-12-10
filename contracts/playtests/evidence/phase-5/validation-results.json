@@ -1,0 +1,62 @@
+{
+  "phase": "E5",
+  "date": "2026-10-31",
+  "verdict": "completed_locally",
+  "gtc_head": "8bb9571e5d39ff0d32398d8d6064f977fdf53657",
+  "changes_uncommitted": true,
+  "entry": "/playtests/",
+  "checks": {
+    "project_postgresql_tests": 612,
+    "lab_postgresql_tests_final": 78,
+    "new_e5_tests": 21,
+    "concurrency_cases": 5,
+    "browser": "Chromium desktop + mobile emulation",
+    "browser_interactions": "pass",
+    "independent_sql_reconciliation": "pass",
+    "docker_build": "pass",
+    "manifest_static_asset": "pass",
+    "django_check": "pass",
+    "migration_drift": "none"
+  },
+  "migration": "0003_playtestdecision (CreateModel only)",
+  "image": "sha256:774e78f5ee72c721d4c58921d271ae1c49c90e76d3473dd3d746364e790b210c",
+  "sources_sha256": {
+    "apps/playtests/reporting.py": "2271c518db0c4a2d13c21d6df5199e025f23841d40ebca58be20f34359c94468",
+    "apps/playtests/review.py": "353e1b56f2f574d9ad11eb33f17976a7911cc2f3cf418c2038db2755915cf8a3",
+    "apps/playtests/forms.py": "f2151a31949a7ff496e64a6eb863ba03d49483ced3878613a4b4fb90005e73a6",
+    "apps/playtests/models.py": "9cc0e77c0554e9919e933a961b4dcf560acfd15ec5aad4dda71315226706f56c",
+    "apps/playtests/urls.py": "61a3b477942e0256f5f30fb287c2216e4710779c6a9dd5d390d760624477e550",
+    "apps/playtests/migrations/0003_playtestdecision.py": "be768e3db0679e7a021eefd49a458c15e22487c4a5c77e33a731dc1abd9bfdb9",
+    "apps/playtests/test_reporting.py": "c71fd0e541bc91f9050684ea35f030ae080696095de73b80e41a6db7558fcdce",
+    "apps/playtests/test_review.py": "b9a53d8facf7d9766b766278c18507da66517e632127d855f7fee1331e08230a",
+    "apps/playtests/templatetags/playtest_tags.py": "66c6b3b64854e5268accdd3d1579b95195a860d9149be56fc2831ed4be9d67b3",
+    "apps/core/context_processors.py": "7a6f62330eeb291b62a9b994189c8332c8533b4c23f47aee2f4c7f38beb2ada9",
+    "templates/partials/account_nav.html": "004c47a8f24e1a994201575f181f035187ffc35ee430ceff4f10d7c8227ba08c",
+    "static/css/playtests.css": "f7184dc0ef266a9bed2d73d22db80b5960f3765978f64f4d412b6cc8fba356c9",
+    "templates/playtests/base.html": "1aba58157a553f2f370a30b570af8bbeff0558c023e505b305621cff89220205",
+    "templates/playtests/index.html": "cf214ea6e8780bba7cedd93f10ae6fce6cc6daaa33a166f45997d01a9ccb4b62",
+    "templates/playtests/project.html": "f766180777f48f908324b7daa97edd26091c2d7c44d8d5ed2ea410f4cde01fc5",
+    "templates/playtests/round.html": "50e407d408f1a163ae5cf8b2a4885820d1212b8040daa12330b8142436a675dd",
+    "templates/playtests/run.html": "691b996da2f971ababea0db687b5748c4a705cea0a4473f9672fa8da230f4efb",
+    "templates/playtests/_pagination.html": "d0a51b2b74e936d0094df254a3a5fb94fc2188d8dcf9a471b47695b8b13fa1b5",
+    "templates/playtests/_round_content.html": "a71fd1c5a11a3cc3fcc580c1052e21d71920ac8fb061d149be4aad8274411b69",
+    "templates/playtests/_timeline.html": "51b98ae76f3637493d9eb5e76a32d12452de6f7b08c03bbaa53d4995003df161",
+    "templates/playtests/_usage.html": "69e90a22e3af778abcc9ff231f125eea1488f8f1b42559b250cde691c9d4b23a"
+  },
+  "scope": {
+    "real_participants": false,
+    "physical_phone_tested": false,
+    "itch_io_tested": false,
+    "deployed": false,
+    "production_touched": false,
+    "collection_enabled_in_default_settings": false,
+    "purge_implemented": false,
+    "personal_sqlite_sha256": "e601612fec56489b6dc7c949004ca3b3b2d420d5478e15c6a56f37d1254ae0c9"
+  },
+  "known_limitations": [
+    "Round summary streams all unexpired events; operational load remains for E6.",
+    "E4 excludes menus/guide; initial E1 prose includes them in planning. Reconcile before build comparison/pilot.",
+    "Free-text decision notes need operator care; UUID/email/payload-key blocking is not universal anonymization."
+  ],
+  "next_phase": "E6 retention and operations"
+}

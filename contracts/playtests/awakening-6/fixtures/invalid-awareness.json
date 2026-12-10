@@ -1,0 +1,35 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000067",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "50000000-0000-4000-8000-000000000015",
+      "sequence": 21,
+      "type": "capstone_invoked",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2100,
+        "simulation_ms": 2100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "talent": "world_forgets",
+        "awareness_before": 101,
+        "awareness_after": 45,
+        "threats_cancelled": 2
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

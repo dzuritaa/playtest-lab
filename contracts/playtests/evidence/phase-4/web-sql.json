@@ -1,0 +1,25 @@
+{
+  "source": "SQL query after real Chromium HTTPS requests",
+  "events": 13,
+  "distinct_event_ids": 13,
+  "sessions": 2,
+  "receipts": 4,
+  "coverage": "from_start",
+  "has_gaps": true,
+  "terminal_confirmed": false,
+  "types": [
+    "run_started",
+    "session_started",
+    "starting_region_selected",
+    "action_performed",
+    "time_checkpoint",
+    "time_checkpoint",
+    "time_checkpoint",
+    "time_checkpoint",
+    "time_checkpoint",
+    "session_started",
+    "capture_gap",
+    "time_checkpoint",
+    "time_checkpoint"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "migration_plan": [
+    "playtests.0002_playtestratewindow_playtestround_browser_origin_and_more"
+  ],
+  "before": {
+    "users": 1,
+    "studios": 1,
+    "projects": 1,
+    "labs": 1,
+    "builds": 1,
+    "rounds": 1
+  },
+  "after": {
+    "users": 1,
+    "studios": 1,
+    "projects": 1,
+    "labs": 1,
+    "builds": 1,
+    "rounds": 1
+  },
+  "existing_round_origin_preserved_blank": true,
+  "new_tables": [
+    "playtests_playtestbudget",
+    "playtests_playtestbuild",
+    "playtests_playtestcomment",
+    "playtests_playtestevent",
+    "playtests_playtestmembership",
+    "playtests_playtestproject",
+    "playtests_playtestratewindow",
+    "playtests_playtestreceipt",
+    "playtests_playtestround",
+    "playtests_playtestrun",
+    "playtests_playtestsession",
+    "playtests_playtesttester"
+  ]
+}

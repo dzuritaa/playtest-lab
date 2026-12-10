@@ -1,0 +1,117 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000067",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "50000000-0000-4000-8000-000000000016",
+      "sequence": 22,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 206,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "50000000-0000-4000-8000-000000000017",
+      "sequence": 23,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 206,
+      "clock": {
+        "elapsed_ms": 2300,
+        "simulation_ms": 2300,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "50000000-0000-4000-8000-000000000019",
+      "sequence": 25,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 208,
+      "clock": {
+        "elapsed_ms": 2500,
+        "simulation_ms": 2500,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 1,
+        "required": 12,
+        "advancing": true,
+        "blockers": []
+      }
+    },
+    {
+      "event_id": "50000000-0000-4000-8000-00000000001c",
+      "sequence": 28,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 217,
+      "clock": {
+        "elapsed_ms": 2800,
+        "simulation_ms": 2800,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 12,
+        "required": 12,
+        "advancing": true,
+        "blockers": []
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

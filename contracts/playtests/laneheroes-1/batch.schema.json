@@ -1,0 +1,1108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gtc:playtests:laneheroes-1:1.0",
+  "title": "GTC Playtest Lab — Lane Heroes v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "adapter": {
+      "const": "laneheroes-1"
+    },
+    "collection_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "build_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "round_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "tester_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "batch_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "participation_version": {
+      "const": "playtests-v1"
+    },
+    "coverage": {
+      "enum": [
+        "from_start",
+        "partial"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comment_id",
+        "text"
+      ],
+      "properties": {
+        "comment_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "adapter",
+    "collection_id",
+    "build_id",
+    "round_id",
+    "tester_id",
+    "run_id",
+    "session_id",
+    "batch_id",
+    "participation_version",
+    "coverage",
+    "events"
+  ],
+  "$defs": {
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "type": {
+          "enum": [
+            "run_started",
+            "capture_started",
+            "session_started",
+            "equipment_changed",
+            "battle_started",
+            "wave_started",
+            "wave_finished",
+            "swap_performed",
+            "swap_rejected",
+            "ultimate_used",
+            "hero_fallen",
+            "reward_granted",
+            "run_finished",
+            "run_abandoned",
+            "capture_gap",
+            "time_checkpoint"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "preparation",
+            "battle",
+            "ended"
+          ]
+        },
+        "clock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "elapsed_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800000
+            },
+            "simulation_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800000
+            },
+            "planning_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800000
+            },
+            "background_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800000
+            },
+            "excluded_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 604800000
+            }
+          },
+          "required": [
+            "elapsed_ms",
+            "simulation_ms",
+            "planning_ms",
+            "background_ms",
+            "excluded_ms"
+          ]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "type",
+        "phase",
+        "clock",
+        "data"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "playthrough_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                  },
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "wins_before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "ruleset": {
+                    "const": "prototype-1"
+                  },
+                  "equipment": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "",
+                        "training_poncho",
+                        "blunt_claw",
+                        "echo_drum",
+                        "momentum_talisman"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "swap_cooldown_seconds": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 8
+                      },
+                      "hero_move_speed": {
+                        "type": "number",
+                        "minimum": 10,
+                        "maximum": 100
+                      },
+                      "second_run_difficulty_bonus": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "swap_cooldown_seconds",
+                      "hero_move_speed",
+                      "second_run_difficulty_bonus"
+                    ]
+                  },
+                  "assisted_equipping": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "playthrough_id",
+                  "attempt",
+                  "wins_before",
+                  "ruleset",
+                  "equipment",
+                  "parameters",
+                  "assisted_equipping"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "capture_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "playthrough_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                  },
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "wins_before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "ruleset": {
+                    "const": "prototype-1"
+                  },
+                  "equipment": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "",
+                        "training_poncho",
+                        "blunt_claw",
+                        "echo_drum",
+                        "momentum_talisman"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "swap_cooldown_seconds": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 8
+                      },
+                      "hero_move_speed": {
+                        "type": "number",
+                        "minimum": 10,
+                        "maximum": 100
+                      },
+                      "second_run_difficulty_bonus": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "swap_cooldown_seconds",
+                      "hero_move_speed",
+                      "second_run_difficulty_bonus"
+                    ]
+                  },
+                  "assisted_equipping": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "playthrough_id",
+                  "attempt",
+                  "wins_before",
+                  "ruleset",
+                  "equipment",
+                  "parameters",
+                  "assisted_equipping"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "session_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "new",
+                      "partial",
+                      "resume"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "equipment_changed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "equipment": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "",
+                        "training_poncho",
+                        "blunt_claw",
+                        "echo_drum",
+                        "momentum_talisman"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "item": {
+                    "enum": [
+                      "training_poncho",
+                      "blunt_claw",
+                      "echo_drum",
+                      "momentum_talisman"
+                    ]
+                  },
+                  "hero": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "guided": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "equipment",
+                  "item",
+                  "hero",
+                  "guided"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "battle_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "equipment": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "",
+                        "training_poncho",
+                        "blunt_claw",
+                        "echo_drum",
+                        "momentum_talisman"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "difficulty_multiplier": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 2
+                  },
+                  "battle_number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000001
+                  }
+                },
+                "required": [
+                  "equipment",
+                  "difficulty_multiplier",
+                  "battle_number"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wave_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "wave": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "pattern": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "pressure",
+                        "priority",
+                        "swarm"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "team": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hero": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "lane": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "hp": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "shield": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "ultimate_ready": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "hero",
+                        "lane",
+                        "hp",
+                        "shield",
+                        "ultimate_ready"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "wave",
+                  "pattern",
+                  "team"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wave_finished"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "wave": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "team": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hero": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "lane": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "hp": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "shield": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "ultimate_ready": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "hero",
+                        "lane",
+                        "hp",
+                        "shield",
+                        "ultimate_ready"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "wave",
+                  "team"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "swap_performed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source_hero": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "target_hero": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "from_lane": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "to_lane": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "cooldown_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8000
+                  },
+                  "shield_granted": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000000
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "team": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hero": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "lane": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "hp": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "shield": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "ultimate_ready": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "hero",
+                        "lane",
+                        "hp",
+                        "shield",
+                        "ultimate_ready"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "source_hero",
+                  "target_hero",
+                  "from_lane",
+                  "to_lane",
+                  "cooldown_ms",
+                  "shield_granted",
+                  "team"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "swap_rejected"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source_hero": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "to_lane": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "reason": {
+                    "enum": [
+                      "cooldown",
+                      "invalid_target"
+                    ]
+                  },
+                  "remaining_cooldown_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8000
+                  }
+                },
+                "required": [
+                  "source_hero",
+                  "to_lane",
+                  "reason",
+                  "remaining_cooldown_ms"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ultimate_used"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "hero": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "lane": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "targets": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "damage": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "shield_granted": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "freeze_seconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "hero",
+                  "lane",
+                  "targets",
+                  "damage",
+                  "shield_granted",
+                  "freeze_seconds"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "hero_fallen"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "heroes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  },
+                  "enemy_type": {
+                    "enum": [
+                      "pressure",
+                      "priority",
+                      "swarm",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "heroes",
+                  "enemy_type"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "reward_granted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "item": {
+                    "const": "momentum_talisman"
+                  }
+                },
+                "required": [
+                  "item"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_finished"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "won",
+                      "lost"
+                    ]
+                  },
+                  "reason": {
+                    "enum": [
+                      "waves_completed",
+                      "hero_fallen"
+                    ]
+                  },
+                  "wave": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "fallen_heroes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "minItems": 0,
+                    "maxItems": 3,
+                    "uniqueItems": true
+                  },
+                  "team": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "hero": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "lane": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "hp": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "shield": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "ultimate_ready": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "hero",
+                        "lane",
+                        "hp",
+                        "shield",
+                        "ultimate_ready"
+                      ]
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "reason",
+                  "wave",
+                  "fallen_heroes",
+                  "team"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_abandoned"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "reset_progress",
+                      "replaced_by_new_run",
+                      "explicit_quit"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "capture_gap"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "unknown_time",
+                      "queue_full",
+                      "expired_queue",
+                      "storage_unavailable",
+                      "session_conflict"
+                    ]
+                  },
+                  "missing_events": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "reason",
+                  "missing_events"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "time_checkpoint"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

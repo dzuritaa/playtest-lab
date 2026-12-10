@@ -1,0 +1,402 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000067",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "60000000-0000-4000-8000-000000000016",
+      "sequence": 22,
+      "type": "phase_changed",
+      "phase": "alignment",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2000,
+        "simulation_ms": 2000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "from_phase": "playing"
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000017",
+      "sequence": 23,
+      "type": "awakening_started",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2100,
+        "simulation_ms": 2100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "spent": {
+          "influence": 20,
+          "dread": 35,
+          "followers": 0
+        },
+        "required": 12
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000018",
+      "sequence": 24,
+      "type": "threat_spawned",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 210,
+        "legal_responses": [
+          "counter",
+          "scatter",
+          "silence"
+        ],
+        "cornered": false
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000019",
+      "sequence": 25,
+      "type": "threat_spawned",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2300,
+        "simulation_ms": 2300,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "oceania",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 210,
+        "legal_responses": [
+          "counter",
+          "scatter",
+          "silence"
+        ],
+        "cornered": false
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001a",
+      "sequence": 26,
+      "type": "capstone_invoked",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2400,
+        "simulation_ms": 2400,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "talent": "world_forgets",
+        "awareness_before": 70,
+        "awareness_after": 45,
+        "threats_cancelled": 2
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001b",
+      "sequence": 27,
+      "type": "threat_resolved",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2500,
+        "simulation_ms": 2500,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 210,
+        "legal_responses": [
+          "counter",
+          "scatter",
+          "silence"
+        ],
+        "response": "forgotten",
+        "losses": {
+          "followers": 0,
+          "preparation_months": 0,
+          "income_per_month": 0,
+          "cells": 0,
+          "sites": 0
+        },
+        "grace_months": 1
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001c",
+      "sequence": 28,
+      "type": "threat_resolved",
+      "phase": "awakening",
+      "game_month": 205,
+      "clock": {
+        "elapsed_ms": 2600,
+        "simulation_ms": 2600,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "oceania",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 210,
+        "legal_responses": [
+          "counter",
+          "scatter",
+          "silence"
+        ],
+        "response": "forgotten",
+        "losses": {
+          "followers": 0,
+          "preparation_months": 0,
+          "income_per_month": 0,
+          "cells": 0,
+          "sites": 0
+        },
+        "grace_months": 0
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001d",
+      "sequence": 29,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 206,
+      "clock": {
+        "elapsed_ms": 2700,
+        "simulation_ms": 2700,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001e",
+      "sequence": 30,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 207,
+      "clock": {
+        "elapsed_ms": 2800,
+        "simulation_ms": 2800,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-00000000001f",
+      "sequence": 31,
+      "type": "action_performed",
+      "phase": "awakening",
+      "game_month": 207,
+      "clock": {
+        "elapsed_ms": 2900,
+        "simulation_ms": 2900,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 12
+        },
+        "rite_advanced": false,
+        "madness_after": 60
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000020",
+      "sequence": 32,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 208,
+      "clock": {
+        "elapsed_ms": 3000,
+        "simulation_ms": 3000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 1,
+        "required": 12,
+        "advancing": true,
+        "blockers": []
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000021",
+      "sequence": 33,
+      "type": "action_performed",
+      "phase": "awakening",
+      "game_month": 208,
+      "clock": {
+        "elapsed_ms": 3100,
+        "simulation_ms": 3100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "sacrifice",
+        "region": "africa",
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 12
+        },
+        "rite_advanced": true,
+        "madness_after": 60
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000022",
+      "sequence": 34,
+      "type": "month_snapshot",
+      "phase": "awakening",
+      "game_month": 216,
+      "clock": {
+        "elapsed_ms": 3200,
+        "simulation_ms": 3200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 3,
+        "unused_slots": 0,
+        "bury_uses": 1,
+        "yields": {
+          "hidden_hand": 0,
+          "congregation": 15.5,
+          "world_forgets": 25
+        },
+        "madness": {
+          "africa": 100,
+          "europe": 80,
+          "oceania": 60
+        },
+        "madness_dread": 12,
+        "quickened_sites": 2
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000023",
+      "sequence": 35,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 217,
+      "clock": {
+        "elapsed_ms": 3300,
+        "simulation_ms": 3300,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 12,
+        "required": 12,
+        "advancing": true,
+        "blockers": []
+      }
+    },
+    {
+      "event_id": "60000000-0000-4000-8000-000000000024",
+      "sequence": 36,
+      "type": "run_finished",
+      "phase": "ended",
+      "game_month": 217,
+      "clock": {
+        "elapsed_ms": 3400,
+        "simulation_ms": 3400,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "outcome": "won",
+        "reason": "awakened"
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

@@ -1,0 +1,940 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-000000000067",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "52000000-0000-4000-8000-000000000000",
+      "sequence": 10,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 1,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000001",
+      "sequence": 11,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 2,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000002",
+      "sequence": 12,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 3,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000003",
+      "sequence": 13,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 4,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000004",
+      "sequence": 14,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 5,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000005",
+      "sequence": 15,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 6,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000006",
+      "sequence": 16,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 7,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000007",
+      "sequence": 17,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 8,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000008",
+      "sequence": 18,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 9,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000009",
+      "sequence": 19,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 10,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000a",
+      "sequence": 20,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 11,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000b",
+      "sequence": 21,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 12,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000c",
+      "sequence": 22,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 13,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000d",
+      "sequence": 23,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 14,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000e",
+      "sequence": 24,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 15,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-00000000000f",
+      "sequence": 25,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 16,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000010",
+      "sequence": 26,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 17,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000011",
+      "sequence": 27,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 18,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000012",
+      "sequence": 28,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 19,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000013",
+      "sequence": 29,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 20,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000014",
+      "sequence": 30,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 21,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000015",
+      "sequence": 31,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 22,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000016",
+      "sequence": 32,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 23,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000017",
+      "sequence": 33,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 24,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "52000000-0000-4000-8000-000000000018",
+      "sequence": 34,
+      "type": "rite_month",
+      "phase": "awakening",
+      "game_month": 25,
+      "clock": {
+        "elapsed_ms": 2200,
+        "simulation_ms": 2200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "progress": 0,
+        "required": 12,
+        "advancing": false,
+        "blockers": [
+          {
+            "region": "africa",
+            "reason": "scattered"
+          },
+          {
+            "region": "europe",
+            "reason": "unsupported"
+          },
+          {
+            "region": "oceania",
+            "reason": "dormant"
+          },
+          {
+            "region": "east_asia",
+            "reason": "destroyed"
+          }
+        ]
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

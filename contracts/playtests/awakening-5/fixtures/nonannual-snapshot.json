@@ -1,0 +1,42 @@
+{
+  "adapter": "awakening-5",
+  "batch_id": "40000000-0000-4000-8000-0000000000c8",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-000000000005",
+      "sequence": 5,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 11,
+      "clock": {
+        "elapsed_ms": 500,
+        "simulation_ms": 500,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 0,
+        "unused_slots": 0,
+        "bury_uses": 0,
+        "yields": {}
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

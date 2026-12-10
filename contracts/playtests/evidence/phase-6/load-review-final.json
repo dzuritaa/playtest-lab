@@ -1,0 +1,14 @@
+{
+  "phase": "quota_review_final_image",
+  "stored_events": 500000,
+  "statuses": {
+    "200": 3
+  },
+  "private_round": {
+    "count": 3,
+    "p95_ms": 4382.22,
+    "max_ms": 4382.22
+  },
+  "budget_p95_ms": 5000,
+  "passed": true
+}

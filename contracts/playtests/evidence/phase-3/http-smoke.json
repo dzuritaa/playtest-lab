@@ -1,0 +1,20 @@
+{
+  "transport": "real HTTP to local Gunicorn in final built Docker image",
+  "health_status": 200,
+  "preflight_status": 204,
+  "first_post_status": 201,
+  "retry_status": 200,
+  "retry_same_receipt": true,
+  "get_status": 405,
+  "compressed_body_status": 415,
+  "invalid_origin_status": 403,
+  "allowed_origin": "https://build.example.invalid",
+  "credentials_header_absent": true,
+  "persisted_sql_delta": {
+    "events": 5,
+    "receipts": 1,
+    "runs": 1
+  },
+  "itch_io_verified": false,
+  "image": "sha256:4187c116d8d38d5a2573fecb1149816b07b5d1ae20d6a0ddce7ab7fe59581417"
+}

@@ -1,0 +1,231 @@
+{
+  "adapter": "awakening-5",
+  "batch_id": "40000000-0000-4000-8000-000000000066",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000b",
+      "sequence": 11,
+      "type": "talent_taken",
+      "phase": "playing",
+      "game_month": 40,
+      "clock": {
+        "elapsed_ms": 1100,
+        "simulation_ms": 1100,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "talent": "hidden_hand",
+        "branch": "hidden_hand",
+        "tier": 1,
+        "slot": 1,
+        "spent": {
+          "influence": 40,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000c",
+      "sequence": 12,
+      "type": "talent_taken",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 1200,
+        "simulation_ms": 1200,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "talent": "congregation",
+        "branch": "congregation",
+        "tier": 1,
+        "slot": 2,
+        "spent": {
+          "influence": 70,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000d",
+      "sequence": 13,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 1300,
+        "simulation_ms": 1300,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 2,
+        "unused_slots": 0,
+        "bury_uses": 1,
+        "yields": {
+          "hidden_hand": 0,
+          "congregation": 5
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000e",
+      "sequence": 14,
+      "type": "threat_spawned",
+      "phase": "playing",
+      "game_month": 80,
+      "clock": {
+        "elapsed_ms": 1400,
+        "simulation_ms": 1400,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "investigation",
+        "severity": 2,
+        "due_month": 86,
+        "legal_responses": [
+          "counter",
+          "scatter"
+        ],
+        "cornered": false
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-00000000000f",
+      "sequence": 15,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 81,
+      "clock": {
+        "elapsed_ms": 1500,
+        "simulation_ms": 1500,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "counter",
+        "region": "africa",
+        "spent": {
+          "influence": 20,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000010",
+      "sequence": 16,
+      "type": "threat_resolved",
+      "phase": "playing",
+      "game_month": 81,
+      "clock": {
+        "elapsed_ms": 1600,
+        "simulation_ms": 1600,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "investigation",
+        "severity": 2,
+        "due_month": 86,
+        "response": "counter",
+        "legal_responses": [
+          "counter",
+          "scatter"
+        ],
+        "losses": {
+          "followers": 0,
+          "preparation_months": 0,
+          "income_per_month": 0,
+          "cells": 0,
+          "sites": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000011",
+      "sequence": 17,
+      "type": "talent_taken",
+      "phase": "playing",
+      "game_month": 104,
+      "clock": {
+        "elapsed_ms": 1700,
+        "simulation_ms": 1700,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "talent": "world_forgets",
+        "branch": "hidden_hand",
+        "tier": 3,
+        "slot": 3,
+        "spent": {
+          "influence": 100,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000012",
+      "sequence": 18,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 108,
+      "clock": {
+        "elapsed_ms": 1800,
+        "simulation_ms": 1800,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 3,
+        "unused_slots": 0,
+        "bury_uses": 1,
+        "yields": {
+          "hidden_hand": 0,
+          "congregation": 5,
+          "world_forgets": 0
+        }
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

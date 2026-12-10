@@ -1,0 +1,45 @@
+{
+  "valid_batches": [
+    "conceded.json",
+    "unity/batch-01.json",
+    "unity/batch-02.json",
+    "unity/batch-03.json",
+    "unity/batch-04.json",
+    "unity/batch-session-strategy-early-rlyeh-01.json",
+    "unity/batch-session-strategy-early-rlyeh-02.json",
+    "unity/batch-session-strategy-early-rlyeh-03.json",
+    "unity/batch-session-strategy-early-rlyeh-04.json",
+    "unity/batch-session-strategy-early-rlyeh-05.json",
+    "unity/batch-session-strategy-early-rlyeh-06.json",
+    "unity/batch-session-strategy-early-rlyeh-07.json"
+  ],
+  "invalid_batches": [
+    "invalid-response.json",
+    "illegal-response.json",
+    "duplicate-legal-response.json",
+    "negative-loss.json",
+    "answered-with-loss.json",
+    "nonannual-snapshot.json",
+    "impossible-sites.json",
+    "unchanged-speed.json",
+    "extra-threat-field.json",
+    "expired-spawn.json",
+    "old-adapter-new-events.json",
+    "conceded-won.json",
+    "old-ruleset.json"
+  ],
+  "synthetic_stream": [
+    "unity/batch-01.json",
+    "unity/batch-02.json",
+    "unity/batch-03.json"
+  ],
+  "engine_stream": [
+    "unity/batch-session-strategy-early-rlyeh-01.json",
+    "unity/batch-session-strategy-early-rlyeh-02.json",
+    "unity/batch-session-strategy-early-rlyeh-03.json",
+    "unity/batch-session-strategy-early-rlyeh-04.json",
+    "unity/batch-session-strategy-early-rlyeh-05.json",
+    "unity/batch-session-strategy-early-rlyeh-06.json",
+    "unity/batch-session-strategy-early-rlyeh-07.json"
+  ]
+}

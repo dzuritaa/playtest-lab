@@ -1,0 +1,15 @@
+{
+  "scope": "real PostgreSQL custom-format dump restored to a separate local database",
+  "stored_expiries_preserved": true,
+  "expired_hidden_before_physical_purge": true,
+  "dry_run_did_not_delete": true,
+  "purged_expired_runs": 1,
+  "live_runs_preserved": 1,
+  "live_events_preserved": 5,
+  "decision_preserved_without_reference": true,
+  "daily_budget_not_refunded": true,
+  "late_retry_status": 410,
+  "repeat_deleted_runs": 0,
+  "collection_in_restored_settings": false,
+  "real_participants": false
+}

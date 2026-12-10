@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: playtest_lab
+      POSTGRES_USER: playtest
+      POSTGRES_PASSWORD: playtest-dev-change-me
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U playtest -d playtest_lab"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DATABASE_URL: postgres://playtest:playtest-dev-change-me@db:5432/playtest_lab
+      PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
+      PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2"
+
+volumes:
+  pgdata:

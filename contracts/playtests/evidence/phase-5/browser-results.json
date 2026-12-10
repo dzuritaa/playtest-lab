@@ -1,0 +1,22 @@
+{
+  "browser": "Chromium",
+  "desktop": "1440x1000",
+  "mobile_emulation": "390x844",
+  "summary_counts": true,
+  "build_round_picker": true,
+  "htmx_filter": true,
+  "filtered_download": true,
+  "timeline_page_2": true,
+  "full_run_export": true,
+  "csrf_note_creation": true,
+  "reader_cannot_write": true,
+  "foreign_project_404": true,
+  "no_javascript_flow": true,
+  "no_persistent_htmx_history": true,
+  "no_document_overflow": true,
+  "mobile_writer_layout": true,
+  "focus_ring": true,
+  "no_third_party_requests": true,
+  "runtime_errors": [],
+  "physical_phone": false
+}

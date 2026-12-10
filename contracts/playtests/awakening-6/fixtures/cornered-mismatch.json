@@ -1,0 +1,39 @@
+{
+  "adapter": "awakening-6",
+  "batch_id": "40000000-0000-4000-8000-0000000000c8",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-000000000006",
+      "sequence": 6,
+      "type": "threat_spawned",
+      "phase": "playing",
+      "game_month": 20,
+      "clock": {
+        "elapsed_ms": 600,
+        "simulation_ms": 600,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "region": "africa",
+        "kind": "occult",
+        "severity": 2,
+        "due_month": 26,
+        "legal_responses": [
+          "scatter"
+        ],
+        "cornered": false
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

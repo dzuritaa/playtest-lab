@@ -1,0 +1,61 @@
+{
+  "scope": "owned synthetic quota project, expired after all HTTP measurements",
+  "deleted_runs": 25,
+  "deleted_events": 500000,
+  "total_ms": 923.98,
+  "first_20000_event_run_ms": 44,
+  "partial_limit_resumed": true,
+  "retained_budget_after": {
+    "events": 0,
+    "bytes": 0
+  },
+  "daily_unchanged": true,
+  "jobs": [
+    {
+      "mode": "apply",
+      "as_of": "2026-11-01T03:13:00.527808+00:00",
+      "selected_runs": 1,
+      "deleted_runs": 1,
+      "deleted_events": 20000,
+      "deleted_sessions": 1,
+      "deleted_receipts": 0,
+      "deleted_comments": 0,
+      "deleted_testers": 1,
+      "released_bytes": 5206706,
+      "blocked_runs": 0,
+      "failed_batches": 0,
+      "would_delete_runs": 1,
+      "would_release_bytes": 5206706,
+      "failure_codes": [],
+      "expired_remaining": 24,
+      "orphan_testers_remaining": 0,
+      "deleted_rate_windows": 0,
+      "deleted_traffic_hours": 0,
+      "duration_ms": 44,
+      "complete": false
+    },
+    {
+      "mode": "apply",
+      "as_of": "2026-11-01T03:13:00.573016+00:00",
+      "selected_runs": 24,
+      "deleted_runs": 24,
+      "deleted_events": 480000,
+      "deleted_sessions": 24,
+      "deleted_receipts": 1,
+      "deleted_comments": 0,
+      "deleted_testers": 24,
+      "released_bytes": 124961200,
+      "blocked_runs": 0,
+      "failed_batches": 0,
+      "would_delete_runs": 24,
+      "would_release_bytes": 124961200,
+      "failure_codes": [],
+      "expired_remaining": 0,
+      "orphan_testers_remaining": 0,
+      "deleted_rate_windows": 0,
+      "deleted_traffic_hours": 0,
+      "duration_ms": 876,
+      "complete": true
+    }
+  ]
+}

@@ -1,0 +1,2967 @@
+{
+  "difficulty": "normal",
+  "legacy_save": {
+    "lastResult": null,
+    "settings": {
+      "muted": true,
+      "volume": 40
+    },
+    "state": {
+      "awareness": 22.4015477590912,
+      "difficulty": "normal",
+      "dread": 285.0,
+      "elapsedMonths": 100,
+      "finalProgress": 0,
+      "influence": 16.5079261644791,
+      "log": [
+        {
+          "id": 1,
+          "message": "A hidden congregation gathers in Africa. The alignment is 200 months away.",
+          "month": 0
+        },
+        {
+          "id": 2,
+          "message": "Establish a cell · Latin America. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+          "month": 0
+        },
+        {
+          "id": 3,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 7
+        },
+        {
+          "id": 4,
+          "message": "Investigators follow the dream in Latin America. Respond within 5 months. If ignored: Lose 6 followers · income −0.08 Influence/month · Exposure +5.",
+          "month": 8
+        },
+        {
+          "id": 5,
+          "message": "Begin public worship · Latin America. Double ongoing recruitment. Invite scrutiny and backlash.",
+          "month": 11
+        },
+        {
+          "id": 6,
+          "message": "A celebrated artist seeks the truth in Latin America. Opportunity lasts 8 months.",
+          "month": 12
+        },
+        {
+          "id": 7,
+          "message": "Latin America loses 6 followers to investigation; income −0.08/month.",
+          "month": 13
+        },
+        {
+          "id": 8,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 18
+        },
+        {
+          "id": 9,
+          "message": "A celebrated artist seeks the truth passes in Latin America.",
+          "month": 20
+        },
+        {
+          "id": 10,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 23
+        },
+        {
+          "id": 11,
+          "message": "A celebrated artist seeks the truth in Latin America. Opportunity lasts 8 months.",
+          "month": 24
+        },
+        {
+          "id": 12,
+          "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 28
+        },
+        {
+          "id": 13,
+          "message": "A celebrated artist seeks the truth passes in Latin America.",
+          "month": 32
+        },
+        {
+          "id": 14,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 32
+        },
+        {
+          "id": 15,
+          "message": "A lightless eclipse in Africa. Opportunity lasts 8 months.",
+          "month": 36
+        },
+        {
+          "id": 16,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 36
+        },
+        {
+          "id": 17,
+          "message": "Authorities prepare a raid in Latin America. Respond within 5 months. If ignored: Lose 22 followers · income −0.30 Influence/month · Exposure +5.",
+          "month": 40
+        },
+        {
+          "id": 18,
+          "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 40
+        },
+        {
+          "id": 19,
+          "message": "A lightless eclipse passes in Africa.",
+          "month": 44
+        },
+        {
+          "id": 20,
+          "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+          "month": 44
+        },
+        {
+          "id": 21,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 47
+        },
+        {
+          "id": 22,
+          "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+          "month": 48
+        },
+        {
+          "id": 23,
+          "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+          "month": 48
+        },
+        {
+          "id": 24,
+          "message": "Sacrifice followers · Africa. +25 Dread. 261 followers remain; income falls by 0.56/month.",
+          "month": 48
+        },
+        {
+          "id": 25,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 51
+        },
+        {
+          "id": 26,
+          "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 25 followers · income −0.34 Influence/month · Exposure +5.",
+          "month": 52
+        },
+        {
+          "id": 27,
+          "message": "Sacrifice followers · Africa. +25 Dread. 272 followers remain; income falls by 0.56/month.",
+          "month": 54
+        },
+        {
+          "id": 28,
+          "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 54
+        },
+        {
+          "id": 29,
+          "message": "Africa loses 22 followers to investigation; income −0.31/month.",
+          "month": 57
+        },
+        {
+          "id": 30,
+          "message": "Establish a cell · West Asia. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+          "month": 58
+        },
+        {
+          "id": 31,
+          "message": "Begin public worship · West Asia. Double ongoing recruitment. Invite scrutiny and backlash.",
+          "month": 59
+        },
+        {
+          "id": 32,
+          "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 22 followers · income −0.30 Influence/month · Exposure +5.",
+          "month": 60
+        },
+        {
+          "id": 33,
+          "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+          "month": 60
+        },
+        {
+          "id": 34,
+          "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+          "month": 60
+        },
+        {
+          "id": 35,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 63
+        },
+        {
+          "id": 36,
+          "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 8 followers · income −0.11 Influence/month · Exposure +5.",
+          "month": 64
+        },
+        {
+          "id": 37,
+          "message": "Sacrifice followers · Africa. +25 Dread. 269 followers remain; income falls by 0.56/month.",
+          "month": 64
+        },
+        {
+          "id": 38,
+          "message": "Africa loses 22 followers to investigation; income −0.30/month.",
+          "month": 65
+        },
+        {
+          "id": 39,
+          "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 65
+        },
+        {
+          "id": 40,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 67
+        },
+        {
+          "id": 41,
+          "message": "West Asia loses 8 followers to raid; income −0.11/month.",
+          "month": 69
+        },
+        {
+          "id": 42,
+          "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+          "month": 69
+        },
+        {
+          "id": 43,
+          "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+          "month": 72
+        },
+        {
+          "id": 44,
+          "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+          "month": 72
+        },
+        {
+          "id": 45,
+          "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 73
+        },
+        {
+          "id": 46,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 75
+        },
+        {
+          "id": 47,
+          "message": "Authorities prepare a raid in Latin America. Respond within 5 months. If ignored: Lose 53 followers · income −0.74 Influence/month · Exposure +5.",
+          "month": 76
+        },
+        {
+          "id": 48,
+          "message": "Sacrifice followers · Africa. +25 Dread. 270 followers remain; income falls by 0.56/month.",
+          "month": 76
+        },
+        {
+          "id": 49,
+          "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 76
+        },
+        {
+          "id": 50,
+          "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 78
+        },
+        {
+          "id": 51,
+          "message": "Return underground · Latin America. End public recruitment. Existing evidence and rituals remain visible.",
+          "month": 79
+        },
+        {
+          "id": 52,
+          "message": "Sacrifice followers · Latin America. +25 Dread. 422 followers remain; income falls by 0.56/month.",
+          "month": 79
+        },
+        {
+          "id": 53,
+          "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 13 followers · income −0.17 Influence/month · Exposure +5.",
+          "month": 80
+        },
+        {
+          "id": 54,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 80
+        },
+        {
+          "id": 55,
+          "message": "Latin America loses 55 followers to raid; income −0.77/month.",
+          "month": 81
+        },
+        {
+          "id": 56,
+          "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+          "month": 82
+        },
+        {
+          "id": 57,
+          "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 24 followers · income −0.32 Influence/month · Exposure +5.",
+          "month": 84
+        },
+        {
+          "id": 58,
+          "message": "A lightless eclipse in West Asia. Opportunity lasts 8 months.",
+          "month": 84
+        },
+        {
+          "id": 59,
+          "message": "West Asia loses 18 followers to raid; income −0.25/month.",
+          "month": 85
+        },
+        {
+          "id": 60,
+          "message": "Establish a cell · Oceania. Send the dream to an adjacent region. Rebuild anywhere if all cells are lost.",
+          "month": 85
+        },
+        {
+          "id": 61,
+          "message": "Begin public worship · Oceania. Double ongoing recruitment. Invite scrutiny and backlash.",
+          "month": 86
+        },
+        {
+          "id": 62,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 87
+        },
+        {
+          "id": 63,
+          "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 17 followers · income −0.23 Influence/month · Exposure +5.",
+          "month": 88
+        },
+        {
+          "id": 64,
+          "message": "Sacrifice followers · Africa. +25 Dread. 294 followers remain; income falls by 0.56/month.",
+          "month": 88
+        },
+        {
+          "id": 65,
+          "message": "Africa loses 24 followers to investigation; income −0.33/month.",
+          "month": 89
+        },
+        {
+          "id": 66,
+          "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 89
+        },
+        {
+          "id": 67,
+          "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 91
+        },
+        {
+          "id": 68,
+          "message": "A lightless eclipse passes in West Asia.",
+          "month": 92
+        },
+        {
+          "id": 69,
+          "message": "West Asia loses 18 followers to raid; income −0.25/month.",
+          "month": 93
+        },
+        {
+          "id": 70,
+          "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+          "month": 93
+        },
+        {
+          "id": 71,
+          "message": "Sacrifice followers · Latin America. +25 Dread. 447 followers remain; income falls by 0.56/month.",
+          "month": 94
+        },
+        {
+          "id": 72,
+          "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+          "month": 94
+        },
+        {
+          "id": 73,
+          "message": "A celebrated artist seeks the truth in Africa. Opportunity lasts 8 months.",
+          "month": 96
+        },
+        {
+          "id": 74,
+          "message": "Secret gathering · Oceania. +35 followers; +3 Exposure.",
+          "month": 96
+        },
+        {
+          "id": 75,
+          "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+          "month": 98
+        },
+        {
+          "id": 76,
+          "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+          "month": 99
+        }
+      ],
+      "nextLogId": 77,
+      "regions": {
+        "africa": {
+          "backlashUntil": 0,
+          "cooldowns": {
+            "conceal": 90,
+            "recruit": 111,
+            "sacrifice": 94
+          },
+          "exposure": 21.28,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": {
+            "expiresMonth": 104,
+            "kind": "celebrity"
+          },
+          "population": {
+            "believers": 0.0,
+            "deniers": 300.0,
+            "followers": 334.102202145699,
+            "losses": 267.216901739796,
+            "unaware": 598.680896114505
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "east_asia": {
+          "backlashUntil": 0,
+          "cooldowns": {},
+          "exposure": 0.0,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 563.0,
+            "followers": 0.0,
+            "losses": 0.0,
+            "unaware": 937.0
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "europe": {
+          "backlashUntil": 0,
+          "cooldowns": {},
+          "exposure": 0.0,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 455.0,
+            "followers": 0.0,
+            "losses": 0.0,
+            "unaware": 845.0
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "latin_america": {
+          "backlashUntil": 17,
+          "cooldowns": {
+            "conceal": 101,
+            "counter": 56,
+            "expand": 0,
+            "exploit": 72,
+            "hide": 85,
+            "recruit": 105,
+            "reveal": 17,
+            "sacrifice": 100
+          },
+          "exposure": 26.04,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 270.0,
+            "followers": 467.214001722605,
+            "losses": 141.222533565857,
+            "unaware": 321.563464711538
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "middle_east": {
+          "backlashUntil": 65,
+          "cooldowns": {
+            "conceal": 103,
+            "expand": 58,
+            "recruit": 106,
+            "reveal": 65
+          },
+          "exposure": 33.4,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 275.0,
+            "followers": 193.581428472098,
+            "losses": 43.6397742906129,
+            "unaware": 487.77879723729
+          },
+          "public": true,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "north_america": {
+          "backlashUntil": 0,
+          "cooldowns": {},
+          "exposure": 0.0,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 455.0,
+            "followers": 0.0,
+            "losses": 0.0,
+            "unaware": 945.0
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "oceania": {
+          "backlashUntil": 92,
+          "cooldowns": {
+            "conceal": 110,
+            "expand": 85,
+            "recruit": 108,
+            "reveal": 92
+          },
+          "exposure": 21.2,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 75.0,
+            "followers": 91.315397591954,
+            "losses": 0.0,
+            "unaware": 133.684602408046
+          },
+          "public": true,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        },
+        "south_asia": {
+          "backlashUntil": 0,
+          "cooldowns": {},
+          "exposure": 0.0,
+          "figure": null,
+          "madness": 0.0,
+          "opportunity": null,
+          "population": {
+            "believers": 0.0,
+            "deniers": 450.0,
+            "followers": 0.0,
+            "losses": 0.0,
+            "unaware": 1350.0
+          },
+          "public": false,
+          "site": {
+            "invested": false,
+            "progress": 0
+          },
+          "threat": null
+        }
+      },
+      "resultReason": null,
+      "rngState": 1590172301,
+      "ruleset": "alignment-1",
+      "seed": "rlyeh",
+      "specialization": null,
+      "speed": 1,
+      "status": "playing",
+      "telemetry": {
+        "actions": {
+          "conceal": 10,
+          "counter": 1,
+          "expand": 3,
+          "exploit": 3,
+          "hide": 1,
+          "recruit": 18,
+          "reveal": 3,
+          "sacrifice": 7
+        },
+        "dreadEarned": 265.0,
+        "dreadSpent": 0.0,
+        "influenceEarned": 685.507926164479,
+        "influenceSpent": 704.0,
+        "raidLosses": 172.079209596266,
+        "revelations": {
+          "latin_america": 11,
+          "middle_east": 59,
+          "oceania": 86
+        },
+        "sacrificed": 280.0,
+        "threatsCountered": 1
+      },
+      "version": 2
+    },
+    "tutorialComplete": false,
+    "version": 2
+  },
+  "operations": [
+    {
+      "action": null,
+      "command": "place",
+      "doctrine": null,
+      "month": 0,
+      "phase_after": "playing",
+      "phase_before": "placing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "expand",
+      "command": "action",
+      "doctrine": null,
+      "month": 0,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 7,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "reveal",
+      "command": "action",
+      "doctrine": null,
+      "month": 11,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 18,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 23,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 28,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 32,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 36,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 40,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 44,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 47,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 48,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 48,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 51,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 54,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 54,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "expand",
+      "command": "action",
+      "doctrine": null,
+      "month": 58,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "reveal",
+      "command": "action",
+      "doctrine": null,
+      "month": 59,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 60,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 63,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 64,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 65,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 67,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 69,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 72,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 73,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 75,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 76,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 76,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 78,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "hide",
+      "command": "action",
+      "doctrine": null,
+      "month": 79,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 79,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 80,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 82,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "expand",
+      "command": "action",
+      "doctrine": null,
+      "month": 85,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "reveal",
+      "command": "action",
+      "doctrine": null,
+      "month": 86,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 87,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 88,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 89,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 91,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 93,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 94,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 94,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 96,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 98,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 99,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 100,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 100,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 101,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 102,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 104,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 105,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 106,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 106,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 107,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 108,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 110,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 111,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 112,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 112,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 113,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 115,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 116,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 118,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 119,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 120,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 122,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 30.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 122,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 123,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 124,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 124,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 126,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "prepare",
+      "command": "action",
+      "doctrine": null,
+      "month": 128,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 60.0,
+        "followers": 0.0,
+        "influence": 40.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 128,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 130,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 131,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "hide",
+      "command": "action",
+      "doctrine": null,
+      "month": 131,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 132,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "prepare",
+      "command": "action",
+      "doctrine": null,
+      "month": 135,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 100.0,
+        "followers": 0.0,
+        "influence": 40.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 136,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "prepare",
+      "command": "action",
+      "doctrine": null,
+      "month": 139,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 160.0,
+        "followers": 0.0,
+        "influence": 40.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 140,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 142,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 143,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 144,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 145,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 147,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 148,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 153,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": null,
+      "command": "doctrine",
+      "doctrine": "recruitment",
+      "month": 158,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": null,
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 40.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 159,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 160,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 168,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 171,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 172,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 172,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 180,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 180,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 183,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 184,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 192,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 192,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 195,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 196,
+      "phase_after": "playing",
+      "phase_before": "playing",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 200,
+      "phase_after": "alignment",
+      "phase_before": "alignment",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": null,
+      "command": "awaken",
+      "doctrine": null,
+      "month": 200,
+      "phase_after": "awakening",
+      "phase_before": "alignment",
+      "region": null,
+      "spent": {
+        "dread": 100.0,
+        "followers": 0.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 201,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 201,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "sacrifice",
+      "command": "action",
+      "doctrine": null,
+      "month": 201,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 40.0,
+        "influence": 0.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 202,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 202,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 204,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "conceal",
+      "command": "action",
+      "doctrine": null,
+      "month": 207,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 20.0
+      }
+    },
+    {
+      "action": "recruit",
+      "command": "action",
+      "doctrine": null,
+      "month": 208,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "africa",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 18.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 212,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "middle_east",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 60.0
+      }
+    },
+    {
+      "action": "exploit",
+      "command": "action",
+      "doctrine": null,
+      "month": 216,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "latin_america",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 10.0
+      }
+    },
+    {
+      "action": "counter",
+      "command": "action",
+      "doctrine": null,
+      "month": 216,
+      "phase_after": "awakening",
+      "phase_before": "awakening",
+      "region": "oceania",
+      "spent": {
+        "dread": 0.0,
+        "followers": 0.0,
+        "influence": 90.0
+      }
+    }
+  ],
+  "report": {
+    "actions": {
+      "conceal": 31.0,
+      "counter": 12.0,
+      "expand": 3.0,
+      "exploit": 7.0,
+      "hide": 2.0,
+      "prepare": 3.0,
+      "recruit": 36.0,
+      "reveal": 3.0,
+      "sacrifice": 18.0
+    },
+    "awareness": 75.9318841324322,
+    "difficulty": "normal",
+    "dreadEarned": 545.0,
+    "dreadSpent": 420.0,
+    "finalProgress": 12.0,
+    "followers": 1772.24663693587,
+    "influenceEarned": 2283.44827271463,
+    "influenceSpent": 2278.0,
+    "log": [
+      {
+        "id": 96.0,
+        "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 113.0
+      },
+      {
+        "id": 97.0,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 115.0
+      },
+      {
+        "id": 98.0,
+        "message": "A minister studies forbidden texts passes in Africa.",
+        "month": 116.0
+      },
+      {
+        "id": 99.0,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 116.0
+      },
+      {
+        "id": 100.0,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 118.0
+      },
+      {
+        "id": 101.0,
+        "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+        "month": 119.0
+      },
+      {
+        "id": 102.0,
+        "message": "Authorities prepare a raid in West Asia. Respond within 5 months. If ignored: Lose 42 followers · income −0.59 Influence/month · Exposure +5.",
+        "month": 120.0
+      },
+      {
+        "id": 103.0,
+        "message": "A minister studies forbidden texts in Oceania. Opportunity lasts 8 months.",
+        "month": 120.0
+      },
+      {
+        "id": 104.0,
+        "message": "Secret gathering · Oceania. +35 followers; +3 Exposure.",
+        "month": 120.0
+      },
+      {
+        "id": 105.0,
+        "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 122.0
+      },
+      {
+        "id": 106.0,
+        "message": "Sacrifice followers · Africa. +0 Dread. 261 followers remain; income falls by 0.56/month.",
+        "month": 122.0
+      },
+      {
+        "id": 107.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 123.0
+      },
+      {
+        "id": 108.0,
+        "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 124.0
+      },
+      {
+        "id": 109.0,
+        "message": "Sacrifice followers · Latin America. +0 Dread. 422 followers remain; income falls by 0.56/month.",
+        "month": 124.0
+      },
+      {
+        "id": 110.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 126.0
+      },
+      {
+        "id": 111.0,
+        "message": "A minister studies forbidden texts passes in Oceania.",
+        "month": 128.0
+      },
+      {
+        "id": 112.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 70 followers · income −0.98 Influence/month · Exposure +5.",
+        "month": 128.0
+      },
+      {
+        "id": 113.0,
+        "message": "Prepare a ritual site · Latin America. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+        "month": 128.0
+      },
+      {
+        "id": 114.0,
+        "message": "Sacrifice followers · Africa. +25 Dread. 270 followers remain; income falls by 0.56/month.",
+        "month": 128.0
+      },
+      {
+        "id": 115.0,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 130.0
+      },
+      {
+        "id": 116.0,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 131.0
+      },
+      {
+        "id": 117.0,
+        "message": "Return underground · West Asia. End public recruitment. Existing evidence and rituals remain visible.",
+        "month": 131.0
+      },
+      {
+        "id": 118.0,
+        "message": "A minister studies forbidden texts in Latin America. Opportunity lasts 8 months.",
+        "month": 132.0
+      },
+      {
+        "id": 119.0,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 132.0
+      },
+      {
+        "id": 120.0,
+        "message": "Latin America loses 77 followers to occult; income −1.08/month. Ritual loses 4 preparation months.",
+        "month": 133.0
+      },
+      {
+        "id": 121.0,
+        "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 68 followers · income −0.95 Influence/month · Exposure +5.",
+        "month": 135.0
+      },
+      {
+        "id": 122.0,
+        "message": "Prepare a ritual site · West Asia. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+        "month": 135.0
+      },
+      {
+        "id": 123.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 136.0
+      },
+      {
+        "id": 124.0,
+        "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 36 followers · income −0.50 Influence/month · Exposure +5.",
+        "month": 139.0
+      },
+      {
+        "id": 125.0,
+        "message": "Prepare a ritual site · Oceania. Commit Dread and 40 Influence, then maintain local support for 24 months. Each further site costs more.",
+        "month": 139.0
+      },
+      {
+        "id": 126.0,
+        "message": "A minister studies forbidden texts passes in Latin America.",
+        "month": 140.0
+      },
+      {
+        "id": 127.0,
+        "message": "West Asia loses 70 followers to occult; income −0.97/month. Ritual loses 4 preparation months.",
+        "month": 140.0
+      },
+      {
+        "id": 128.0,
+        "message": "Secret gathering · West Asia. +35 followers; +3 Exposure.",
+        "month": 140.0
+      },
+      {
+        "id": 129.0,
+        "message": "Secret gathering · Latin America. +35 followers; +3 Exposure.",
+        "month": 142.0
+      },
+      {
+        "id": 130.0,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 143.0
+      },
+      {
+        "id": 131.0,
+        "message": "Oceania loses 36 followers to occult; income −0.50/month. Ritual loses 4 preparation months.",
+        "month": 144.0
+      },
+      {
+        "id": 132.0,
+        "message": "A lightless eclipse in Latin America. Opportunity lasts 8 months.",
+        "month": 144.0
+      },
+      {
+        "id": 133.0,
+        "message": "Exploit the omen · Latin America. +8 months of site preparation once.",
+        "month": 144.0
+      },
+      {
+        "id": 134.0,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 145.0
+      },
+      {
+        "id": 135.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 147.0
+      },
+      {
+        "id": 136.0,
+        "message": "The ritual site in Latin America is prepared.",
+        "month": 148.0
+      },
+      {
+        "id": 137.0,
+        "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 31 followers · income −0.42 Influence/month · ritual −5 preparation months · Exposure +5.",
+        "month": 148.0
+      },
+      {
+        "id": 138.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 148.0
+      },
+      {
+        "id": 139.0,
+        "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 70 followers · income −0.97 Influence/month · ritual −6 preparation months · Exposure +5.",
+        "month": 152.0
+      },
+      {
+        "id": 140.0,
+        "message": "Oceania loses 30 followers to occult; income −0.42/month. Ritual loses 6 preparation months.",
+        "month": 153.0
+      },
+      {
+        "id": 141.0,
+        "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 153.0
+      },
+      {
+        "id": 142.0,
+        "message": "A minister studies forbidden texts in Latin America. Opportunity lasts 8 months.",
+        "month": 156.0
+      },
+      {
+        "id": 143.0,
+        "message": "The cult commits to recruitment. Other doctrines are closed for this run.",
+        "month": 158.0
+      },
+      {
+        "id": 144.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 159.0
+      },
+      {
+        "id": 145.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 160.0
+      },
+      {
+        "id": 146.0,
+        "message": "The ritual site in West Asia is prepared.",
+        "month": 163.0
+      },
+      {
+        "id": 147.0,
+        "message": "A minister studies forbidden texts passes in Latin America.",
+        "month": 164.0
+      },
+      {
+        "id": 148.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 168.0
+      },
+      {
+        "id": 149.0,
+        "message": "A celebrated artist seeks the truth in Africa. Opportunity lasts 8 months.",
+        "month": 168.0
+      },
+      {
+        "id": 150.0,
+        "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 168.0
+      },
+      {
+        "id": 151.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 171.0
+      },
+      {
+        "id": 152.0,
+        "message": "Investigators follow the dream in Africa. Respond within 5 months. If ignored: Lose 78 followers · income −1.09 Influence/month · Exposure +5.",
+        "month": 172.0
+      },
+      {
+        "id": 153.0,
+        "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 26 followers · income −0.36 Influence/month · ritual −6 preparation months · Exposure +5.",
+        "month": 172.0
+      },
+      {
+        "id": 154.0,
+        "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 172.0
+      },
+      {
+        "id": 155.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 172.0
+      },
+      {
+        "id": 156.0,
+        "message": "The ritual site in Oceania is prepared.",
+        "month": 173.0
+      },
+      {
+        "id": 157.0,
+        "message": "A celebrated artist seeks the truth passes in Africa.",
+        "month": 176.0
+      },
+      {
+        "id": 158.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 176.0
+      },
+      {
+        "id": 159.0,
+        "message": "Africa loses 86 followers to investigation; income −1.20/month.",
+        "month": 177.0
+      },
+      {
+        "id": 160.0,
+        "message": "A shared nightmare in Oceania. Opportunity lasts 8 months.",
+        "month": 180.0
+      },
+      {
+        "id": 161.0,
+        "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 180.0
+      },
+      {
+        "id": 162.0,
+        "message": "Exploit the omen · Oceania. +30 Dread once, up to the resource cap.",
+        "month": 180.0
+      },
+      {
+        "id": 163.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 183.0
+      },
+      {
+        "id": 164.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 184.0
+      },
+      {
+        "id": 165.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 188.0
+      },
+      {
+        "id": 166.0,
+        "message": "A shared nightmare in Oceania. Opportunity lasts 8 months.",
+        "month": 192.0
+      },
+      {
+        "id": 167.0,
+        "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 192.0
+      },
+      {
+        "id": 168.0,
+        "message": "Exploit the omen · Oceania. +30 Dread once, up to the resource cap.",
+        "month": 192.0
+      },
+      {
+        "id": 169.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 195.0
+      },
+      {
+        "id": 170.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 83 followers · income −1.16 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 196.0
+      },
+      {
+        "id": 171.0,
+        "message": "Secret gathering · Africa. +35 followers; +3 Exposure.",
+        "month": 196.0
+      },
+      {
+        "id": 172.0,
+        "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 96 followers · income −1.33 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 200.0
+      },
+      {
+        "id": 173.0,
+        "message": "The stars align. Time is paused. You have 24 months to complete the awakening.",
+        "month": 200.0
+      },
+      {
+        "id": 174.0,
+        "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 200.0
+      },
+      {
+        "id": 175.0,
+        "message": "The final rite begins. Maintain three supported sites for 12 months.",
+        "month": 200.0
+      },
+      {
+        "id": 176.0,
+        "message": "Latin America loses 83 followers to occult; income −1.16/month. Ritual loses 6 preparation months. Ritual support is interrupted.",
+        "month": 201.0
+      },
+      {
+        "id": 177.0,
+        "message": "Sacrifice followers · Africa. +25 Dread. 565 followers remain; income falls by 0.56/month.",
+        "month": 201.0
+      },
+      {
+        "id": 178.0,
+        "message": "Conceal the evidence · Latin America. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 201.0
+      },
+      {
+        "id": 179.0,
+        "message": "Sacrifice followers · West Asia. +25 Dread. 558 followers remain; income falls by 0.56/month.",
+        "month": 201.0
+      },
+      {
+        "id": 180.0,
+        "message": "Conceal the evidence · Africa. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 202.0
+      },
+      {
+        "id": 181.0,
+        "message": "Conceal the evidence · West Asia. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 202.0
+      },
+      {
+        "id": 182.0,
+        "message": "An occult society targets the rite in Latin America. Respond within 5 months. If ignored: Lose 70 followers · income −0.97 Influence/month · ritual −6 preparation months · Exposure +5.",
+        "month": 204.0
+      },
+      {
+        "id": 183.0,
+        "message": "A lightless eclipse in Oceania. Opportunity lasts 8 months.",
+        "month": 204.0
+      },
+      {
+        "id": 184.0,
+        "message": "Obstruct the investigation · Latin America. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 204.0
+      },
+      {
+        "id": 185.0,
+        "message": "The ritual site in Latin America is prepared.",
+        "month": 206.0
+      },
+      {
+        "id": 186.0,
+        "message": "Conceal the evidence · Oceania. Remove up to 25 Exposure and 1 world awareness. Public worship and rituals retain an evidence floor.",
+        "month": 207.0
+      },
+      {
+        "id": 187.0,
+        "message": "An occult society targets the rite in West Asia. Respond within 5 months. If ignored: Lose 92 followers · income −1.28 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 208.0
+      },
+      {
+        "id": 188.0,
+        "message": "Secret gathering · Africa. +17 followers; +3 Exposure.",
+        "month": 208.0
+      },
+      {
+        "id": 189.0,
+        "message": "A lightless eclipse passes in Oceania.",
+        "month": 212.0
+      },
+      {
+        "id": 190.0,
+        "message": "Obstruct the investigation · West Asia. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 212.0
+      },
+      {
+        "id": 191.0,
+        "message": "An occult society targets the rite in Oceania. Respond within 5 months. If ignored: Lose 39 followers · income −0.53 Influence/month · ritual −6 preparation months · site cannot support the final rite · Exposure +5.",
+        "month": 216.0
+      },
+      {
+        "id": 192.0,
+        "message": "A shared nightmare in Latin America. Opportunity lasts 8 months.",
+        "month": 216.0
+      },
+      {
+        "id": 193.0,
+        "message": "Exploit the omen · Latin America. +30 Dread once, up to the resource cap.",
+        "month": 216.0
+      },
+      {
+        "id": 194.0,
+        "message": "Obstruct the investigation · Oceania. Burn your local connections to neutralize this region's threat. They take 12 months to rebuild.",
+        "month": 216.0
+      },
+      {
+        "id": 195.0,
+        "message": "Three surviving ritual sites opened the way. Cthulhu awakens.",
+        "month": 217.0
+      }
+    ],
+    "logCoverage": {
+      "firstMonth": 113.0,
+      "lastMonth": 217.0,
+      "retained": 100.0,
+      "total": 195.0,
+      "truncated": true
+    },
+    "month": 217.0,
+    "raidLosses": 587.75336306413,
+    "readySites": 3.0,
+    "regions": {
+      "africa": {
+        "exposure": 8.16000000000007,
+        "population": {
+          "believers": 0.0,
+          "deniers": 300.0,
+          "followers": 606.895709778117,
+          "losses": 593.104290221883,
+          "unaware": 0.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0.0
+        },
+        "threat": null
+      },
+      "east_asia": {
+        "exposure": 0.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 563.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 937.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0.0
+        },
+        "threat": null
+      },
+      "europe": {
+        "exposure": 0.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 455.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 845.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0.0
+        },
+        "threat": null
+      },
+      "latin_america": {
+        "exposure": 40.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 270.0,
+          "followers": 434.84871835013,
+          "losses": 495.15128164987,
+          "unaware": 0.0
+        },
+        "public": false,
+        "site": {
+          "invested": true,
+          "progress": 24.0
+        },
+        "threat": null
+      },
+      "middle_east": {
+        "exposure": 40.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 275.0,
+          "followers": 571.742208807624,
+          "losses": 153.257791192377,
+          "unaware": 0.0
+        },
+        "public": false,
+        "site": {
+          "invested": true,
+          "progress": 24.0
+        },
+        "threat": null
+      },
+      "north_america": {
+        "exposure": 0.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 455.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 945.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0.0
+        },
+        "threat": null
+      },
+      "oceania": {
+        "exposure": 46.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 75.0,
+          "followers": 158.76,
+          "losses": 66.24,
+          "unaware": 0.0
+        },
+        "public": true,
+        "site": {
+          "invested": true,
+          "progress": 24.0
+        },
+        "threat": null
+      },
+      "south_asia": {
+        "exposure": 0.0,
+        "population": {
+          "believers": 0.0,
+          "deniers": 450.0,
+          "followers": 0.0,
+          "losses": 0.0,
+          "unaware": 1350.0
+        },
+        "public": false,
+        "site": {
+          "invested": false,
+          "progress": 0.0
+        },
+        "threat": null
+      }
+    },
+    "resources": {
+      "dread": 145.0,
+      "influence": 40.448272714631
+    },
+    "resultReason": "Three surviving ritual sites opened the way. Cthulhu awakens.",
+    "revelations": {
+      "latin_america": 11.0,
+      "middle_east": 59.0,
+      "oceania": 86.0
+    },
+    "ruleset": "alignment-1",
+    "sacrificed": 720.0,
+    "seed": "rlyeh",
+    "specialization": "recruitment",
+    "status": "won",
+    "threatsCountered": 12.0
+  },
+  "save_reload_verified": true,
+  "seed": "rlyeh",
+  "trace": "res://tests/golden/strategy-early-rlyeh.json.gz"
+}

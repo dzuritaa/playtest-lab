@@ -1,0 +1,220 @@
+{
+  "valid_batches": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json",
+    "partial.json",
+    "partial-rite.json",
+    "forgotten.json",
+    "batch-alignment6-procession-01.json",
+    "batch-alignment6-procession-02.json",
+    "batch-alignment6-procession-03.json",
+    "batch-alignment6-procession-04.json",
+    "batch-alignment6-procession-05.json",
+    "batch-alignment6-procession-06.json",
+    "batch-alignment6-procession-07.json",
+    "batch-alignment6-forget-01.json",
+    "batch-alignment6-forget-02.json",
+    "batch-alignment6-forget-03.json",
+    "batch-alignment6-forget-04.json",
+    "batch-alignment6-forget-05.json",
+    "batch-alignment6-forget-06.json",
+    "batch-alignment6-forget-07.json",
+    "batch-alignment6-dreams-01.json",
+    "batch-alignment6-dreams-02.json",
+    "batch-alignment6-dreams-03.json",
+    "batch-alignment6-dreams-04.json",
+    "batch-alignment6-dreams-05.json",
+    "batch-alignment6-dreams-06.json",
+    "batch-alignment6-halted-dreams-01.json",
+    "batch-alignment6-halted-dreams-02.json",
+    "batch-alignment6-halted-dreams-03.json",
+    "batch-alignment6-halted-dreams-04.json",
+    "batch-alignment6-halted-dreams-05.json",
+    "batch-alignment6-halted-dreams-06.json",
+    "batch-alignment6-unprepared-01.json",
+    "batch-alignment6-unprepared-02.json",
+    "batch-alignment6-unprepared-03.json",
+    "batch-alignment6-unprepared-04.json",
+    "batch-alignment6-unprepared-05.json",
+    "batch-alignment6-unprepared-06.json",
+    "batch-alignment6-unprepared-07.json"
+  ],
+  "invalid_batches": [
+    "old-adapter.json",
+    "old-ruleset.json",
+    "missing-yields.json",
+    "missing-owned-yield.json",
+    "negative-yield.json",
+    "invalid-yield-id.json",
+    "too-many-yields.json",
+    "missing-required.json",
+    "invalid-required.json",
+    "required-mismatch.json",
+    "invalid-progress.json",
+    "progress-exceeds-required.json",
+    "invalid-advancing.json",
+    "invalid-blocker-reason.json",
+    "invalid-blocker-region.json",
+    "duplicate-blocked-region.json",
+    "rite-outside-rite.json",
+    "rite-zero-month.json",
+    "duplicate-rite-month.json",
+    "missing-rite-advanced.json",
+    "rite-advanced-on-recruit.json",
+    "rite-advanced-outside-rite.json",
+    "invalid-rite-advanced.json",
+    "missing-capstone-field.json",
+    "invalid-capstone-id.json",
+    "invalid-awareness.json",
+    "invalid-cancel-count.json",
+    "capstone-outside-play.json",
+    "unknown-capstone-field.json",
+    "duplicate-talent.json",
+    "reversed-slot.json",
+    "invalid-talent-id.json",
+    "cornered-mismatch.json",
+    "negative-spend.json",
+    "nonannual-snapshot.json",
+    "doctrine-removed.json",
+    "offering-with-losses.json",
+    "duplicate-capstone.json",
+    "too-many-rite-months.json",
+    "offering.json",
+    "forgotten-with-losses.json"
+  ],
+  "synthetic_stream": [
+    "batch-01.json",
+    "batch-02.json",
+    "batch-03.json"
+  ],
+  "partial_streams": [
+    {
+      "batches": [
+        "partial.json"
+      ],
+      "coverage": "partial"
+    },
+    {
+      "batches": [
+        "partial-rite.json"
+      ],
+      "coverage": "partial"
+    }
+  ],
+  "engine_streams": [
+    {
+      "name": "procession",
+      "source": "core-tests/Tests/PlaytestAlignment6Tests.cs",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment6-procession-01.json",
+        "batch-alignment6-procession-02.json",
+        "batch-alignment6-procession-03.json",
+        "batch-alignment6-procession-04.json",
+        "batch-alignment6-procession-05.json",
+        "batch-alignment6-procession-06.json",
+        "batch-alignment6-procession-07.json"
+      ],
+      "expected": {
+        "outcome": "won",
+        "rite_required": 8,
+        "rite_observed_months": 8,
+        "rite_halted_count": 0,
+        "forgotten": 0,
+        "rite_sacrifices_advanced": 0
+      }
+    },
+    {
+      "name": "forget",
+      "source": "core-tests/Tests/PlaytestAlignment6Tests.cs",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment6-forget-01.json",
+        "batch-alignment6-forget-02.json",
+        "batch-alignment6-forget-03.json",
+        "batch-alignment6-forget-04.json",
+        "batch-alignment6-forget-05.json",
+        "batch-alignment6-forget-06.json",
+        "batch-alignment6-forget-07.json"
+      ],
+      "expected": {
+        "outcome": "won",
+        "rite_required": 12,
+        "rite_observed_months": 17,
+        "rite_halted_count": 5,
+        "forgotten": 3,
+        "rite_sacrifices_advanced": 0
+      }
+    },
+    {
+      "name": "dreams",
+      "source": "core-tests/Tests/PlaytestAlignment6Tests.cs",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment6-dreams-01.json",
+        "batch-alignment6-dreams-02.json",
+        "batch-alignment6-dreams-03.json",
+        "batch-alignment6-dreams-04.json",
+        "batch-alignment6-dreams-05.json",
+        "batch-alignment6-dreams-06.json"
+      ],
+      "expected": {
+        "outcome": "lost",
+        "rite_required": 12,
+        "rite_observed_months": 24,
+        "rite_halted_count": 18,
+        "forgotten": 0,
+        "rite_sacrifices_advanced": 4
+      }
+    },
+    {
+      "name": "halted-dreams",
+      "source": "core-tests/Tests/PlaytestAlignment6Tests.cs",
+      "coverage": "from_start",
+      "controlled_threat_boundary": false,
+      "batches": [
+        "batch-alignment6-halted-dreams-01.json",
+        "batch-alignment6-halted-dreams-02.json",
+        "batch-alignment6-halted-dreams-03.json",
+        "batch-alignment6-halted-dreams-04.json",
+        "batch-alignment6-halted-dreams-05.json",
+        "batch-alignment6-halted-dreams-06.json"
+      ],
+      "expected": {
+        "outcome": "lost",
+        "rite_required": 12,
+        "rite_observed_months": 24,
+        "rite_halted_count": 20,
+        "forgotten": 0,
+        "rite_sacrifices_advanced": 4
+      }
+    },
+    {
+      "name": "unprepared",
+      "source": "core-tests/Tests/PlaytestAlignment6Tests.cs",
+      "coverage": "from_start",
+      "controlled_threat_boundary": true,
+      "batches": [
+        "batch-alignment6-unprepared-01.json",
+        "batch-alignment6-unprepared-02.json",
+        "batch-alignment6-unprepared-03.json",
+        "batch-alignment6-unprepared-04.json",
+        "batch-alignment6-unprepared-05.json",
+        "batch-alignment6-unprepared-06.json",
+        "batch-alignment6-unprepared-07.json"
+      ],
+      "expected": {
+        "outcome": "won",
+        "rite_required": 8,
+        "rite_observed_months": 13,
+        "rite_halted_count": 5,
+        "forgotten": 0,
+        "rite_sacrifices_advanced": 0
+      }
+    }
+  ]
+}
