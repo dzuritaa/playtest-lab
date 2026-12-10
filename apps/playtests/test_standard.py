@@ -1,0 +1,257 @@
+"""The public, configurable path: strict admission, replay and native setup forms."""
+
+from copy import deepcopy
+from datetime import timedelta
+import json
+from pathlib import Path
+from typing import Any
+import uuid
+
+from django.core.exceptions import ValidationError
+from django.test import Client, SimpleTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from playtest_lab.client_config import validate_config
+from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition, validate_events
+
+from .models import PlaytestBuild, PlaytestRun
+from .replay import replay
+from .summaries import rebuild_one
+from .tests import LabFixture
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class DefinitionTests(SimpleTestCase):
+    def test_closed_definitions_and_property_types(self):
+        definition: dict[str, Any] = {
+            **deepcopy(DEFAULT_DEFINITION),
+            "events": [
+                {
+                    "name": "level_finished",
+                    "fields": [
+                        {"name": "level", "type": "enum", "choices": ["one", "two"]},
+                        {"name": "won", "type": "boolean"},
+                        {"name": "coins", "type": "integer", "min": 0, "max": 10},
+                    ],
+                }
+            ],
+        }
+        event: dict[str, Any] = {
+            "type": "custom_event",
+            "data": {"name": "level_finished", "properties": {"level": "one", "won": True, "coins": 2}},
+        }
+        validate_events(definition, [event])
+        for change in ({"coins": True}, {"coins": 11}, {"level": "email@example.invalid"}, {"email": "x"}):
+            altered = deepcopy(event)
+            altered["data"]["properties"].update(change)
+            with self.assertRaises(ValueError):
+                validate_events(definition, [altered])
+        for bad in (
+            {**definition, "code": "import os"},
+            {**definition, "events": definition["events"] * 2},
+            {**definition, "checkpoints": ["intro", "intro"]},
+            {**definition, "checkpoints": ["intro\n"]},
+        ):
+            with self.assertRaises(ValueError):
+                validate_definition(bad)
+
+
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PUBLIC_BASE_URL="https://playtests.example.invalid")
+class StandardTests(LabFixture):
+    def setUp(self):
+        self.standard_build = PlaytestBuild.objects.create(
+            project=self.lab,
+            label="Unity tutorial",
+            source_revision="unity-1",
+            adapter="standard-1",
+            ruleset="standard-1",
+            telemetry_definition=deepcopy(DEFAULT_DEFINITION),
+        )
+        self.standard_round = self.lab.builds.get(pk=self.standard_build.pk).rounds.create(
+            label="Tutorial",
+            question="Where do players stop?",
+            closes_at=timezone.now() + timedelta(days=2),
+            collection_paused=False,
+        )
+        self.standard_round.open()
+        self.body = json.loads((ROOT / "contracts/playtests/standard-1/batch.json").read_text())
+        self.body.update(
+            collection_id=str(self.standard_round.collection_id),
+            round_id=str(self.standard_round.pk),
+            build_id=str(self.standard_build.pk),
+        )
+
+    def post(self, body):
+        return self.client.post("/api/playtests/v1/batches/", json.dumps(body), content_type="application/json")
+
+    def test_ingestion_retry_rebuild_and_private_report_agree(self):
+        first = self.post(self.body)
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(self.post(self.body).json(), first.json())
+        run = PlaytestRun.objects.get(round=self.standard_round)
+        self.assertEqual(run.summary["outcome"], "completed")
+        self.assertEqual(len(run.summary["checkpoints"]), 3)
+        summary = run.summary
+        PlaytestRun.objects.filter(pk=run.pk).update(summary={}, summary_version="")
+        rebuild_one(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.summary, summary)
+        self.client.force_login(self.reader)
+        response = self.client.get(reverse("playtests:round_export", args=[self.lab.pk, self.standard_round.pk]))
+        data = response.json()
+        self.assertEqual(data["summary"]["finished"], 1)
+        self.assertEqual(data["summary"]["transitions"][0]["median_ms"], 1000)
+        self.assertEqual(data["telemetry_definition"], DEFAULT_DEFINITION)
+        self.assertFalse(data["is_test"])
+        self.assertContains(
+            self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.standard_round.pk])),
+            "Checkpoints reached",
+        )
+
+    def test_undeclared_event_rejected_without_writing_a_run(self):
+        self.body["events"][1]["data"]["name"] = "not_declared"
+        self.assertEqual(self.post(self.body).status_code, 422)
+        self.assertFalse(PlaytestRun.objects.exists())
+
+    def test_unity_generated_fixture_is_accepted_and_property_names_do_not_shadow_template_methods(self):
+        config = json.loads((ROOT / "contracts/playtests/standard-1/unity-configuration.json").read_text())
+        config["definition"]["events"].append(
+            {"name": "choice", "fields": [{"name": "items", "type": "enum", "choices": ["items"]}]}
+        )
+        build = PlaytestBuild.objects.create(
+            project=self.lab,
+            label="C#",
+            source_revision="csharp-fixture",
+            adapter="standard-1",
+            ruleset="standard-1",
+            telemetry_definition=config["definition"],
+        )
+        round_ = build.rounds.create(
+            label="C#", question="Fixture?", closes_at=timezone.now() + timedelta(days=1), collection_paused=False
+        )
+        round_.open()
+        body = json.loads((ROOT / "contracts/playtests/standard-1/unity-batch.json").read_text())
+        body.update(collection_id=str(round_.collection_id), round_id=str(round_.pk), build_id=str(build.pk))
+        choice = deepcopy(body["events"][-1])
+        choice.update(
+            event_id=str(uuid.uuid4()), type="custom_event", data={"name": "choice", "properties": {"items": "items"}}
+        )
+        body["events"].insert(-1, choice)
+        for n, event in enumerate(body["events"], 1):
+            event["sequence"] = n
+        self.assertEqual(self.post(body).status_code, 201)
+        self.client.force_login(self.reader)
+        report = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, round_.pk]))
+        self.assertContains(report, "items: 1")
+        data = self.client.get(reverse("playtests:round_export", args=[self.lab.pk, round_.pk])).json()
+        self.assertEqual(
+            data["summary"]["checkpoints"],
+            [{"name": "intro", "runs": 1}, {"name": "movement", "runs": 0}, {"name": "finish", "runs": 0}],
+        )
+
+    def test_gap_and_cross_session_time_are_not_invented_and_terminal_events_are_enforced(self):
+        from .errors import ContractViolation
+
+        events = deepcopy(self.body["events"])
+        items = [(self.body["session_id"], event) for event in events]
+        items[2] = (str(uuid.uuid4()), events[2])
+        _, report, _ = replay("standard-1", items, "from_start")
+        self.assertEqual(report["transitions"], {})
+        items = [(self.body["session_id"], event) for event in events if event["sequence"] != 2]
+        _, report, _ = replay("standard-1", items, "from_start")
+        self.assertFalse(report["complete"])
+        events.append({**deepcopy(events[1]), "sequence": 6})
+        with self.assertRaises(ContractViolation):
+            replay("standard-1", [(self.body["session_id"], event) for event in events], "from_start")
+
+    def test_definition_is_immutable_and_cannot_be_added_to_a_legacy_build(self):
+        self.standard_build.telemetry_definition["checkpoints"].append("new_step")
+        with self.assertRaises(ValidationError):
+            self.standard_build.save()
+        self.build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
+        with self.assertRaises(ValidationError):
+            self.build.save()
+
+    def test_reader_download_is_public_settings_only_and_foreign_project_is_denied(self):
+        self.client.force_login(self.reader)
+        url = reverse("playtests:client_config", args=[self.lab.pk, self.standard_round.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        validate_config(response.json())
+        self.assertNotContains(response, "password")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_client_config_requires_a_scheduled_close(self):
+        round_ = self.standard_build.rounds.create(label="Unscheduled", question="Ready?")
+        self.client.force_login(self.operator)
+        response = self.client.get(reverse("playtests:client_config", args=[self.lab.pk, round_.pk]))
+        self.assertContains(response, "Set a scheduled close before downloading client configuration.", status_code=400)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+
+    def test_operator_cannot_enable_uploads_for_a_revoked_round(self):
+        self.standard_round.revoke()
+        self.client.force_login(self.operator)
+        response = self.client.post(
+            reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk]), {"action": "open"}
+        )
+        self.assertContains(response, "This round is closed or revoked. Create another round to enable uploads.")
+        self.assertContains(response, 'role="alert"')
+        self.assertNotContains(response, "Uploads enabled")
+        self.standard_round.refresh_from_db()
+        self.assertTrue(self.standard_round.collection_paused)
+
+    def test_operator_cannot_enable_uploads_for_a_closed_round(self):
+        self.standard_round.close()
+        self.standard_round.collection_paused = True
+        self.standard_round.save()
+        self.client.force_login(self.operator)
+        response = self.client.post(
+            reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk]), {"action": "open"}
+        )
+        self.assertContains(response, "This round is closed or revoked. Create another round to enable uploads.")
+        self.assertContains(response, 'role="alert"')
+        self.assertNotContains(response, "Uploads enabled")
+        self.standard_round.refresh_from_db()
+        self.assertTrue(self.standard_round.collection_paused)
+
+    def test_operator_can_configure_build_and_open_separate_synthetic_round_with_csrf(self):
+        url = reverse("playtests:new_build", args=[self.lab.pk])
+        self.client.force_login(self.reviewer)
+        self.assertEqual(self.client.post(url, {}).status_code, 403)
+        self.client.force_login(self.operator)
+        data = {
+            "label": "Configured",
+            "source_revision": "v2",
+            "checkpoints": "intro\nfinish",
+            "events-TOTAL_FORMS": "1",
+            "events-INITIAL_FORMS": "0",
+            "events-0-event": "jump",
+            "events-0-field": "height",
+            "events-0-kind": "number",
+            "events-0-minimum": "0",
+            "events-0-maximum": "10",
+        }
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302)
+        build = PlaytestBuild.objects.get(source_revision="v2")
+        self.assertEqual(build.telemetry_definition["events"][0]["name"], "jump")
+        response = self.client.post(
+            response.url, {"label": "Connection check", "question": "Synthetic?", "days": 2, "is_test": "on"}
+        )
+        self.assertEqual(response.status_code, 302)
+        round_ = build.rounds.get()
+        self.assertTrue(round_.is_test)
+        self.assertTrue(round_.collection_paused)
+        self.assertContains(self.client.get(response.url), "Synthetic test round")
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.operator)
+        self.assertEqual(csrf.post(response.url, {"action": "open"}).status_code, 403)
+        self.assertEqual(self.client.post(response.url, {"action": "open"}).status_code, 302)
+        round_.refresh_from_db()
+        self.assertTrue(round_.accepts_collection)

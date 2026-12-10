@@ -27,6 +27,10 @@ db.sqlite3-*
 staticfiles
 media
 .DS_Store
+dist
+playtest.json
+packages/unity
+tests
 
 # Historical validation evidence (kept in git, excluded from runtime image)
 contracts/playtests/evidence

@@ -114,12 +114,15 @@ def filtered_runs(user, lab, round_, filters):
     return runs.order_by("-first_received_at", "-pk")
 
 
-def cohort(runs, adapter, *, total=None):
+def cohort(runs, adapter, *, total=None, checkpoints=None):
     limit = limits()["cohort_limit"]
     # Aggregation is an explicit bounded sample; pagination/exports still span all runs.
     reports = [decorate(observed_summary(run), run) for run in runs[:limit]]
     observations = [report for report in reports if not report.get("summary_unavailable")]
     summary = cohort_for(adapter, observations)
+    if checkpoints is not None:
+        observed = {row["name"]: row["runs"] for row in summary.get("checkpoints", [])}
+        summary["checkpoints"] = [{"name": name, "runs": observed.get(name, 0)} for name in checkpoints]
     total = runs.count() if total is None else total
     unavailable = (
         (len(reports) - len(observations)) if total == len(reports) else total - available_runs(runs, adapter).count()
@@ -237,7 +240,12 @@ def round_detail(request, project_id, round_id):
     key = "playtest-cohort:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
     summary = cache.get(key)
     if summary is None:
-        summary = cohort(runs, round_.build.adapter, total=page.paginator.count)
+        summary = cohort(
+            runs,
+            round_.build.adapter,
+            total=page.paginator.count,
+            checkpoints=round_.build.telemetry_definition.get("checkpoints"),
+        )
         cache.set(key, summary, COHORT_CACHE_SECONDS)
     excluded = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
     page.object_list = [decorate(observed_summary(run), run) for run in page.object_list]
@@ -332,7 +340,7 @@ def round_export(request, project_id, round_id):
     # Freeze the upper insertion bound before aggregation, without materializing ids.
     last_pk = runs.aggregate(last=Max("pk"))["last"]
     runs = runs.filter(pk__lte=last_pk) if last_pk is not None else runs.none()
-    summary = cohort(runs, round_.build.adapter)
+    summary = cohort(runs, round_.build.adapter, checkpoints=round_.build.telemetry_definition.get("checkpoints"))
     summary["summary_filter_exclusions"] = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
     reports = (decorate(observed_summary(run), run) for run in runs.iterator(chunk_size=100))
     metadata = {
@@ -341,6 +349,8 @@ def round_export(request, project_id, round_id):
         "round_id": str(round_.pk),
         "build_id": str(round_.build_id),
         "adapter": round_.build.adapter,
+        "is_test": round_.is_test,
+        "telemetry_definition": round_.build.telemetry_definition,
         "filters": form.cleaned_data,
         "summary": summary,
         "scope": "unexpired_received_observations",
@@ -370,6 +380,8 @@ def run_export(request, project_id, round_id, run_id):
         "round_id": str(round_.pk),
         "build_id": str(round_.build_id),
         "adapter": round_.build.adapter,
+        "is_test": round_.is_test,
+        "telemetry_definition": round_.build.telemetry_definition,
         "run_id": str(run.client_id),
         "summary": report,
         "comments": list(run.comments.values_list("text", flat=True)),

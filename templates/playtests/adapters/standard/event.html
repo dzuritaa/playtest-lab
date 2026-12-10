@@ -1,0 +1,1 @@
+{% load playtest_tags %}<div class="lab-timeline-meta">#{{ entry.sequence }}</div><h3>{{ entry.payload.type }}</h3><p>{{ entry.payload.data.name }} {{ entry.payload.data.outcome }}</p>{% if entry.payload.data.properties %}<pre>{{ entry.payload.data.properties|detail }}</pre>{% endif %}

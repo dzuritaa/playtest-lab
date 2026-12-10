@@ -1821,3 +1821,276 @@ msgstr "Repite los ciclos hasta recibir SIGTERM o SIGINT."
 #, python-format
 msgid "Default: %(env)s or %(default)s."
 msgstr "Valor predeterminado: %(env)s o %(default)s."
+
+msgid "Add another property"
+msgstr "Agregar otra propiedad"
+
+msgid "Boolean"
+msgstr "Booleano"
+
+msgid "Build label"
+msgstr "Nombre de la build"
+
+msgid "Check collection"
+msgstr "Comprobar la captura"
+
+msgid "Check event definitions: %(error)s"
+msgstr "Revisa las definiciones de eventos: %(error)s"
+
+msgid "Checkpoints"
+msgstr "Puntos de control"
+
+msgid "Checkpoints reached"
+msgstr "Puntos de control alcanzados"
+
+msgid "Choose a studio or enter a new studio name."
+msgstr "Elige un estudio o escribe el nombre de uno nuevo."
+
+msgid "Commit or export identifier"
+msgstr "Commit o identificador de exportación"
+
+msgid "Configure a new build"
+msgstr "Configurar una nueva build"
+
+msgid "Connection and configuration"
+msgstr "Conexión y configuración"
+
+msgid ""
+"Counts describe received observations, not inferred abandonment or "
+"comprehension. Checkpoints may be reached in a different order."
+msgstr ""
+"Los conteos describen observaciones recibidas; no permiten inferir abandono "
+"ni comprensión. Los puntos de control pueden alcanzarse en otro orden."
+
+msgid "Create a game"
+msgstr "Crear un juego"
+
+msgid "Create a playtest round"
+msgstr "Crear una ronda de playtest"
+
+msgid "Create another round for this build"
+msgstr "Crear otra ronda para esta build"
+
+msgid "Create game and configure build"
+msgstr "Crear juego y configurar build"
+
+msgid "Create paused round"
+msgstr "Crear ronda pausada"
+
+msgid "Custom events"
+msgstr "Eventos personalizados"
+
+msgid "Days until scheduled close"
+msgstr "Días hasta el cierre programado"
+
+msgid "Declared properties"
+msgstr "Propiedades declaradas"
+
+msgid ""
+"Definitions are fixed when you save a build. Create another build to change "
+"them; existing playtests keep their definitions."
+msgstr ""
+"Las definiciones quedan fijas al guardar una build. Crea otra build para "
+"cambiarlas; los playtests existentes conservan sus definiciones."
+
+msgid "Definitions require the standard adapter."
+msgstr "Las definiciones requieren el adaptador estándar."
+
+msgid "Design question"
+msgstr "Pregunta de diseño"
+
+msgid "Download Unity configuration"
+msgstr "Descargar configuración para Unity"
+
+msgid "Download client configuration"
+msgstr "Descargar configuración del cliente"
+
+msgid "Enter an event name."
+msgstr "Escribe un nombre de evento."
+
+msgid "Event frequency"
+msgstr "Frecuencia de eventos"
+
+msgid "Event name"
+msgstr "Nombre del evento"
+
+msgid "Event property"
+msgstr "Propiedad de evento"
+
+msgid "Events"
+msgstr "Eventos"
+
+msgid "Existing studio"
+msgstr "Estudio existente"
+
+msgid ""
+"First visits within one session, without intervening capture gaps. These "
+"times do not cover missing or closed-app intervals."
+msgstr ""
+"Primeras visitas dentro de una sesión, sin interrupciones de captura entre "
+"ellas. Estos tiempos no incluyen intervalos sin datos ni con la aplicación "
+"cerrada."
+
+msgid "Game title"
+msgstr "Título del juego"
+
+msgid "HTTPS origin for Web builds (optional)"
+msgstr "Origen HTTPS para builds web (opcional)"
+
+msgid ""
+"Import the Playtest Lab Unity package, then assign this JSON file to the "
+"client component. It contains public collection settings, never review "
+"credentials."
+msgstr ""
+"Importa el paquete de Unity de Playtest Lab y asigna este archivo JSON al "
+"componente del cliente. Contiene configuración pública de captura y no "
+"incluye credenciales de revisión."
+
+msgid "Integer"
+msgstr "Entero"
+
+msgid "Invalid field count."
+msgstr "Cantidad de campos no válida."
+
+msgid "Invalid telemetry definition: %(error)s"
+msgstr "Definición de telemetría no válida: %(error)s"
+
+msgid "Last accepted upload"
+msgstr "Último envío aceptado"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "No checkpoints received."
+msgstr "No se recibieron puntos de control."
+
+msgid "No custom observations received."
+msgstr "No se recibieron observaciones personalizadas."
+
+msgid ""
+"No uploads received yet. Start the Unity example, accept collection, and "
+"complete the tutorial. Refresh this page to check receipt."
+msgstr ""
+"Todavía no se recibieron envíos. Inicia el ejemplo de Unity, acepta la "
+"captura y completa el tutorial. Actualiza esta página para comprobar la "
+"recepción."
+
+msgid "Number"
+msgstr "Número"
+
+msgid "Observations"
+msgstr "Observaciones"
+
+msgid "Observed time between checkpoints"
+msgstr "Tiempo observado entre puntos de control"
+
+msgid ""
+"One identifier per line, in the intended order. Use lowercase letters, "
+"numbers and underscores; start with a letter."
+msgstr ""
+"Un identificador por línea, en el orden previsto. Usa letras minúsculas, "
+"números y guiones bajos; empieza con una letra."
+
+msgid "Only an operator can configure collection."
+msgstr "Solo un operador puede configurar la captura."
+
+msgid "Open round and enable uploads"
+msgstr "Abrir ronda y habilitar envíos"
+
+msgid ""
+"Optional. Repeat an event name to add its properties. Leave the property "
+"empty for an event without properties. Every declared property is required "
+"when sending that event."
+msgstr ""
+"Opcional. Repite el nombre de un evento para agregar sus propiedades. Deja "
+"la propiedad vacía si el evento no tiene propiedades. Todas las propiedades "
+"declaradas son obligatorias al enviar ese evento."
+
+msgid "Options, separated by commas"
+msgstr "Opciones separadas por comas"
+
+msgid "Or create a studio"
+msgstr "O crear un estudio"
+
+msgid "Pause uploads"
+msgstr "Pausar envíos"
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Predefined options"
+msgstr "Opciones predefinidas"
+
+msgid "Property name"
+msgstr "Nombre de la propiedad"
+
+msgid "Property type"
+msgstr "Tipo de propiedad"
+
+msgid "Round label"
+msgstr "Nombre de la ronda"
+
+msgid "Round status"
+msgstr "Estado de la ronda"
+
+msgid "Save build and create round"
+msgstr "Guardar build y crear ronda"
+
+msgid ""
+"Server collection is disabled. The operator must enable "
+"PLAYTESTS_COLLECTION_ENABLED in the server environment."
+msgstr ""
+"La captura está deshabilitada en el servidor. El operador debe habilitar "
+"PLAYTESTS_COLLECTION_ENABLED en el entorno del servidor."
+
+msgid "Set both numeric bounds."
+msgstr "Define ambos límites numéricos."
+
+msgid "Standard telemetry"
+msgstr "Telemetría estándar"
+
+msgid "Synthetic test round"
+msgstr "Ronda de prueba sintética"
+
+msgid "Synthetic test round. These observations are not human playtests."
+msgstr ""
+"Ronda de prueba sintética. Estas observaciones no corresponden a playtests "
+"humanos."
+
+msgid ""
+"The Web build origin is missing from PLAYTESTS_ALLOWED_ORIGINS. Native Unity"
+" builds do not need a browser origin."
+msgstr ""
+"Falta el origen de la build web en PLAYTESTS_ALLOWED_ORIGINS. Las builds "
+"nativas de Unity no necesitan un origen de navegador."
+
+msgid "Unknown collection action."
+msgstr "Acción de captura desconocida."
+
+msgid "Uploads enabled"
+msgstr "Envíos habilitados"
+
+msgid ""
+"Use a separate test round for examples and connection checks. Its results "
+"are not human playtests."
+msgstr ""
+"Usa una ronda de prueba separada para ejemplos y comprobaciones de conexión."
+" Sus resultados no son playtests humanos."
+
+msgid "Verify first receipt"
+msgstr "Verificar el primer envío"
+
+msgid "synthetic test round"
+msgstr "ronda de prueba sintética"
+
+msgid "telemetry definition"
+msgstr "definición de telemetría"
+
+msgid "This round is closed or revoked. Create another round to enable uploads."
+msgstr "Esta ronda está cerrada o revocada. Crea otra ronda para habilitar los envíos."
+
+msgid "Set a scheduled close before downloading client configuration."
+msgstr "Programa el cierre de la ronda antes de descargar la configuración del cliente."

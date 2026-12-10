@@ -1,5 +1,7 @@
 # Adding an adapter
 
+For normal indie integrations, start with [standard telemetry](standard-telemetry.md). Checkpoints, bounded custom properties and generic reports can be configured in the panel without a Python adapter. This guide covers advanced game-specific validation and reporting.
+
 A new game needs a schema, an adapter module, fixtures, and a catalog entry. Core ingestion, models, migrations, forms, views, template tags and shared templates need no edits. Game-specific template filters live in a module the adapter names in `TEMPLATE_LIBRARY` (see [presentation](#optional-presentation-and-localization)); custom presentation templates are optional.
 
 ## Start from executable files

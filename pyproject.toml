@@ -62,7 +62,7 @@ force-sort-within-sections = true
 
 [tool.coverage.run]
 branch = true
-source = ["apps", "config", "adapters_builtin"]
+source = ["apps", "config", "adapters_builtin", "playtest_lab"]
 omit = [
     "*/migrations/*",
     "*/test_*.py",

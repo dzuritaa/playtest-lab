@@ -1,5 +1,19 @@
 # Deployment & Operations Notes
 
+## Versioned prebuilt image
+
+After a tagged distribution workflow has published a server image, set `PLAYTEST_LAB_IMAGE=ghcr.io/dzuritaa/playtest-lab`, `PLAYTEST_LAB_IMAGE_TAG` to that published tag, and `PLAYTEST_LAB_PULL_POLICY=missing` in `.env`. Keep the required server secrets and production HTTPS settings from the existing setup instructions. Then run:
+
+```sh
+docker compose pull --policy always
+docker compose up -d --no-build
+docker compose exec web python manage.py createsuperuser
+```
+
+The final command is a one-time interactive administrator setup inside the container; the host does not need Python. The shared image also runs migrations and scheduled maintenance. A source checkout can continue using the default image name and `docker compose up -d --build`. No registry image is published merely by editing this repository; the tagged distribution workflow must complete first.
+
+Once signed in, use **Create a game** in the panel and follow [the standard Unity playtest guide](../docs/standard-telemetry.md).
+
 ## 1. Reverse Proxy as the Abuse-Protection Front Door
 
 Docker Compose publishes Gunicorn on host `127.0.0.1:8000` by default. The process itself defaults to `0.0.0.0:8000` inside its container; for bare-metal hosting set `GUNICORN_BIND=127.0.0.1:8000`. Place a reverse proxy (see [nginx.conf](nginx.conf)) in front of it.

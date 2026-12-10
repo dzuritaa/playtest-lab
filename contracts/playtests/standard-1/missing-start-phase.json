@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "adapter": "standard-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-00000000000b",
+  "session_id": "00000000-0000-4000-8000-000000000015",
+  "batch_id": "00000000-0000-4000-8000-00000000001f",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-000000001001",
+      "sequence": 1,
+      "type": "run_started",
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {}
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000001002",
+      "sequence": 2,
+      "type": "checkpoint",
+      "phase": "playtest",
+      "clock": {
+        "elapsed_ms": 1000,
+        "simulation_ms": 1000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "name": "intro"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000001003",
+      "sequence": 3,
+      "type": "checkpoint",
+      "phase": "playtest",
+      "clock": {
+        "elapsed_ms": 2000,
+        "simulation_ms": 2000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "name": "movement"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000001004",
+      "sequence": 4,
+      "type": "checkpoint",
+      "phase": "playtest",
+      "clock": {
+        "elapsed_ms": 3000,
+        "simulation_ms": 3000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "name": "finish"
+      }
+    },
+    {
+      "event_id": "00000000-0000-4000-8000-000000001005",
+      "sequence": 5,
+      "type": "run_finished",
+      "phase": "playtest",
+      "clock": {
+        "elapsed_ms": 4000,
+        "simulation_ms": 4000,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "outcome": "completed"
+      }
+    }
+  ]
+}

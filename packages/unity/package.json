@@ -1,0 +1,9 @@
+{
+  "name": "gg.gametimecontinuum.playtest-lab",
+  "version": "0.1.0",
+  "displayName": "Playtest Lab",
+  "description": "Opt-in standard playtest telemetry for a self-hosted Playtest Lab server.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "samples": [{"displayName": "Tutorial playtest", "description": "A playable three-step example with explicit consent and local export.", "path": "Samples~/Tutorial"}]
+}

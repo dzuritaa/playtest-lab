@@ -27,6 +27,7 @@ def build_data(build):
         "adapter": build.adapter,
         "ruleset": build.ruleset,
         "release_notes": build.release_notes,
+        "telemetry_definition": build.telemetry_definition,
     }
 
 
@@ -36,6 +37,7 @@ def round_data(round_):
         "build_id": str(round_.build_id),
         "label": round_.label,
         "question": round_.question,
+        "is_test": round_.is_test,
         "player_profile": round_.player_profile,
         "browser_origin": round_.browser_origin,
         "require_browser_origin": round_.require_browser_origin,

@@ -220,6 +220,7 @@ class Importer:
             "source_revision": field(record, "source_revision"),
             "adapter": adapter,
             "ruleset": ruleset,
+            "telemetry_definition": record["fields"].get("telemetry_definition", {}),
         }
         build = PlaytestBuild.objects.filter(pk=pk).first()
         if build is not None:
@@ -233,6 +234,7 @@ class Importer:
             adapter=adapter,
             ruleset=ruleset,
             release_notes=record["fields"].get("release_notes", ""),
+            telemetry_definition=identity["telemetry_definition"],
         )
         self.save(build, "playtests.playtestbuild")
         return build
@@ -245,6 +247,7 @@ class Importer:
             "question": field(record, "question"),
             "player_profile": record["fields"].get("player_profile", ""),
             "browser_origin": record["fields"].get("browser_origin", ""),
+            "is_test": record["fields"].get("is_test", False),
             "opened_at": when(field(record, "opened_at")),
             "closes_at": when(field(record, "closes_at")),
         }

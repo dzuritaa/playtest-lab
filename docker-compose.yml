@@ -53,7 +53,7 @@ services:
       retries: 10
 
   migrate:
-    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
+    image: ${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}
     build: .
     restart: "no"
     depends_on:
@@ -69,8 +69,8 @@ services:
     command: ["python", "manage.py", "migrate", "--noinput"]
 
   web:
-    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
-    pull_policy: never
+    image: ${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}
+    pull_policy: ${PLAYTEST_LAB_PULL_POLICY:-never}
     restart: unless-stopped
     depends_on:
       db:
@@ -95,8 +95,8 @@ services:
       retries: 3
 
   maintenance:
-    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
-    pull_policy: never
+    image: ${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}
+    pull_policy: ${PLAYTEST_LAB_PULL_POLICY:-never}
     restart: unless-stopped
     depends_on:
       db:

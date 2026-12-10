@@ -1,0 +1,78 @@
+name: Distribution
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "playtest_lab/**"
+      - "contracts/playtests/**"
+      - "adapters_builtin/**"
+      - "apps/playtests/contract*.py"
+      - "apps/playtests/adapters/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "scripts/build_cli.py"
+      - "scripts/playtest.py"
+      - ".github/workflows/distribution.yml"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  cli:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          version: "0.12.18"
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --python ${{ env.PYTHON_VERSION }}
+      - run: uv run --python ${{ env.PYTHON_VERSION }} python -m unittest discover -s tests -v
+      - run: uv run --python ${{ env.PYTHON_VERSION }} --with pyinstaller==6.17.0 python scripts/build_cli.py
+      - name: Smoke-test executable (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          dist/playtest --help
+          dist/playtest validate contracts/playtests/standard-1/unity-batch.json --config contracts/playtests/standard-1/unity-configuration.json --json
+      - name: Smoke-test executable (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          dist/playtest.exe --help
+          dist/playtest.exe validate contracts/playtests/standard-1/unity-batch.json --config contracts/playtests/standard-1/unity-configuration.json --json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: playtest-${{ runner.os }}-${{ runner.arch }}
+          path: dist/playtest*
+          if-no-files-found: error
+  server-image:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: cli
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          version: "0.12.18"
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --python ${{ env.PYTHON_VERSION }}
+      - run: uv run --python ${{ env.PYTHON_VERSION }} python manage.py test --noinput
+      - run: docker build --tag "ghcr.io/${GITHUB_REPOSITORY}:${GITHUB_REF_NAME}" .
+      - name: Push versioned image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "ghcr.io/${GITHUB_REPOSITORY}:${GITHUB_REF_NAME}"

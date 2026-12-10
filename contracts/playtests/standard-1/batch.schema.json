@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playtest-lab:standard-1",
+  "allOf": [
+    {
+      "$ref": "urn:playtest-lab:envelope:1.0"
+    }
+  ],
+  "properties": {
+    "adapter": {
+      "const": "standard-1"
+    },
+    "events": {
+      "items": {
+        "allOf": [
+          {
+            "$ref": "urn:playtest-lab:envelope:1.0#/$defs/event"
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "run_started"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "checkpoint"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                      "maxLength": 48,
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "custom_event"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                      "maxLength": 48,
+                      "not": {
+                        "pattern": "[\\r\\n]"
+                      }
+                    },
+                    "properties": {
+                      "type": "object",
+                      "maxProperties": 8,
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                        "maxLength": 48,
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -1000000000.0,
+                            "maximum": 1000000000.0
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                            "maxLength": 48,
+                            "not": {
+                              "pattern": "[\\r\\n]"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "properties"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "run_finished"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "completed",
+                        "failed",
+                        "abandoned"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          {
+            "$ref": "urn:playtest-lab:envelope:1.0#/$defs/capture_gap"
+          },
+          {
+            "$ref": "urn:playtest-lab:envelope:1.0#/$defs/session_started"
+          }
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "run_started",
+              "checkpoint",
+              "custom_event",
+              "run_finished",
+              "capture_gap",
+              "session_started"
+            ]
+          },
+          "phase": {
+            "const": "playtest"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "type",
+          "phase"
+        ],
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}
