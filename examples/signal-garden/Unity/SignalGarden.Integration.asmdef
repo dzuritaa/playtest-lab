@@ -1,0 +1,6 @@
+{
+  "name": "SignalGarden.Integration",
+  "references": ["PlaytestLab"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

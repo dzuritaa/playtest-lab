@@ -266,7 +266,7 @@ class ReviewAccessTests(ReviewFixture):
                 receive_batch(body)
             return observed_summary(run)
 
-        with patch("apps.playtests.review.observed_summary", side_effect=build):
+        with patch("apps.playtests.cohorts.observed_summary", side_effect=build):
             response = self.client.get(self.route("round_export"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["summary"]["runs"], 9)

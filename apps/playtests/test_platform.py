@@ -12,6 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic
 import unittest
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core.checks import Tags, run_checks
@@ -433,7 +434,8 @@ class PlatformSettingsTests(SimpleTestCase):
         )
         self.assertNotEqual(bad_registry.returncode, 0)
 
-    def test_validate_startup_config_helper_enforces_origins_and_policy(self):
+    @patch("apps.playtests.checks.check_stored_adapters", return_value=[])
+    def test_validate_startup_config_helper_enforces_origins_and_policy(self, stored_preflight):
         from apps.playtests.checks import validate_startup_config
 
         with override_settings(

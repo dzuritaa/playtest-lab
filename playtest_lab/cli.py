@@ -7,6 +7,7 @@ import sys
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+import uuid
 
 from jsonschema import Draft202012Validator
 
@@ -15,6 +16,8 @@ from apps.playtests.contract_limits import compact
 
 from .client_config import validate_config, validate_configured_batch
 from .definitions import closed, require_valid
+from .manifest import MANIFEST_SCHEMA, ManifestError, new_manifest, validate_manifest
+from .remote_client import request as remote_request
 from .standard import validate_stream
 
 MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -39,6 +42,9 @@ def config_file(path):
 
 def validate_record(raw, config_path):
     document = json.loads(raw, object_pairs_hook=unique_keys, parse_constant=reject_constant)
+    if isinstance(document, dict) and "manifest_version" in document:
+        validate_manifest(document)
+        return {"ok": True, "command": "validate", "kind": "manifest", "uploaded": False}
     exported = isinstance(document, dict) and "batches" in document
     if exported:
         require_valid(
@@ -98,8 +104,14 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="Machine-readable results; diagnostics go to stderr.")
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="Copy exported public settings into a local project; never overwrite files.")
-    init.add_argument("--from", dest="source", required=True, help="Configuration JSON downloaded from the panel.")
-    init.add_argument("--output", default="playtest.json")
+    origin = init.add_mutually_exclusive_group(required=True)
+    origin.add_argument("--from", dest="source", help="Configuration JSON downloaded from the panel.")
+    origin.add_argument(
+        "--manifest", action="store_true", help="Create a new editable manifest locally; makes no network request."
+    )
+    init.add_argument("--server-url")
+    init.add_argument("--project-id")
+    init.add_argument("--output")
     init.add_argument("--dry-run", action="store_true")
     validate = sub.add_parser(
         "validate", help="Validate a batch locally against the exact build definition. Nothing is uploaded."
@@ -113,11 +125,82 @@ def main(argv=None):
     doctor.add_argument("--config", default="playtest.json")
     for command in (init, validate, doctor):
         command.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    schema = sub.add_parser("schema", help="Print the versioned manifest JSON Schema for developers and agents.")
+    apply = sub.add_parser("apply", help="Create a build and paused round from a manifest; retries reuse stable IDs.")
+    apply.add_argument("manifest")
+    apply.add_argument("--dry-run", action="store_true")
+    round_parser = sub.add_parser("round", help="Explicit collection controls.")
+    round_sub = round_parser.add_subparsers(dest="action", required=True)
+    controls = []
+    for action in ("open", "pause"):
+        control = round_sub.add_parser(action)
+        control.add_argument("round_id")
+        controls.append(control)
+    status = sub.add_parser("status", help="Inspect authenticated round status and first received run.")
+    status.add_argument("round_id")
+    report = sub.add_parser("report", help="Read a bounded aggregate report, with coverage disclosures.")
+    report.add_argument("round_id")
+    config = sub.add_parser("config", help="Export public client settings.")
+    config_sub = config.add_subparsers(dest="action", required=True)
+    export = config_sub.add_parser("export")
+    export.add_argument("round_id")
+    export.add_argument("--output", required=True)
+    for command in (apply, status, report, export, *controls):
+        if command is not apply:
+            command.add_argument("--manifest", default="playtest.spec.json")
+        command.add_argument(
+            "--token-file", help="Credential file; alternatively set PLAYTEST_TOKEN_FILE. Never pass a token value."
+        )
+        command.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    schema.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
-        if args.command == "init":
-            config = config_file(args.source)
-            destination = Path(args.output)
+        if args.command == "schema":
+            print(json.dumps(MANIFEST_SCHEMA))
+            return 0
+        if args.command in ("apply", "round", "status", "report", "config"):
+            manifest = validate_manifest(
+                json.loads(
+                    read_file(args.manifest, 65536), object_pairs_hook=unique_keys, parse_constant=reject_constant
+                )
+            )
+            if args.command == "apply":
+                result = remote_request(
+                    manifest,
+                    "apply/?dry_run=" + ("true" if args.dry_run else "false"),
+                    token_file=args.token_file,
+                    payload=manifest,
+                )
+            else:
+                try:
+                    identifier = str(uuid.UUID(args.round_id))
+                except ValueError as exc:
+                    raise ManifestError("round_id_invalid") from exc
+                suffix = (
+                    args.action + "/collection/"
+                    if args.command == "round"
+                    else ("config/" if args.command == "config" else args.command + "/")
+                )
+                result = remote_request(
+                    manifest,
+                    f"rounds/{identifier}/" + suffix,
+                    token_file=args.token_file,
+                    payload={} if args.command == "round" else None,
+                )
+                if args.command == "config":
+                    configuration = validate_config(result.get("configuration"))
+                    with Path(args.output).open("x", encoding="utf-8") as stream:
+                        json.dump(configuration, stream, indent=2, allow_nan=False)
+                        stream.write("\n")
+                    result = {"ok": True, "command": "config", "output": args.output}
+        elif args.command == "init":
+            if args.manifest:
+                if not args.server_url or not args.project_id:
+                    raise ManifestError("manifest_target_required", message="Set --server-url and --project-id.")
+                config = new_manifest(args.server_url, args.project_id)
+            else:
+                config = config_file(args.source)
+            destination = Path(args.output or ("playtest.spec.json" if args.manifest else "playtest.json"))
             if destination.exists():
                 raise ValueError("output_exists: choose another --output; existing files are preserved")
             if not args.dry_run:
@@ -143,6 +226,18 @@ def main(argv=None):
                 "scope": "configuration_and_public_readiness",
                 "message": "Configuration valid; server ready. Check round permissions, pause state and first receipt in the panel.",
             }
+    except ManifestError as exc:
+        result = {
+            "ok": False,
+            "error": {
+                "code": exc.code,
+                "path": exc.path,
+                "message": exc.message,
+                "retryable": getattr(exc, "retryable", False),
+            },
+        }
+        print(json.dumps(result) if args.json else str(exc), file=sys.stderr)
+        return 3 if getattr(exc, "retryable", False) else 1
     except (HTTPError, URLError, TimeoutError, ConnectionError):
         error = "server_unreachable_or_not_ready: check the URL, TLS and maintenance status in the panel"
         print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
@@ -152,7 +247,7 @@ def main(argv=None):
         error = str(exc) if not isinstance(exc, json.JSONDecodeError) else "invalid_json: check the input file"
         print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
         return 1
-    print(json.dumps(result) if args.json else result.get("message", f"OK: {args.command}"))
+    print(json.dumps(result) if args.json else result.get("message", json.dumps(result)))
     return 0
 
 

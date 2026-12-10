@@ -20,13 +20,13 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
+from .cohorts import cohort, decorate
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestProject, PlaytestRun
 from .permissions import can_review, is_operator
 from .policy import limits
 from .privacy import private
 from .queries import lab_rounds, project_for
-from .reporting import cohort_for
 from .summaries import available_runs, observed_summary
 
 logger = logging.getLogger(__name__)
@@ -69,18 +69,6 @@ def runs_for(user, lab, round_):
     )
 
 
-def decorate(report, run):
-    report.update(
-        id=run.pk,
-        tester_id=str(run.tester.client_id),
-        tester_label=_("Tester %(id)s") % {"id": str(run.tester.client_id)[:8]},
-        first_received_at=run.first_received_at,
-        expires_at=run.expires_at,
-        last_received_at=run.last_received_at,
-    )
-    return report
-
-
 COHORT_CACHE_SECONDS = 30
 
 
@@ -112,31 +100,6 @@ def filtered_runs(user, lab, round_, filters):
             else:
                 runs = runs.filter(**{key: value})
     return runs.order_by("-first_received_at", "-pk")
-
-
-def cohort(runs, adapter, *, total=None, checkpoints=None):
-    limit = limits()["cohort_limit"]
-    # Aggregation is an explicit bounded sample; pagination/exports still span all runs.
-    reports = [decorate(observed_summary(run), run) for run in runs[:limit]]
-    observations = [report for report in reports if not report.get("summary_unavailable")]
-    summary = cohort_for(adapter, observations)
-    if checkpoints is not None:
-        observed = {row["name"]: row["runs"] for row in summary.get("checkpoints", [])}
-        summary["checkpoints"] = [{"name": name, "runs": observed.get(name, 0)} for name in checkpoints]
-    total = runs.count() if total is None else total
-    unavailable = (
-        (len(reports) - len(observations)) if total == len(reports) else total - available_runs(runs, adapter).count()
-    )
-    summary.update(
-        runs=len(reports),
-        testers=len({report["tester_id"] for report in reports}),
-        observed_runs=len(observations),
-        summary_unavailable=unavailable,
-        total_runs=total,
-        truncated=total > limit,
-        aggregation_limit=limit,
-    )
-    return summary
 
 
 def filters_for(request, adapter=LEGACY_DEFAULT):

@@ -11,7 +11,7 @@
 
 Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
 
-The developer CLI provides `playtest init`, `playtest validate` and `playtest doctor`, with JSON output for CI and agents. The distribution workflow builds native executables with an embedded runtime; those artifacts become available after the workflow runs. Server installation uses Docker Compose. See [the complete setup, CLI and pilot guide](docs/standard-telemetry.md).
+The developer CLI supports versioned manifests, authenticated apply/dry-run, round controls, public configuration export and aggregate reports, with JSON output for CI and agents. See [the CLI and agent workflow](docs/agent-workflow.md). Existing `init`, `validate` and `doctor` commands remain available. The distribution workflow builds native executables with an embedded runtime; those artifacts become available after the workflow runs. Server installation uses Docker Compose. See [the complete setup, CLI and pilot guide](docs/standard-telemetry.md).
 
 ## Core Design Principles
 
@@ -25,10 +25,10 @@ The developer CLI provides `playtest init`, `playtest validate` and `playtest do
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`adapters_builtin/registry.json`), limits (`limits.json`), 99 valid batches and an executable rejection corpus across 8 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`contracts/playtests/registry.json`), limits (`limits.json`), standard fixtures and an executable rejection corpus; optional reference packages preserve historical contracts, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Standard Telemetry, Unity 6 SDK & CLI** | `playtest_lab/`, `packages/unity/`, `apps/playtests/setup_views.py` | Configurable `standard-1` adapter with immutable per-build definitions, operator setup & public config downloads, Unity 6 desktop SDK with consent/queue/export and tutorial sample, and portable `playtest` CLI (`init`, `validate`, `doctor`). |
-| **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships `standard-1` (`playtest_lab/`) plus reference games *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`) in `adapters_builtin`. |
+| **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. The core ships `standard-1` (`playtest_lab/`); optional reference packages provide *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`) in `adapters_builtin`. |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
 | **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
@@ -42,10 +42,10 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 8 registered adapters against 99 valid batches, 226 rejected/adversarial cases, and 28 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
+Checks all 8 registered adapters against 2 standard batches, 9 rejected/adversarial cases, and 2 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 99, "rejected_cases": 226, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1", "standard-1"], "streams": 28, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 2, "rejected_cases": 9, "adapters": ["standard-1"], "streams": 2, "adapter_checks": []}
 ```
 
 ### 2. Run checks, tests, and local development server
@@ -53,7 +53,7 @@ Checks all 8 registered adapters against 99 valid batches, 226 rejected/adversar
 ```bash
 uv sync --frozen
 DJANGO_DEBUG=true uv run python manage.py check
-uv run python manage.py test --noinput
+PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin uv run python manage.py test --noinput
 uv run python -m unittest discover -s tests -v
 ```
 
@@ -90,6 +90,10 @@ docker compose exec web python manage.py createsuperuser
 
 Open `http://127.0.0.1:8000/admin/` and `http://127.0.0.1:8000/playtests/`. For production TLS, per-IP rate limiting, and backups, place `deploy/nginx.conf` in front and follow [docs/operations.md](docs/operations.md) and [deploy/README.md](deploy/README.md).
 
+## Upgrading from a reference-enabled installation
+
+The default distribution now contains standard telemetry only. Install the optional reference packages required by existing builds before replacing a server. Follow [reference packages and the read-only upgrade preflight](docs/reference-adapters.md); missing stored adapters stop startup with `playtests.E012`. Migration `0010` adds hash-only, revocable project API credentials.
+
 ## Upgrading from v0.9.0-beta
 
 Back up the published installation, retain `apps.alumni` as a migrations-only installed app, run the forward migrations, and rebuild derived summaries. Migration `playtests.0008` backfills/indexes round-scoped tester erasure digests and adds optional project rate/budget overrides editable in admin. Migration `playtests.0009` adds immutable `PlaytestBuild.telemetry_definition` (empty `{}` for existing builds) and `PlaytestRound.is_test` (`False` for existing rounds) without changing existing adapter contracts; do not reverse `0009` after creating `standard-1` builds, as that discards their definitions. Wire ceilings remain fixed; operational policy may be raised or lowered within validated bounds (see [ingestion policy](docs/ingestion.md#operator-policy)). The migrations redact comments stored by v0.9.0-beta and drop the unused `Studio.owner` / `Studio.members` fields. Follow [Upgrading a published standalone installation](docs/versioning.md#upgrading-a-published-standalone-installation), including the warning for unpublished databases with rewritten initial migrations.
@@ -113,6 +117,9 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 
 ## Documentation
 
+- [CLI and Agent Workflow](docs/agent-workflow.md) — self-defined observations, manifests, scoped credentials, dry-run/apply and reports.
+- [Optional Reference Adapters](docs/reference-adapters.md) — core-only distribution, packages, upgrade preflight and rollback.
+
 - [Standard Telemetry, CLI & Pilot Guide](docs/standard-telemetry.md) — configuring `standard-1` builds and rounds in the panel, report semantics, developer CLI, and pilot acceptance.
 - [Unity 6 Package](packages/unity/README.md) — installing the Unity desktop SDK, consent/queue/export behavior, tutorial sample, and PlayMode tests.
 - [Architecture](docs/architecture.md) — module map, request flows, adapter registry, data model, retention, privacy, and security.
@@ -129,7 +136,7 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 
 1. **Independent indie pilots:** Validate the standard Unity integration in external games without server-code changes.
 2. **Additional client platforms:** Extend tested support beyond the initial Unity desktop package, including WebGL persistence, mobile lifecycle handling and Godot.
-3. **Remote CLI automation:** Add scoped API authentication before introducing configuration changes or private exports from CI.
+3. **Independent agent acceptance:** Run the documented CLI workflow with an external developer and an LLM using only public documentation and a project credential.
 
 ## Origin & License
 

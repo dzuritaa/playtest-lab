@@ -54,7 +54,10 @@ services:
 
   migrate:
     image: ${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}
-    build: .
+    build:
+      context: .
+      args:
+        PLAYTESTS_REFERENCE_GAMES: ${PLAYTESTS_REFERENCE_GAMES:-false}
     restart: "no"
     depends_on:
       db:

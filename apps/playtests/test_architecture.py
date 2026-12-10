@@ -399,7 +399,8 @@ class ReviewScalingTests(LabFixture):
 
         with (
             CaptureQueriesContext(connection) as queries,
-            patch("apps.playtests.review.observed_summary", wraps=observed_summary) as summarize,
+            patch("apps.playtests.review.observed_summary", wraps=observed_summary) as individual,
+            patch("apps.playtests.cohorts.observed_summary", wraps=observed_summary) as summarize,
         ):
             response = self.client.get(
                 reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]), {"page": 2}
@@ -409,7 +410,8 @@ class ReviewScalingTests(LabFixture):
         self.assertEqual(response.context["runs"].paginator.count, 1005)
         self.assertTrue(response.context["summary"]["truncated"])
         self.assertEqual(response.context["summary"]["runs"], 1000)
-        self.assertEqual(summarize.call_count, 1050)
+        self.assertEqual(summarize.call_count, 1000)
+        self.assertEqual(individual.call_count, 50)
         sql = [query["sql"].lower() for query in queries]
         self.assertTrue(any("limit 50 offset 50" in query for query in sql))
         self.assertFalse(any("playtests_playtestevent" in query for query in sql))

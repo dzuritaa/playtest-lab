@@ -31,6 +31,13 @@ WORKDIR /app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app . .
 
+# Historical installations opt in and configure registries before upgrading.
+ARG PLAYTESTS_REFERENCE_GAMES=false
+RUN if [ "$PLAYTESTS_REFERENCE_GAMES" != "true" ]; then \
+      rm -rf adapters_builtin contracts/playtests/awakening-* contracts/playtests/laneheroes-* \
+        contracts/playtests/v1/fixtures contracts/playtests/v1/batch.schema.json; \
+    fi
+
 # Build compressed hashed static assets without persisting any build-time secret key.
 RUN DJANGO_DEBUG=false \
     DJANGO_SECRET_KEY=build-only-collectstatic-0123456789abcdefghijklmnopqrstuvwxyz \

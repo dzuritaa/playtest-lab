@@ -34,6 +34,8 @@ All metrics use the existing bounded cohort selection and unavailable-summary ru
 
 ## Developer CLI
 
+For configuration from files, authenticated remote commands and LLM use, follow [the CLI and agent workflow](agent-workflow.md). It covers `init --manifest`, `schema`, `apply --dry-run`, collection controls, status, configuration export and reports.
+
 The distribution workflow builds native `playtest` executables with an embedded runtime for Linux, Windows and macOS. It must run and its artifacts must be downloaded before those binaries are available; this change does not publish a release by itself. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
 
 ```sh
@@ -54,7 +56,7 @@ PowerShell:
 
 `init` validates and writes public configuration without overwriting files. `validate` accepts a batch or a Unity local export (also stdin with `-`), checks exact definitions and stream invariants, reports capture gaps and omitted history, and sends nothing. `doctor` validates configuration and checks `/readyz/`; it does not authenticate or establish that a particular round is open, permitted or receiving data. Confirm those details in the panel.
 
-Results go to stdout, errors to stderr; `--json` works before or after the command. Exit codes: 0 success, 1 invalid configuration/input or local file failure, 2 usage error, 3 network/readiness failure. Redirects are rejected by doctor. No command accepts read credentials or uploads a synthetic event into a human round.
+Results go to stdout, errors to stderr; `--json` works before or after the command. Exit codes: 0 success, 1 invalid configuration/input or local file failure, 2 usage error, 3 network/readiness failure. Redirects are rejected by doctor. The original local commands accept no credentials. Authenticated remote commands use a separate project credential file; no credential is embedded in game configuration. Synthetic integration checks use their own test round.
 
 For contributors, run `uv run python scripts/playtest.py --help`. Build a native executable with `uv run --with pyinstaller==6.17.0 python scripts/build_cli.py`; its output is under `dist/`. This is build tooling, not an installation requirement for the studio.
 

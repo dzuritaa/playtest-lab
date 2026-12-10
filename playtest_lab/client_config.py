@@ -21,9 +21,8 @@ CONFIG_SCHEMA = closed(
 )
 
 
-def validate_config(config):
-    require_valid(Draft202012Validator(CONFIG_SCHEMA), config, "config_invalid")
-    url = urlsplit(config["server_url"])
+def validate_server_url(value):
+    url = urlsplit(value)
     if (
         url.username
         or url.password
@@ -35,8 +34,14 @@ def validate_config(config):
         or (url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"))
     ):
         raise ValueError("server_url_requires_https_or_localhost")
+    url.port
+    return value
+
+
+def validate_config(config):
+    require_valid(Draft202012Validator(CONFIG_SCHEMA), config, "config_invalid")
+    validate_server_url(config["server_url"])
     try:
-        url.port
         for name in ("build_id", "round_id", "collection_id"):
             value = uuid.UUID(config[name])
             if value.version != 4 or str(value) != config[name]:

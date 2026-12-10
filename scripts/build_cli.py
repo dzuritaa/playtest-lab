@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    catalog = json.loads((ROOT / "adapters_builtin/registry.json").read_text())
+    catalog = json.loads((ROOT / "contracts/playtests/registry.json").read_text())
     with tempfile.TemporaryDirectory(prefix="playtest-cli-build-") as temporary:
         command = [
             sys.executable,
@@ -34,8 +34,10 @@ def main():
             temporary,
         ]
         for source, destination in (
-            ("contracts/playtests", "contracts/playtests"),
-            ("adapters_builtin/registry.json", "adapters_builtin"),
+            ("contracts/playtests/registry.json", "contracts/playtests"),
+            ("contracts/playtests/v1/envelope.schema.json", "contracts/playtests/v1"),
+            ("contracts/playtests/v1/limits.json", "contracts/playtests/v1"),
+            ("contracts/playtests/standard-1", "contracts/playtests/standard-1"),
         ):
             command.extend(["--add-data", str(ROOT / source) + os.pathsep + destination])
         for module in sorted({item["module"] for item in catalog["adapters"].values()}):

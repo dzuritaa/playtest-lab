@@ -110,7 +110,7 @@ def registry_documents(sources):
     if not isinstance(sources, (list, tuple)) or any(not isinstance(source, str) for source in sources):
         raise ValueError("PLAYTESTS_ADAPTER_REGISTRIES must be a list of registry paths or modules.")
     yield ROOT, CATALOG
-    for source in ["adapters_builtin", *sources]:
+    for source in sources:
         path = Path(source)
         if not path.is_file():
             module = import_module(source)

@@ -333,29 +333,6 @@
       ],
       "filters": [],
       "api_version": 1
-    },
-    "standard-1": {
-      "label": "Standard telemetry",
-      "api_version": 1,
-      "module": "playtest_lab.standard",
-      "schema": "../contracts/playtests/standard-1/batch.schema.json",
-      "fixtures": "../contracts/playtests/standard-1/manifest.json",
-      "rulesets": [
-        "standard-1"
-      ],
-      "status": "active",
-      "templates": {
-        "cohort_template": "playtests/adapters/standard/cohort.html",
-        "run_template": "playtests/adapters/standard/run.html",
-        "timeline_template": "playtests/adapters/standard/event.html",
-        "row_template": "playtests/adapters/standard/row.html",
-        "run_heading_template": "playtests/adapters/standard/heading.html"
-      },
-      "labels": [
-        "Events",
-        "Checkpoints"
-      ],
-      "filters": []
     }
   }
 }

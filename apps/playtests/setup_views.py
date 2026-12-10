@@ -1,22 +1,19 @@
 """Operator setup and project-scoped configuration downloads for standard telemetry."""
 
 from datetime import timedelta
-import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
-from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.registry.models import Project, Studio
 from playtest_lab.definitions import DEFAULT_DEFINITION
 
-from .models import PlaytestBuild, PlaytestProject, PlaytestRound, PlaytestRun
+from .configuration import client_configuration, create_build, create_game, create_round, set_collection
+from .models import PlaytestRun
 from .permissions import is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -36,16 +33,9 @@ def new_game(request):
         return denied()
     form = GameForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            studio = form.cleaned_data["studio"]
-            if studio is None:
-                studio = Studio.objects.create(name=form.cleaned_data["studio_name"], slug=f"studio-{uuid.uuid4().hex}")
-            game = Project.objects.create(
-                studio=studio,
-                title=form.cleaned_data["title"],
-                slug=f"{slugify(form.cleaned_data['title'])[:40] or 'game'}-{uuid.uuid4().hex[:12]}",
-            )
-            lab = PlaytestProject.objects.create(project=game, is_enabled=True)
+        lab = create_game(
+            form.cleaned_data["title"], studio=form.cleaned_data["studio"], studio_name=form.cleaned_data["studio_name"]
+        )
         return redirect("playtests:new_build", project_id=lab.pk)
     return draw(
         request,
@@ -88,11 +78,9 @@ def new_build(request, project_id):
         if valid:
             try:
                 definition = definition_from_forms(form, fields)
-                build = PlaytestBuild.objects.create(
-                    project=lab,
-                    adapter="standard-1",
-                    ruleset="standard-1",
-                    telemetry_definition=definition,
+                build = create_build(
+                    lab,
+                    definition,
                     **{key: form.cleaned_data[key] for key in ("label", "source_revision", "release_notes")},
                 )
             except (ValueError, ValidationError) as exc:
@@ -112,8 +100,8 @@ def new_round(request, project_id, build_id):
     form = StandardRoundForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            round_ = PlaytestRound.objects.create(
-                build=build,
+            round_ = create_round(
+                build,
                 label=form.cleaned_data["label"],
                 question=form.cleaned_data["question"],
                 closes_at=timezone.now() + timedelta(days=form.cleaned_data["days"]),
@@ -141,22 +129,7 @@ def connect(request, project_id, round_id):
         if not is_operator(request.user):
             return denied()
         try:
-            with transaction.atomic():
-                locked = PlaytestRound.objects.select_for_update().get(pk=round_.pk)
-                if request.POST.get("action") == "open":
-                    if locked.collection_revoked_at is not None or locked.status == "closed":
-                        raise ValidationError(
-                            _("This round is closed or revoked. Create another round to enable uploads.")
-                        )
-                    if not locked.opened_at:
-                        locked.open()
-                    locked.collection_paused = False
-                    locked.save()
-                elif request.POST.get("action") == "pause":
-                    locked.collection_paused = True
-                    locked.save()
-                else:
-                    return HttpResponseBadRequest(_("Unknown collection action."))
+            set_collection(round_, request.POST.get("action"))
         except ValidationError as exc:
             error = exc
         else:
@@ -182,19 +155,8 @@ def connect(request, project_id, round_id):
 def client_config(request, project_id, round_id):
     lab = project_for(request.user, project_id)
     round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
-    if round_.closes_at is None:
+    try:
+        config = client_configuration(round_)
+    except ValidationError:
         return HttpResponseBadRequest(_("Set a scheduled close before downloading client configuration."))
-    return private_json(
-        {
-            "format_version": 1,
-            "server_url": settings.PUBLIC_BASE_URL.rstrip("/"),
-            "adapter": "standard-1",
-            "build_id": str(round_.build_id),
-            "round_id": str(round_.pk),
-            "collection_id": str(round_.collection_id),
-            "closes_at": round_.closes_at.isoformat(),
-            "is_test": round_.is_test,
-            "definition": round_.build.telemetry_definition,
-        },
-        attachment=f"playtest-{round_.pk}.json",
-    )
+    return private_json(config, attachment=f"playtest-{round_.pk}.json")

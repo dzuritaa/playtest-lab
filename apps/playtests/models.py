@@ -107,6 +107,31 @@ class PlaytestProject(ValidatedConfiguration):
         return str(self.project)
 
 
+class PlaytestAccessToken(models.Model):
+    """High-entropy, hash-only credentials; never embedded in game configuration."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(PlaytestProject, on_delete=models.CASCADE, related_name="access_tokens")
+    label = models.CharField(max_length=120)
+    digest = models.CharField(max_length=64, unique=True, editable=False)
+    scope = models.CharField(
+        max_length=16, choices=[("read", "read"), ("configure", "configure"), ("read_configure", "read_configure")]
+    )
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(scope__in=["read", "configure", "read_configure"]), name="playtest_access_scope"
+            )
+        ]
+
+    def permits(self, scope):
+        return self.scope == "read_configure" or self.scope == scope
+
+
 class PlaytestMembership(TimeStampedModel):
     class Role(models.TextChoices):
         READER = "reader", _("Reader")

@@ -20,3 +20,6 @@ playtest.json
 packages/unity/**/Library/
 packages/unity/**/Temp/
 packages/unity/**/Logs/
+
+*.token
+playtest.spec.json
