@@ -1,25 +1,100 @@
 """Standalone settings for Playtest Lab."""
+
+import os
 from pathlib import Path
+import sys
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_MAINTENANCE_MAX_AGE_MINUTES = 1500
+_DEV_SECRET_MARKERS = ("insecure", "change-me", "changeme", "replace-with")
+
+
+def _is_truthy(value):
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def should_read_dotenv(environ_map=None):
+    """Read BASE_DIR/.env only in explicit development mode, never in production."""
+    source = os.environ if environ_map is None else environ_map
+    django_env = source.get("DJANGO_ENV", "").strip().lower()
+    if django_env == "production":
+        return False
+    return django_env == "development" or (django_env == "" and _is_truthy(source.get("DJANGO_DEBUG", "")))
+
+
+def resolve_secret_key(raw_key, *, debug, testing=False):
+    cleaned = (raw_key or "").strip()
+    if debug:
+        return cleaned or "django-insecure-playtest-lab-dev-only"
+    if testing and not cleaned:
+        return "django-insecure-playtest-lab-test-only-key-not-for-production"
+    if not cleaned:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False.")
+    lowered = cleaned.lower()
+    if lowered.startswith("dev-") or any(marker in lowered for marker in _DEV_SECRET_MARKERS):
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY looks like a development placeholder; generate a random secret key."
+        )
+    if len(cleaned) < 32 or len(set(cleaned)) < 5:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be at least 32 characters with sufficient entropy.")
+    return cleaned
+
+
+def parse_proxy_ssl_header(raw_value):
+    cleaned = (raw_value or "").strip()
+    if not cleaned:
+        return None
+    parts = [part.strip() for part in cleaned.split(",", 1)]
+    if len(parts) != 2 or not all(parts):
+        raise ImproperlyConfigured(
+            "DJANGO_SECURE_PROXY_SSL_HEADER must be formatted as 'HEADER_NAME,value' "
+            "(for example 'HTTP_X_FORWARDED_PROTO,https')."
+        )
+    return (parts[0], parts[1])
+
+
+def default_maintenance_max_age(collection_enabled):
+    return DEFAULT_MAINTENANCE_MAX_AGE_MINUTES if collection_enabled else 0
+
+
+def resolve_maintenance_max_age(raw_value, *, collection_enabled):
+    cleaned = "" if raw_value is None else str(raw_value).strip()
+    if not cleaned:
+        return default_maintenance_max_age(collection_enabled)
+    return int(cleaned)
+
+
+def default_csrf_trusted_origins(public_base_url_value):
+    parsed = urlsplit(public_base_url_value)
+    if parsed.scheme == "https" and parsed.netloc:
+        return [f"{parsed.scheme}://{parsed.netloc}"]
+    return []
+
+
+_IS_TEST_COMMAND = len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and sys.argv[1] == "test"
 
 env = environ.Env(
-    DJANGO_DEBUG=(bool, True),
-    DJANGO_ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1", "testserver"]),
+    DJANGO_DEBUG=(bool, False),
     PLAYTESTS_COLLECTION_ENABLED=(bool, False),
     PLAYTESTS_ALLOWED_ORIGINS=(list, []),
-    PUBLIC_BASE_URL=(str, "http://localhost:8000"),
 )
 
 env_file = BASE_DIR / ".env"
-if env_file.exists():
+if should_read_dotenv() and env_file.exists():
     environ.Env.read_env(env_file)
 
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-playtest-lab-key-change-in-production")
-DEBUG = env("DJANGO_DEBUG")
-ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
-PUBLIC_BASE_URL = env("PUBLIC_BASE_URL").rstrip("/")
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+SECRET_KEY = resolve_secret_key(env.str("DJANGO_SECRET_KEY", default=""), debug=DEBUG, testing=_IS_TEST_COMMAND)
+_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"] if (DEBUG or _IS_TEST_COMMAND) else []
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=_DEFAULT_ALLOWED_HOSTS)
+PUBLIC_BASE_URL = env.str(
+    "PUBLIC_BASE_URL",
+    default="http://localhost:8000" if (DEBUG or _IS_TEST_COMMAND) else "",
+).rstrip("/")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -30,7 +105,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_htmx",
     "apps.core",
-    "apps.alumni",
+    "apps.registry",
     "apps.playtests",
 ]
 
@@ -91,16 +166,119 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if (DEBUG or _IS_TEST_COMMAND)
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
+    },
+}
+WHITENOISE_USE_FINDERS = DEBUG or _IS_TEST_COMMAND
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/playtests/"
 
+# Security defaults: hardened whenever DEBUG is False (outside manage.py test).
+_HARDENED = not DEBUG and not _IS_TEST_COMMAND
+SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=_HARDENED)
+SECURE_REDIRECT_EXEMPT = [r"^healthz/$", r"^readyz/$"]
+SESSION_COOKIE_SECURE = env.bool("DJANGO_SESSION_COOKIE_SECURE", default=_HARDENED)
+CSRF_COOKIE_SECURE = env.bool("DJANGO_CSRF_COOKIE_SECURE", default=_HARDENED)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=31536000 if _HARDENED else 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    default=bool(SECURE_HSTS_SECONDS),
+)
+SECURE_HSTS_PRELOAD = env.bool(
+    "DJANGO_SECURE_HSTS_PRELOAD",
+    default=bool(SECURE_HSTS_SECONDS),
+)
+SECURE_PROXY_SSL_HEADER = parse_proxy_ssl_header(
+    env.str("DJANGO_SECURE_PROXY_SSL_HEADER", default="HTTP_X_FORWARDED_PROTO,https" if _HARDENED else "")
+)
+CSRF_TRUSTED_ORIGINS = env.list(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    default=default_csrf_trusted_origins(PUBLIC_BASE_URL),
+)
+
 # Playtest Lab collection defaults: disabled until explicitly configured.
-PLAYTESTS_COLLECTION_ENABLED = env("PLAYTESTS_COLLECTION_ENABLED")
-PLAYTESTS_ALLOWED_ORIGINS = env("PLAYTESTS_ALLOWED_ORIGINS")
+PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
+PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
+PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
 PLAYTESTS_INGESTION_LIMITS = {}
-MAINTENANCE_MAX_AGE_MINUTES = env.int("MAINTENANCE_MAX_AGE_MINUTES", default=0)
+MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(
+    env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""),
+    collection_enabled=PLAYTESTS_COLLECTION_ENABLED,
+)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "playtest_privacy": {
+            "()": "apps.playtests.log_filters.PlaytestPrivacyFilter",
+        },
+    },
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+        "http_console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+            "filters": ["playtest_privacy"],
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": env.str("DJANGO_LOG_LEVEL", default="INFO"),
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["http_console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "django.server": {
+            "handlers": ["http_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "django.security": {
+            "handlers": ["http_console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "gunicorn.error": {
+            "handlers": ["http_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "gunicorn.access": {
+            "handlers": ["http_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 
 
 def public_base_url(_request):

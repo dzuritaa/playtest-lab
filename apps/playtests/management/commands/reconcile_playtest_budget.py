@@ -23,5 +23,7 @@ class Command(BaseCommand):
         try:
             result = reconcile(project_id, apply=options["apply"])
         except Exception:
-            raise CommandError("playtest_reconciliation_unavailable; revisa el proyecto, las migraciones y la base.") from None
+            raise CommandError(
+                "playtest_reconciliation_unavailable; revisa el proyecto, las migraciones y la base."
+            ) from None
         self.stdout.write(json.dumps(result, sort_keys=True))

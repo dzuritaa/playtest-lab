@@ -1,0 +1,31 @@
+# Local secrets and environment files (never bake into images)
+.env
+.env.*
+!.env.example
+
+# Version control and CI metadata
+.git
+.github
+
+# Local virtual environments and Python caches
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Local databases, dumps, logs, and generated media/static
+db.sqlite3
+db.sqlite3-*
+*.sql
+*.dump
+*.log
+staticfiles
+media
+.DS_Store
+
+# Historical validation evidence (kept in git, excluded from runtime image)
+contracts/playtests/evidence

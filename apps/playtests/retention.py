@@ -3,6 +3,7 @@
 No persistent run tombstones: a revoked/closed upload window must make recreation
 impossible before detailed data may be removed. Time is captured once per job.
 """
+
 from collections import defaultdict
 from datetime import timedelta
 from time import monotonic
@@ -12,9 +13,20 @@ from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
 from apps.core.models import MaintenanceHeartbeat
+
 from .ingestion import canonical
-from .models import (PlaytestBudget, PlaytestComment, PlaytestEvent, PlaytestProject,
-                     PlaytestRateWindow, PlaytestReceipt, PlaytestRun, PlaytestSession, PlaytestTester, PlaytestTrafficHour)
+from .models import (
+    PlaytestBudget,
+    PlaytestComment,
+    PlaytestEvent,
+    PlaytestProject,
+    PlaytestRateWindow,
+    PlaytestReceipt,
+    PlaytestRun,
+    PlaytestSession,
+    PlaytestTester,
+    PlaytestTrafficHour,
+)
 
 HEARTBEAT = "purge_playtests"
 
@@ -39,11 +51,18 @@ def charges(runs):
     comments = PlaytestComment.objects.filter(run_id__in=ids)
     payload = events.aggregate(value=Sum("size_bytes"))["value"] or 0
     metadata = receipts.aggregate(value=Sum("metadata_bytes"))["value"] or 0
-    payload += sum(len(canonical({"comment_id": str(client_id), "text": text}))
-                   for client_id, text in comments.values_list("client_id", "text").iterator(chunk_size=100))
-    return {"runs": runs.count() if isinstance(runs, QuerySet) else len(ids), "events": events.count(), "receipts": receipts.count(),
-            "comments": comments.count(), "bytes": payload + metadata,
-            "sessions": PlaytestSession.objects.filter(run_id__in=ids).count()}
+    payload += sum(
+        len(canonical({"comment_id": str(client_id), "text": text}))
+        for client_id, text in comments.values_list("client_id", "text").iterator(chunk_size=100)
+    )
+    return {
+        "runs": runs.count() if isinstance(runs, QuerySet) else len(ids),
+        "events": events.count(),
+        "receipts": receipts.count(),
+        "comments": comments.count(),
+        "bytes": payload + metadata,
+        "sessions": PlaytestSession.objects.filter(run_id__in=ids).count(),
+    }
 
 
 def deletable(run, now):
@@ -61,7 +80,9 @@ def _purge_group(project_id, ids, now, apply):
         if apply:
             projects = projects.select_for_update()
         projects.get(pk=project_id)
-        query = PlaytestRun.objects.filter(pk__in=ids, project_id=project_id, expires_at__lte=now).select_related("round")
+        query = PlaytestRun.objects.filter(pk__in=ids, project_id=project_id, expires_at__lte=now).select_related(
+            "round"
+        )
         if apply:
             query = query.select_for_update(of=("self",))
         candidates = list(query)
@@ -81,7 +102,11 @@ def _purge_group(project_id, ids, now, apply):
             budget.save(update_fields=["retained_events", "retained_bytes"])
         if apply:
             # The project lock also protects tester creation by ingestion.
-            orphan_ids = list(PlaytestTester.objects.filter(round__build__project_id=project_id, runs__isnull=True).values_list("pk", flat=True)[:1000])
+            orphan_ids = list(
+                PlaytestTester.objects.filter(round__build__project_id=project_id, runs__isnull=True).values_list(
+                    "pk", flat=True
+                )[:1000]
+            )
             counts["testers"] = len(orphan_ids)
             PlaytestTester.objects.filter(pk__in=orphan_ids).delete()
         return counts
@@ -91,16 +116,39 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
     validate_limits(limit, batch_size, time_budget)
     now = now or timezone.now()
     started = monotonic()
-    candidates = list(PlaytestRun.objects.filter(expires_at__lte=now).order_by("expires_at", "pk").values_list("project_id", "pk")[:limit])
-    result = {"mode": "apply" if apply else "dry_run", "as_of": now.isoformat(), "selected_runs": len(candidates),
-              **{key: 0 for key in ("deleted_runs", "deleted_events", "deleted_sessions", "deleted_receipts", "deleted_comments", "deleted_testers", "released_bytes", "blocked_runs", "failed_batches", "would_delete_runs", "would_release_bytes")},
-              "failure_codes": []}
+    candidates = list(
+        PlaytestRun.objects.filter(expires_at__lte=now)
+        .order_by("expires_at", "pk")
+        .values_list("project_id", "pk")[:limit]
+    )
+    result = {
+        "mode": "apply" if apply else "dry_run",
+        "as_of": now.isoformat(),
+        "selected_runs": len(candidates),
+        **{
+            key: 0
+            for key in (
+                "deleted_runs",
+                "deleted_events",
+                "deleted_sessions",
+                "deleted_receipts",
+                "deleted_comments",
+                "deleted_testers",
+                "released_bytes",
+                "blocked_runs",
+                "failed_batches",
+                "would_delete_runs",
+                "would_release_bytes",
+            )
+        },
+        "failure_codes": [],
+    }
     for start in range(0, len(candidates), batch_size):
         if monotonic() - started >= time_budget:
             result["failure_codes"].append("time_budget_reached")
             break
         grouped = defaultdict(list)
-        for project_id, run_id in candidates[start:start + batch_size]:
+        for project_id, run_id in candidates[start : start + batch_size]:
             grouped[project_id].append(run_id)
         for project_id, ids in grouped.items():
             try:
@@ -108,7 +156,9 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
             except Exception as exc:
                 # Stable codes only: SQL exceptions can contain telemetry/IDs.
                 result["failed_batches"] += 1
-                result["failure_codes"].append("accounting_mismatch" if isinstance(exc, AccountingMismatch) else "purge_batch_failed")
+                result["failure_codes"].append(
+                    "accounting_mismatch" if isinstance(exc, AccountingMismatch) else "purge_batch_failed"
+                )
                 continue
             result["blocked_runs"] += counts["blocked_runs"]
             result["would_delete_runs"] += counts["runs"]
@@ -119,7 +169,11 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
                 result["released_bytes"] += counts["bytes"]
     # Orphans from earlier interrupted/manual removals also need bounded cleanup.
     if apply:
-        orphan_projects = list(PlaytestTester.objects.filter(runs__isnull=True).values_list("round__build__project_id", flat=True).distinct()[:10])
+        orphan_projects = list(
+            PlaytestTester.objects.filter(runs__isnull=True)
+            .values_list("round__build__project_id", flat=True)
+            .distinct()[:10]
+        )
         for project_id in orphan_projects:
             if monotonic() - started >= time_budget:
                 break
@@ -130,17 +184,27 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
     result["expired_remaining"] = PlaytestRun.objects.filter(expires_at__lte=now).count()
     result["orphan_testers_remaining"] = PlaytestTester.objects.filter(runs__isnull=True).count()
     if apply:
-        for model, field, cutoff, label in ((PlaytestRateWindow, "expires_at", now, "rate_windows"),
-                                          (PlaytestTrafficHour, "hour", now - timedelta(days=14), "traffic_hours")):
+        for model, field, cutoff, label in (
+            (PlaytestRateWindow, "expires_at", now, "rate_windows"),
+            (PlaytestTrafficHour, "hour", now - timedelta(days=14), "traffic_hours"),
+        ):
             ids = list(model.objects.filter(**{field + "__lte": cutoff}).values_list("pk", flat=True)[:1000])
             model.objects.filter(pk__in=ids).delete()
             result["deleted_" + label] = len(ids)
     result["duration_ms"] = round((monotonic() - started) * 1000)
-    result["complete"] = (not result["failure_codes"] and not result["blocked_runs"] and
-                          (not apply or (not result["expired_remaining"] and not result["orphan_testers_remaining"])))
+    result["complete"] = (
+        not result["failure_codes"]
+        and not result["blocked_runs"]
+        and (not apply or (not result["expired_remaining"] and not result["orphan_testers_remaining"]))
+    )
     result["failure_codes"] = sorted(set(result["failure_codes"]))
     if apply:
-        values = {"last_run_at": now, "last_failures": ",".join(result["failure_codes"] or ([] if result["complete"] else ["retention_backlog"]))[:300]}
+        values = {
+            "last_run_at": now,
+            "last_failures": ",".join(result["failure_codes"] or ([] if result["complete"] else ["retention_backlog"]))[
+                :300
+            ],
+        }
         if result["complete"]:
             values["last_success_at"] = now
         MaintenanceHeartbeat.objects.update_or_create(name=HEARTBEAT, defaults=values)
@@ -150,11 +214,12 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
 def reconcile(project_id, *, apply=False):
     """Repair only retained accounting. Daily admission is never refunded."""
     with transaction.atomic():
-        projects = PlaytestProject.objects.select_for_update() if apply else PlaytestProject.objects
-        project = projects.get(pk=project_id)
         if apply and connection.vendor == "postgresql":
             with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL lock_timeout = '1000ms'")
                 cursor.execute("SET LOCAL statement_timeout = '5000ms'")
+        projects = PlaytestProject.objects.select_for_update() if apply else PlaytestProject.objects
+        project = projects.get(pk=project_id)
         expected = charges(PlaytestRun.objects.filter(project=project))
         budget = PlaytestBudget.objects.filter(project=project).first()
         before = {"events": budget.retained_events if budget else 0, "bytes": budget.retained_bytes if budget else 0}
@@ -163,5 +228,9 @@ def reconcile(project_id, *, apply=False):
                 budget = PlaytestBudget(project=project)
             budget.retained_events, budget.retained_bytes = expected["events"], expected["bytes"]
             budget.save()
-        return {"mode": "apply" if apply else "dry_run", "before": before,
-                "expected": {"events": expected["events"], "bytes": expected["bytes"]}, "daily_counters_changed": False}
+        return {
+            "mode": "apply" if apply else "dry_run",
+            "before": before,
+            "expected": {"events": expected["events"], "bytes": expected["bytes"]},
+            "daily_counters_changed": False,
+        }

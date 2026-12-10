@@ -1,20 +1,21 @@
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import timedelta
-from threading import Barrier
+from threading import Barrier, Event
 from unittest import skipUnless
 from unittest.mock import patch
 import uuid
 
-from django.db import close_old_connections, connection, connections
+from django.db import OperationalError, close_old_connections, connection, connections, transaction
 from django.test import TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from . import test_ingestion as ingestion_tests
 from .ingestion import receive_batch
-from .models import PlaytestBudget, PlaytestRound, PlaytestRun, PlaytestTrafficHour
+from .models import PlaytestBudget, PlaytestProject, PlaytestRound, PlaytestRun, PlaytestTrafficHour
 from .operations import observe
-from .retention import purge
+from .retention import purge, reconcile
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL row-lock verification")
@@ -24,16 +25,28 @@ class RetentionConcurrencyTests(TransactionTestCase):
 
     def old_run(self):
         past = timezone.now() - timedelta(days=220)
-        round_ = PlaytestRound.objects.create(build=self.build, label="Expired fixture", question="Fixture", collection_paused=False,
-                    opened_at=past - timedelta(days=1), closes_at=past + timedelta(days=5))
+        round_ = PlaytestRound.objects.create(
+            build=self.build,
+            label="Expired fixture",
+            question="Fixture",
+            collection_paused=False,
+            opened_at=past - timedelta(days=1),
+            closes_at=past + timedelta(days=5),
+        )
         body = deepcopy(self.body)
-        body.update(collection_id=str(round_.collection_id), round_id=str(round_.pk), run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))
+        body.update(
+            collection_id=str(round_.collection_id),
+            round_id=str(round_.pk),
+            run_id=str(uuid.uuid4()),
+            batch_id=str(uuid.uuid4()),
+        )
         with patch("apps.playtests.ingestion.timezone.now", return_value=past):
             receipt, _ = receive_batch(body)
         return receipt.run
 
     def race(self, functions):
         barrier = Barrier(len(functions))
+
         def execute(function):
             close_old_connections()
             try:
@@ -41,6 +54,7 @@ class RetentionConcurrencyTests(TransactionTestCase):
                 return function()
             finally:
                 connections.close_all()
+
         with ThreadPoolExecutor(max_workers=len(functions)) as pool:
             futures = [pool.submit(execute, function) for function in functions]
             return [future.result(timeout=30) for future in futures]
@@ -54,7 +68,11 @@ class RetentionConcurrencyTests(TransactionTestCase):
         budget = PlaytestBudget.objects.get(project=self.lab)
         self.assertEqual(budget.retained_events, 5)
         live = PlaytestRun.objects.get()
-        self.assertEqual(budget.retained_bytes, sum(live.events.values_list("size_bytes", flat=True)) + sum(live.receipts.values_list("metadata_bytes", flat=True)))
+        self.assertEqual(
+            budget.retained_bytes,
+            sum(live.events.values_list("size_bytes", flat=True))
+            + sum(live.receipts.values_list("metadata_bytes", flat=True)),
+        )
 
     def test_simultaneous_purges_never_double_release_budget(self):
         self.old_run()
@@ -66,7 +84,55 @@ class RetentionConcurrencyTests(TransactionTestCase):
     def test_aggregate_observations_do_not_lose_concurrent_updates(self):
         def many():
             for _ in range(25):
-                observe(method="POST", status=201, received_bytes=100, accepted_events=2, accepted_payload_bytes=50, duration_ms=80)
+                observe(
+                    method="POST",
+                    status=201,
+                    received_bytes=100,
+                    accepted_events=2,
+                    accepted_payload_bytes=50,
+                    duration_ms=80,
+                )
+
         self.race([many, many])
         row = PlaytestTrafficHour.objects.get()
         self.assertEqual((row.requests, row.accepted_events, row.lt100), (50, 100, 50))
+
+    def test_reconcile_sets_lock_and_statement_timeouts_before_row_lock(self):
+        with CaptureQueriesContext(connection) as captured:
+            reconcile(self.lab.pk, apply=True)
+        sqls = [query["sql"] for query in captured]
+        lock_timeout_idx = next(i for i, sql in enumerate(sqls) if "SET LOCAL lock_timeout" in sql)
+        statement_timeout_idx = next(i for i, sql in enumerate(sqls) if "SET LOCAL statement_timeout" in sql)
+        for_update_idx = next(i for i, sql in enumerate(sqls) if "FOR UPDATE" in sql)
+        self.assertLess(lock_timeout_idx, for_update_idx)
+        self.assertLess(statement_timeout_idx, for_update_idx)
+
+    def test_reconcile_fails_fast_when_project_row_lock_is_held(self):
+        locked = Event()
+        release = Event()
+
+        def hold_lock():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    PlaytestProject.objects.select_for_update().get(pk=self.lab.pk)
+                    locked.set()
+                    release.wait(timeout=10)
+            finally:
+                connections.close_all()
+
+        def try_reconcile():
+            close_old_connections()
+            try:
+                self.assertTrue(locked.wait(timeout=10))
+                with self.assertRaises(OperationalError):
+                    reconcile(self.lab.pk, apply=True)
+            finally:
+                release.set()
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            holder = pool.submit(hold_lock)
+            caller = pool.submit(try_reconcile)
+            caller.result(timeout=15)
+            holder.result(timeout=15)

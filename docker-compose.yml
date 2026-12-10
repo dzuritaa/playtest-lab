@@ -1,35 +1,113 @@
+# Production-oriented Compose stack for Playtest Lab.
+# Place a reverse proxy (see deploy/nginx.conf) in front of 127.0.0.1:8000 for TLS,
+# per-client-IP rate limiting, and 64 KB ingestion body caps.
+#
+# Non-Docker hosts: schedule hourly retention purge + readiness check via cron:
+#   15 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import subprocess,sys; [sys.exit(0) for _ in range(20) if subprocess.run([".venv/bin/python","manage.py","purge_playtests","--apply"]).returncode==0]' && .venv/bin/python manage.py playtest_status --check
+
+x-app-env: &app-env
+  DJANGO_ENV: production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env or environment}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+  DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-true}
+  DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-true}
+  DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-true}
+  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-31536000}
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-true}
+  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-true}
+  DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER:-HTTP_X_FORWARDED_PROTO,https}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  DATABASE_URL: postgres://${POSTGRES_USER:-playtest}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}@db:5432/${POSTGRES_DB:-playtest_lab}
+  GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+  GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-30}
+  GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}
+  PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
+  PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
+  PLAYTESTS_OPERATOR_NAME: ${PLAYTESTS_OPERATOR_NAME:-Playtest Lab operator}
+  MAINTENANCE_MAX_AGE_MINUTES: ${MAINTENANCE_MAX_AGE_MINUTES:-}
+
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: playtest_lab
-      POSTGRES_USER: playtest
-      POSTGRES_PASSWORD: playtest-dev-change-me
+      POSTGRES_DB: ${POSTGRES_DB:-playtest_lab}
+      POSTGRES_USER: ${POSTGRES_USER:-playtest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U playtest -d playtest_lab"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-playtest}\" -d \"$${POSTGRES_DB:-playtest_lab}\""]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  web:
+  migrate:
     build: .
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-      DATABASE_URL: postgres://playtest:playtest-dev-change-me@db:5432/playtest_lab
-      PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
-      PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
+      <<: *app-env
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-env
     ports:
-      - "8000:8000"
-    command: >
-      sh -c "python manage.py migrate --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2"
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; host = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '127.0.0.1').split(',')[0].strip() or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/readyz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  maintenance:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-env
+      MAINTENANCE_INTERVAL_SECONDS: ${MAINTENANCE_INTERVAL_SECONDS:-3600}
+    command:
+      - sh
+      - -c
+      - |
+        set -u
+        interval="$${MAINTENANCE_INTERVAL_SECONDS:-3600}"
+        while true; do
+          attempt=0
+          while [ "$$attempt" -lt 20 ]; do
+            attempt=$$((attempt + 1))
+            if python manage.py purge_playtests --apply; then
+              break
+            fi
+          done
+          python manage.py playtest_status --check || true
+          sleep "$$interval"
+        done
 
 volumes:
   pgdata:
