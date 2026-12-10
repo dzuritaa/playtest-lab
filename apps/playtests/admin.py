@@ -1,5 +1,7 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from .forms import BuildForm
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
@@ -97,16 +99,16 @@ class PlaytestRoundAdmin(OperatorAdmin):
                 self.message_user(request, f"{round_.label}: {' '.join(exc.messages)}", messages.ERROR)
             else:
                 self.log_change(request, round_, f"Playtest Lab: {method}")
-                self.message_user(request, f"{round_.label}: cambio guardado.", messages.SUCCESS)
+                self.message_user(request, _("%(label)s: change saved.") % {"label": round_.label}, messages.SUCCESS)
 
-    @admin.action(description="Abrir rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Open selected rounds"), permissions=["change"])
     def open_rounds(self, request, queryset):
         self._transition(request, queryset, "open")
 
-    @admin.action(description="Cerrar rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Close selected rounds"), permissions=["change"])
     def close_rounds(self, request, queryset):
         self._transition(request, queryset, "close")
 
-    @admin.action(description="Revocar recolección de las rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Revoke collection for selected rounds"), permissions=["change"])
     def revoke_collections(self, request, queryset):
         self._transition(request, queryset, "revoke")

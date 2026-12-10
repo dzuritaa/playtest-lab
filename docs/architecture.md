@@ -1,0 +1,153 @@
+# Architecture
+
+Playtest Lab is a standalone Django 5.2 + PostgreSQL server that receives opt-in gameplay telemetry batches, validates them against closed JSON Schema 2020-12 contracts, renders project-scoped review pages, and physically purges expired runs on a 6-month retention schedule.
+
+For locking, incremental validation/summary state, and concurrency guarantees inside the ingestion path, see [docs/ingestion.md](ingestion.md).
+
+## Module map
+
+| Path | Responsibility |
+|---|---|
+| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
+| `config/urls.py` | Root redirect (`/` -> `/playtests/`), `/healthz/`, `/readyz/`, `/admin/`, `/accounts/`, `/api/playtests/v1/`, `/playtests/`. |
+| `config/gunicorn.conf.py` | Gunicorn worker timeouts, `forwarded_allow_ips`, and privacy-filtered access/error logging. |
+| `apps/core/` | Shared `TimeStampedModel` base and `MaintenanceHeartbeat` model. Never imports `apps.playtests`. |
+| `apps/registry/` | Minimal `Studio` and `Project` catalog linked 1:1 to `PlaytestProject`. Studio membership never grants Lab access. |
+| `apps/playtests/contract.py` | Pure-Python JSON Schema 2020-12 and strict-JSON validation shared by the HTTP receiver and the offline CLI validator (no Django/DB imports). |
+| `apps/playtests/adapters/` | Explicit typed adapter registry (`__init__.py`) and game-specific validation/summary modules (`awakening*.py`, `laneheroes.py`). |
+| `apps/playtests/errors.py` | Domain `ContractViolation(code, kind)` (no HTTP status codes) and transport `IngestionError(code, status, retry_after)`. |
+| `apps/playtests/receiver.py` | Cookie-independent `POST /api/playtests/v1/batches/` endpoint, exact-origin CORS, bounded read, admission checks, and error mapping. |
+| `apps/playtests/collection.py` | Single admission rule (`collection_error`) shared by configuration endpoints and ingestion. |
+| `apps/playtests/rates.py` | SQL-backed sliding/burst rate windows (`PlaytestRateWindow`) and expired-key cleanup. |
+| `apps/playtests/ingestion.py` | Transactional batch persistence, idempotent receipts, conflict checks, budget accounting, and summary updates. See [docs/ingestion.md](ingestion.md). |
+| `apps/playtests/comments.py` | Regex redaction (`redact()`) stripping emails, phone numbers, URLs, and UUIDs from optional free-text comments before storage. |
+| `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, and `PlaytestTrafficHour`. |
+| `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
+| `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
+| `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`COHORT_LIMIT = 1000`), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
+| `apps/playtests/views.py` | Private configuration JSON endpoints (`/playtests/projects/...`). |
+| `apps/playtests/reporting.py` | Pure adapter-dispatch facade (`summarize_for`, `cohort_for`) with no game vocabulary. |
+| `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
+| `apps/playtests/retention.py` | Bounded physical purge (`purge()`) and retained-budget reconciliation (`reconcile()`). |
+| `apps/playtests/operations.py` | Aggregate hourly traffic recording (`observe()`), readiness checks (`retention_problems()`), and operator `snapshot()`. |
+| `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
+| `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private paths, query strings, and exception details from HTTP logs. |
+| `apps/playtests/management/commands/` | `purge_playtests`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
+| `contracts/playtests/` | Shared v1 envelope schema, `limits.json`, `registry.json`, per-adapter schemas/fixtures, offline `validate.py`, and historical `evidence/`. |
+| `deploy/` | Reference Nginx reverse proxy (`deploy/nginx.conf`) and backup/restore runbook (`deploy/README.md`). |
+| `templates/` & `static/` | Django templates (English source with `i18n` tags), CSS, and vendored HTMX 2.0.4 (`static/js/htmx.min.js`). |
+| `locale/` & `scripts/i18n.py` | Spanish (`es`) `.po`/`.mo` catalog and pure-Python compilation/sync checker. |
+
+## Request flows
+
+### Ingestion (`POST /api/playtests/v1/batches/`)
+
+```text
+Game client (HTTPS, no cookies, exact Origin if browser)
+  └─> Reverse proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
+        └─> receiver.batches()
+              1. Method check (POST / OPTIONS only -> 405)
+              2. Global switch PLAYTESTS_COLLECTION_ENABLED (off -> 503 Retry-After: 120)
+              3. Exact HTTPS Origin check against PLAYTESTS_ALLOWED_ORIGINS (bad -> 403)
+              4. OPTIONS preflight handling (204 with exact ACAO, Content-Type only)
+              5. Content-Type == application/json and Content-Encoding == identity (else -> 415)
+              6. Bounded read: max_body_bytes + 1 (64 KiB cap)
+              7. contract.validate_bytes(): strict UTF-8 JSON (no duplicate keys, no NaN/Inf,
+                 depth <= 12), envelope 1.0 + adapter JSON Schema 2020-12 + batch invariants
+                 (errors -> 400 / 413 / 422 before touching rate tables)
+              8. PlaytestRound lookup by collection_id (unknown -> 404 before global rate)
+              9. Global circuit-breaker rate window (240/min) + expired window cleanup
+             10. Per-project rate window (120/min)
+             11. collection.check_collection(): project enabled, round open/late window,
+                 exact round.browser_origin match (paused -> 503, closed/revoked -> 410,
+                 origin mismatch -> 403)
+             12. Per-run rate window (12/min, burst 6)
+             13. ingestion.receive_batch(): transactional persist, dedup, comment redaction,
+                 conflict detection (409), budget update, summary update -> 201 or 200 receipt
+             14. operations.observe(): aggregate hourly counters (never fails the receipt)
+```
+
+Adapters raise `ContractViolation(code, kind)` where `kind` is `"invalid"`, `"conflict"`, or `"too_large"`. The receiver maps those kinds to HTTP `422`, `409`, and `413` so adapters stay independent of HTTP transport.
+
+For lock ordering, incremental stream/summary state, and budget updates inside step 13, see [docs/ingestion.md](ingestion.md).
+
+### Private review UI and exports (`/playtests/...`)
+
+```text
+Browser (authenticated session cookie)
+  └─> @private (apps/playtests/privacy.py)
+        1. Active user check (unauthenticated/inactive -> 302 to /accounts/login/?next=/playtests/,
+           never leaking project/round/run UUIDs or ?tester= into the redirect)
+        2. View authorization via PlaytestProject.objects.visible_to(user)
+           and PlaytestRun.objects.visible_to(user) (excludes unassigned projects & expired runs)
+        3. Adapter dispatch via adapters.descriptor(round_.build.adapter)
+           - Filter form fields from adapter.filter_fields
+           - Cohort summary bounded to COHORT_LIMIT (1000 most recent runs)
+           - Run table paginated in SQL (50 per page); never scans PlaytestEvent rows on GET
+           - Stale summaries reported explicitly instead of replaying events on GET
+           - Exports use StreamingHttpResponse (chunked iterator across all matching runs/events)
+        4. Uniform response headers on every response (including 302, 404, 405):
+           Cache-Control: private, no-store
+           X-Robots-Tag: noindex, nofollow
+           Referrer-Policy: same-origin
+           Vary: Cookie, HX-Request, HX-Target
+```
+
+## Adapter registry and contract layout
+
+All adapter metadata lives in `contracts/playtests/registry.json` and is loaded at startup into `apps.playtests.adapters.ADAPTERS` as immutable `Adapter` and `FilterField` dataclasses:
+
+- **Wire safety:** An incoming `adapter` string is looked up in `ADAPTERS` after checking `isinstance(name, str)`. Wire values never construct module import paths or file paths.
+- **No schema migrations for new games:** `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` do not set database `choices`. Validation runs in `PlaytestBuild.clean()` against `ADAPTERS`, and admin dropdowns are populated dynamically in `BuildForm`.
+- **Shared envelope:** `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`) defines the transport fields (`schema_version`, UUIDv4 `$defs`, `clock`, `comment`, `events`, and common lifecycle events). Each adapter's `batch.schema.json` composes it via `allOf: [{"$ref": "urn:playtest-lab:envelope:1.0"}]` and `unevaluatedProperties: false`.
+- **Shared limits:** `contracts/playtests/v1/limits.json` is the single source of truth for byte/depth/sequence/comment/rate/quota/window/retention limits read by `contract.py`, `models.py`, `comments.py`, and `ingestion.py`.
+- **Presentation hooks:** Each `Adapter` specifies five template paths (`cohort_template`, `run_template`, `timeline_template`, `row_template`, `run_heading_template`), two summary table column labels, and `filter_fields`. Built-in generic templates under `templates/playtests/adapters/generic/` serve as defaults.
+
+See [docs/adding-an-adapter.md](adding-an-adapter.md) and [docs/versioning.md](versioning.md) for details.
+
+## Data model and retention lifecycle
+
+```text
+registry.Studio ──< registry.Project ──1:1 (PROTECT)── PlaytestProject
+                                                         ├──< PlaytestMembership (user, reader|reviewer, is_active)
+                                                         ├──1:1 PlaytestBudget (daily_* and retained_* counters)
+                                                         └──< PlaytestBuild (immutable adapter/ruleset/revision)
+                                                                └──< PlaytestRound (collection_id, 30d window + 7d late)
+                                                                       ├──< PlaytestDecision (survives purge; evidence_run SET_NULL)
+                                                                       ├──< PlaytestTester (random UUID scoped to round)
+                                                                       └──< PlaytestRun (expires_at = first_received_at + 6 calendar months)
+                                                                              ├──< PlaytestSession (CASCADE)
+                                                                              ├──< PlaytestEvent (CASCADE)
+                                                                              ├──< PlaytestComment (CASCADE)
+                                                                              └──< PlaytestReceipt (CASCADE)
+```
+
+Separate operational tables with no player or project identifiers:
+
+- `PlaytestRateWindow`: short-lived rate keys cleaned on ingestion and purged when expired.
+- `PlaytestTrafficHour`: UTC hourly aggregate counters purged after 14 days.
+- `apps.core.MaintenanceHeartbeat`: records `last_run_at`, `last_success_at`, and `last_failures` for `purge_playtests`.
+
+**Retention invariant:** A round can stay open at most 30 days (`max_round_open_days`), plus 7 days for queued offline uploads (`late_upload_days`)—37 days total. A run's `expires_at` is set once on first receipt to **6 calendar months** later (retries never extend it). Because 37 days is strictly less than 6 months, when a run expires its round's upload window has already closed (or was revoked), so `purge_playtests --apply` can physically delete the run and its cascaded children without retaining permanent run tombstones. `PlaytestRun.objects.visible_to()` hides expired runs immediately even before the next hourly purge runs.
+
+`PlaytestRun.clean()` enforces that `run.project == run.round.build.project` and `run.tester.round == run.round`.
+
+## Privacy boundaries
+
+- **Opt-in consent:** Clients must obtain explicit opt-in consent before recording or sending events, allow playing without telemetry, and support stopping/clearing local queues.
+- **No identity fields requested:** Closed schemas reject arbitrary keys (such as `email` or `username`). `tester_id` is a client-generated random UUIDv4 scoped to one round; it is not linked across rounds or devices.
+- **Optional free-text comments:** `apps/playtests/comments.py` runs `redact()` before storage, replacing emails, phone numbers, URLs, and UUIDs with `[redacted]`, truncating to `max_comment_characters` (1000), and setting `PlaytestComment.redacted = True`. Operators can disable comments per round via `PlaytestRound.comments_enabled = False` (batches with comments still have their events accepted without triggering client retries, and no comment is stored). Comments expire and are deleted with their run.
+- **Durable decisions:** `PlaytestDecision` validates free text with `validate_general_observation()` to reject UUIDs, email addresses, and raw telemetry JSON keys. When an attached `evidence_run` expires or is purged, the foreign key becomes `NULL` (`SET_NULL`) and the UI shows "Evidence expired or removed".
+- **Private response headers and client cache hygiene:** All private HTML and JSON routes carry `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: same-origin`, and `Vary: Cookie, HX-Request, HX-Target`. Review pages set `hx-history="false"`, load no third-party scripts (HTMX 2.0.4 is vendored in `static/js/htmx.min.js` with a checked SHA-256 hash), and omit analytics.
+- **Private HTTP logging:** `PlaytestPrivacyFilter` is attached to `django.request`, `django.server`, `django.security`, `gunicorn.error`, and `gunicorn.access` in `config/settings.py` and `config/gunicorn.conf.py`. Any log record touching `/playtests/` or `/api/playtests/` is rewritten to `playtest_http_response status=<code>` with exception tracebacks cleared.
+
+## Security model
+
+- **Roles:**
+  - **Operator:** active user with `is_staff=True` and `playtests.manage_playtests`. Manages projects, memberships, builds, and rounds in `/admin/` and reads `/playtests/operations/`. Standard Django model permissions or studio membership alone never grant Lab administration.
+  - **Reviewer:** active user with an active `PlaytestMembership(role="reviewer")` on a specific `PlaytestProject`. Can view/export that project's rounds and runs and record `PlaytestDecision` notes (POST with CSRF).
+  - **Reader:** active user with an active `PlaytestMembership(role="reader")`. Read-only access to review pages and exports for that project.
+- **Write-only collection tokens:** `collection_id` authorizes ingestion to one round only; receipts never grant read access.
+- **Exact CORS:** Browser origins must be valid `https://host[:port]` strings without paths or wildcards, listed in both `PLAYTESTS_ALLOWED_ORIGINS` and the round's `browser_origin`.
+- **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, and every new round starts paused (`collection_paused=True`).
+- **Edge protection:** The database rate windows protect quota accounting and act as a last-resort circuit breaker, not front-door DDoS protection. Production deployments must place a reverse proxy (such as `deploy/nginx.conf`) in front of Gunicorn for TLS termination, per-IP rate limiting, request timeouts, and a 64 KB body cap.

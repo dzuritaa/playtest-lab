@@ -1,0 +1,1366 @@
+# Spanish (Latin America) translations for Playtest Lab.
+# Copyright (C) 2026 Playtest Lab contributors
+# This file is distributed under the MIT License.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: playtest-lab 0.9.0-beta\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 00:00+0000\n"
+"PO-Revision-Date: 2026-12-09 00:00+0000\n"
+"Last-Translator: Playtest Lab\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, python-format
+msgid "%(count)s events received."
+msgstr "%(count)s eventos recibidos."
+
+#, python-format
+msgid "%(count)s observed threats"
+msgstr "%(count)s amenazas observadas"
+
+#, python-format
+msgid "%(count)s observed uses"
+msgstr "%(count)s usos observados"
+
+#, python-format
+msgid "%(count)s received events · page %(page_num)s of %(total_pages)s"
+msgstr "%(count)s eventos recibidos · página %(page_num)s de %(total_pages)s"
+
+#, python-format
+msgid "%(count)s regional values received"
+msgstr "%(count)s valores regionales recibidos"
+
+#, python-format
+msgid "%(count)s runs need their summary rebuilt; metrics are incomplete."
+msgstr "%(count)s partidas necesitan reconstruir su resumen; las métricas están incompletas."
+
+#, python-format
+msgid "%(count)s runs · ordered by first receipt"
+msgstr "%(count)s partidas · ordenadas por primera recepción"
+
+#, python-format
+msgid "%(dur)s of observed play"
+msgstr "%(dur)s de juego observado"
+
+#, python-format
+msgid "%(halted)s / %(total)s received rite months"
+msgstr "%(halted)s / %(total)s meses de rito recibidos"
+
+#, python-format
+msgid "%(incomplete)s of %(total)s runs have partial capture, gaps, or an open timeline. Shown times are what was received; unknown time is never filled in."
+msgstr "%(incomplete)s de %(total)s partidas tienen captura parcial, huecos o un recorrido todavía abierto. Los tiempos son lo recibido; nunca se completa el tiempo desconocido."
+
+#, python-format
+msgid "%(label)s: change saved."
+msgstr "%(label)s: cambio guardado."
+
+#, python-format
+msgid "%(missing)s missing sequences · %(gaps)s capture gaps · %(sessions)s sessions."
+msgstr "%(missing)s secuencias faltantes · %(gaps)s avisos de pérdida · %(sessions)s sesiones."
+
+#, python-format
+msgid "%(months)s months granted"
+msgstr "%(months)s meses concedidos"
+
+#, python-format
+msgid "%(region)s · %(label)s: %(months)s observed months"
+msgstr "%(region)s · %(label)s: %(months)s meses observados"
+
+msgid "0: pause · 1: normal · 2: fast. Includes automatic game pauses."
+msgstr "0: pausa · 1: normal · 2: rápida. Incluye las pausas automáticas del juego."
+
+#, python-format
+msgid ": %(count)s changes"
+msgstr ": %(count)s cambios"
+
+msgid "A first received action does not prove which power was chosen first in a partial capture or after earlier gaps."
+msgstr "Una primera acción recibida no prueba cuál fue el primer poder en una captura parcial o con huecos previos."
+
+msgid "A threat is cornered when neither counter nor silence is available at spawn. Options at resolution may have changed. Uses count received commands; the cumulative bury counter in snapshots is not added to them."
+msgstr "Una amenaza está acorralada si al aparecer no permite contrarrestar ni silenciar. Las opciones al resolverla pueden haber cambiado. Los usos cuentan comandos recibidos; el contador acumulado de bury de las fotos no se suma a ellos."
+
+msgid "Action or choice"
+msgstr "Acción o selección"
+
+msgid "Actions and effective spending"
+msgstr "Acciones y gasto efectivo"
+
+msgid "Actions and resources"
+msgstr "Acciones y recursos"
+
+msgid "Advancing"
+msgstr "Avanza"
+
+msgid "Africa"
+msgstr "África"
+
+msgid "Alignment"
+msgstr "Alineación"
+
+msgid "Alignment started"
+msgstr "Inicio de alineación"
+
+msgid "All"
+msgstr "Todas"
+
+msgid "All builds"
+msgstr "Todas las builds"
+
+msgid "Also recompute up-to-date summaries within the batch."
+msgstr "Recalcular también resúmenes actuales dentro del bloque."
+
+msgid "Annual awareness, from 0 to 100; months 0 to 224"
+msgstr "Awareness anual, de 0 a 100; meses 0 a 224"
+
+#, python-format
+msgid "Annual snapshot · awareness %(awareness)s"
+msgstr "Foto anual · awareness %(awareness)s"
+
+msgid "Annual snapshots"
+msgstr "Fotos anuales"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Apply filter"
+msgstr "Aplicar filtro"
+
+msgid "Apply the reconciled budget values."
+msgstr "Aplicar los valores reconciliados del presupuesto."
+
+msgid "Archived"
+msgstr "Archivado"
+
+msgid "Attempt"
+msgstr "Intento"
+
+msgid "Attributed time"
+msgstr "Tiempo atribuido"
+
+msgid "Awareness"
+msgstr "Awareness"
+
+msgid "Awareness before / after"
+msgstr "Awareness antes / después"
+
+msgid "Awareness in annual snapshots"
+msgstr "Awareness en las fotos anuales"
+
+msgid "Awareness: 100 top, 0 bottom · months 0–224. Exact values in the table."
+msgstr "Awareness: 100 arriba, 0 abajo · meses 0–224. Valores exactos en la tabla."
+
+msgid "Background"
+msgstr "Segundo plano"
+
+msgid "Battle"
+msgstr "Combate"
+
+msgid "Battle finished"
+msgstr "Combate finalizado"
+
+msgid "Battle started"
+msgstr "Inicio de combate"
+
+msgid "Blockers"
+msgstr "Bloqueos"
+
+msgid "Bounded purge of expired telemetry. Dry-run by default. Example: purge_playtests --apply --limit 25."
+msgstr "Purga acotada de telemetría vencida. Por defecto simula sin escrituras. Ejemplo: purge_playtests --apply --limit 25."
+
+msgid "Bounded segments"
+msgstr "Tramos con inicio y cierre"
+
+msgid "Branch"
+msgstr "Rama"
+
+msgid "Breadcrumb"
+msgstr "Ruta"
+
+msgid "Build"
+msgstr "Build"
+
+msgid "Build changes"
+msgstr "Cambios de esta build"
+
+msgid "Builds and rounds are configured in the admin."
+msgstr "Las builds y rondas se configuran desde el admin."
+
+msgid "Bury the record"
+msgstr "Enterrar el registro"
+
+msgid "Bury the record (bury)"
+msgstr "Enterrar el registro (bury)"
+
+#, python-format
+msgid "Capstone invoked · %(talent)s"
+msgstr "Remate invocado · %(talent)s"
+
+msgid "Capstones invoked"
+msgstr "Remates invocados"
+
+msgid "Capture from start"
+msgstr "Captura desde el inicio"
+
+msgid "Cause"
+msgstr "Causa"
+
+msgid "Cells"
+msgstr "Células"
+
+#, python-format
+msgid "Changes: %(notes)s"
+msgstr "Cambios: %(notes)s"
+
+msgid "Choose a game to review its rounds, decisions, and runs."
+msgstr "Elige un juego para revisar sus rondas, decisiones y recorridos."
+
+msgid "Chronological timeline"
+msgstr "Recorrido cronológico"
+
+msgid "Clocks reset per session. Intervals while the game is closed are not counted. Background and excluded time do not add to play time."
+msgstr "Los relojes reinician por sesión. No se suman intervalos con el juego cerrado. Segundo plano y tiempo excluido no suman juego."
+
+msgid "Close selected rounds"
+msgstr "Cerrar rondas seleccionadas"
+
+msgid "Closed"
+msgstr "Cerrada"
+
+msgid "Collection disabled"
+msgstr "Recolección deshabilitada"
+
+msgid "Conceal evidence"
+msgstr "Ocultar evidencia"
+
+msgid "Configure in admin"
+msgstr "Configurar en admin"
+
+msgid "Consent-first, self-hostable game playtesting review server."
+msgstr "Servidor autoalojable de revisión de playtests basado en consentimiento explícito."
+
+msgid "Contact details redacted."
+msgstr "Datos de contacto ocultados."
+
+msgid "Convert figure"
+msgstr "Convertir figura"
+
+msgid "Cornered at spawn"
+msgstr "Acorraladas al aparecer"
+
+msgid "Counter threat"
+msgstr "Obstruir amenaza"
+
+msgid "Countered"
+msgstr "Obstruidas"
+
+msgid "Counts describe received events. A partial capture can contain resolutions without a recorded spawn, and a pending threat may still be open."
+msgstr "Los conteos describen eventos recibidos. Una captura parcial puede tener resoluciones sin aparición registrada, y una amenaza pendiente puede seguir abierta."
+
+msgid "Counts received invocations of active powers only. Taking a passive capstone does not count as invoking it."
+msgstr "Solo cuenta invocaciones recibidas de poderes activables. Comprar un remate pasivo no equivale a invocarlo."
+
+msgid "Coverage"
+msgstr "Cobertura"
+
+msgid "Cumulative Madness Dread (approx.)"
+msgstr "Dread de Madness acumulado (aproximación)"
+
+msgid "Cumulative bury uses"
+msgstr "Usos acumulados de bury"
+
+#, python-format
+msgid "Cumulative clocks · %(elapsed)s"
+msgstr "Tiempos acumulados · %(elapsed)s"
+
+msgid "Deadline"
+msgstr "Plazo"
+
+msgid "Decision"
+msgstr "Decisión"
+
+msgid "Decision pages"
+msgstr "Páginas de decisiones"
+
+msgid "Decisions for this round"
+msgstr "Decisiones de esta ronda"
+
+msgid "Defeat"
+msgstr "Derrota"
+
+msgid "Delete expired data and update budget and heartbeat."
+msgstr "Borrar datos vencidos y actualizar presupuesto y heartbeat."
+
+msgid "Describe general findings. Avoid names, emails, UUIDs, and raw payloads; the reference link is cleared when its evidence expires."
+msgstr "Describe hallazgos generales. Evita nombres, correos, UUID y payloads: la referencia se desvinculará cuando venza su evidencia."
+
+msgid "Destroyed"
+msgstr "Destruido"
+
+msgid "Detail"
+msgstr "Detalle"
+
+msgid "Difficulty"
+msgstr "Dificultad"
+
+msgid "Distinct runs"
+msgstr "Partidas distintas"
+
+msgid "Distribution counts observed talents, not runs or choices made before capture started. A single run can invest in multiple branches."
+msgstr "El reparto cuenta talentos observados, no partidas ni elecciones anteriores a la captura. Una partida puede invertir en varias ramas."
+
+msgid "Doctrine"
+msgstr "Doctrina"
+
+msgid "Doctrine and starting region are shown only when their events were observed."
+msgstr "La doctrina y la región inicial se muestran solo si se observaron sus eventos."
+
+#, python-format
+msgid "Doctrine · %(doctrine)s"
+msgstr "Doctrina · %(doctrine)s"
+
+#, python-format
+msgid "Doctrine: %(name)s"
+msgstr "Doctrina: %(name)s"
+
+msgid "Dormant"
+msgstr "Inactivo"
+
+msgid "Download run"
+msgstr "Descargar recorrido"
+
+msgid "Download summary"
+msgstr "Descargar resumen"
+
+msgid "Draft"
+msgstr "Borrador"
+
+msgid "Dread"
+msgstr "Dread"
+
+msgid "East Asia"
+msgstr "Asia Oriental"
+
+msgid "Easy"
+msgstr "Fácil"
+
+msgid "Enabled"
+msgstr "Habilitado"
+
+msgid "Ended"
+msgstr "Final"
+
+msgid "Ending reasons"
+msgstr "Causas de cierre"
+
+msgid "Equipment and combat decisions"
+msgstr "Equipo y decisiones del combate"
+
+msgid "Equipment changed"
+msgstr "Equipo cambiado"
+
+msgid "Europe"
+msgstr "Europa"
+
+msgid "Evidence expired or removed"
+msgstr "Evidencia vencida o retirada"
+
+msgid "Excluded"
+msgstr "Excluido"
+
+msgid "Excluded by capture"
+msgstr "Excluido por la captura"
+
+msgid "Exit with an error if the purge is stale, failed, or has expired records pending."
+msgstr "Terminar con error si la purga está retrasada, falla o tiene vencidos pendientes."
+
+msgid "Expand"
+msgstr "Expandir"
+
+msgid "Expansion"
+msgstr "Expansión"
+
+msgid "Expired queue"
+msgstr "Cola vencida"
+
+msgid "Explicit abandon"
+msgstr "Abandono explícito"
+
+#, python-format
+msgid "Explicit abandon · %(reason)s"
+msgstr "Abandono explícito · %(reason)s"
+
+msgid "Exploit opportunity"
+msgstr "Aprovechar oportunidad"
+
+msgid "Final rite"
+msgstr "Rito final"
+
+msgid "Final rite started"
+msgstr "Inicio del rito final"
+
+msgid "Finished"
+msgstr "Finalizadas"
+
+msgid "First power"
+msgstr "Primer poder"
+
+#, python-format
+msgid "First site ready · %(region)s"
+msgstr "Primer sitio preparado · %(region)s"
+
+msgid "Follow-up build (optional)"
+msgstr "Build de seguimiento (opcional)"
+
+#, python-format
+msgid "Follow-up build: %(label)s"
+msgstr "Build de seguimiento: %(label)s"
+
+msgid "Follow-up round (optional)"
+msgstr "Ronda de seguimiento (opcional)"
+
+#, python-format
+msgid "Follow-up round: %(label)s"
+msgstr "Ronda de seguimiento: %(label)s"
+
+msgid "Followers"
+msgstr "Seguidores"
+
+msgid "Followers spent"
+msgstr "Seguidores consumidos"
+
+msgid "Forgotten"
+msgstr "Olvidadas"
+
+msgid "From start, ending received"
+msgstr "Desde inicio, final recibido"
+
+msgid "From start, observed segment"
+msgstr "Desde inicio, tramo observado"
+
+msgid "Funded sites"
+msgstr "Sitios financiados"
+
+msgid "Game exit"
+msgstr "Retiro del juego"
+
+msgid "Gameplay decision"
+msgstr "Decisión de gameplay"
+
+msgid "Gameplay review"
+msgstr "Revisión de gameplay"
+
+msgid "Games"
+msgstr "Juegos"
+
+msgid "Guided equip"
+msgstr "Equipamiento guiado"
+
+msgid "Guided equipment changes"
+msgstr "Cambios de equipo guiados"
+
+msgid "Guided equips"
+msgstr "Equipamientos guiados"
+
+msgid "Halted"
+msgstr "Detenido"
+
+msgid "Halted rite"
+msgstr "Rito detenido"
+
+msgid "Halted rite causes"
+msgstr "Causas del rito detenido"
+
+msgid "Hard"
+msgstr "Difícil"
+
+msgid "Hero fallen"
+msgstr "Héroe caído"
+
+msgid "Hide cult"
+msgstr "Ocultar culto"
+
+msgid "How it will be verified"
+msgstr "Cómo se comprobará"
+
+msgid "Identified playthroughs"
+msgstr "Recorridos identificados"
+
+msgid "Ignored"
+msgstr "Ignoradas"
+
+msgid "Incomplete coverage"
+msgstr "Cobertura incompleta"
+
+#, python-format
+msgid "Incomplete coverage · %(reason)s"
+msgstr "Cobertura incompleta · %(reason)s"
+
+msgid "Infiltration"
+msgstr "Infiltración"
+
+msgid "Influence"
+msgstr "Influencia"
+
+msgid "Initial placement"
+msgstr "Preparación inicial"
+
+msgid "Insufficient anchors or gaps"
+msgstr "Sin anclas suficientes o con huecos"
+
+msgid "Intervals without enough anchors or crossed by gaps"
+msgstr "Intervalos sin anclas suficientes o atravesados por huecos"
+
+msgid "Invalid build."
+msgstr "Build no válida."
+
+msgid "Invalid filter."
+msgstr "Filtro no válido."
+
+msgid "Invalid project; pass a Playtest Lab project UUID."
+msgstr "Proyecto inválido; usa un UUID de proyecto del Lab."
+
+msgid "Invalid round."
+msgstr "Ronda no válida."
+
+msgid "Investigation"
+msgstr "Investigación"
+
+msgid "Invocations"
+msgstr "Invocaciones"
+
+msgid "Lanes swapped"
+msgstr "Carriles intercambiados"
+
+#, python-format
+msgid "Last observation: sequence %(last_seq)s. Last received %(last_rec)s. Evidence available until %(expires)s."
+msgstr "Última observación: secuencia %(last_seq)s. Recibida por última vez %(last_rec)s. Evidencia disponible hasta %(expires)s."
+
+msgid "Last observed equipment"
+msgstr "Último equipo observado"
+
+msgid "Latest cumulative"
+msgstr "Último acumulado"
+
+msgid "Latest cumulative value received in annual snapshots for each run, in each talent's own unit. Successive snapshots are not summed and growth after the last snapshot is not assumed. Talents without a snapshot remain unknown."
+msgstr "Último acumulado recibido en fotos anuales de cada partida, con la unidad propia de cada talento. No se suman fotos sucesivas ni se supone rendimiento después de la última foto. Los talentos sin foto quedan desconocidos."
+
+msgid "Latin America"
+msgstr "Latinoamérica"
+
+msgid "Limitations"
+msgstr "Limitaciones"
+
+msgid "Madness and grace periods"
+msgstr "Madness y respiros"
+
+msgid "Manifest"
+msgstr "Manifestación"
+
+msgid "Max observed Madness"
+msgstr "Madness máxima observada"
+
+msgid "Max quickened sites"
+msgstr "Máximo de sitios acelerados"
+
+msgid "Maximum runs per batch."
+msgstr "Máximo de partidas por bloque."
+
+msgid "Maximum runs per invocation (1-1000)."
+msgstr "Máximo de partidas por ejecución (1–1000)."
+
+msgid "Mean and max use only cult regions included in received annual snapshots. Omitted regions do not count as zero. The Dread approximation sums madness_dread across those snapshots; it does not integrate months between them or estimate the true run total. Grace periods count resolutions with grace_months greater than zero and sum their granted months without inferring unique protected months."
+msgstr "La media y el máximo usan solo las regiones con culto incluidas en las fotos anuales recibidas. Las regiones ausentes no cuentan como cero. La aproximación de Dread suma madness_dread de esas fotos; no integra los meses entre ellas ni estima el total real de la partida. Los respiros cuentan resoluciones con grace_months mayor que cero y suman sus meses concedidos, sin inferir meses protegidos únicos."
+
+msgid "Mean observed Madness"
+msgstr "Madness media observada"
+
+msgid "Median"
+msgstr "Mediana"
+
+msgid "Median month"
+msgstr "Mes mediano"
+
+#, python-format
+msgid "Median observed play on finished runs: <strong>%(median)s</strong> (%(finished)s runs; %(finished_incomplete)s with incomplete coverage). %(incomplete)s incomplete or still open captures."
+msgstr "Mediana de juego observado en finalizadas: <strong>%(median)s</strong> (%(finished)s partidas; %(finished_incomplete)s con cobertura incompleta). %(incomplete)s capturas incompletas o todavía abiertas."
+
+#, python-format
+msgid "Median observed play on finished runs: <strong>%(median)s</strong> (%(finished)s runs; %(finished_incomplete)s with incomplete coverage). %(unfinished)s unfinished and %(abandoned)s explicit abandons."
+msgstr "Mediana de juego observado en finalizadas: <strong>%(median)s</strong> (%(finished)s partidas; %(finished_incomplete)s con cobertura incompleta). Hay %(unfinished)s sin final y %(abandoned)s abandonos explícitos."
+
+msgid "Median of received snapshots for each month; the number of runs can change between years."
+msgstr "Mediana de las fotos recibidas de cada mes; la cantidad de partidas puede cambiar entre años."
+
+msgid "Middle East"
+msgstr "Medio Oriente"
+
+msgid "Missing months are not filled in. A halted month can have multiple causes; cause and region counts do not sum to duration."
+msgstr "No se completan meses ausentes. Un mes detenido puede tener varias causas; los conteos de causas y regiones no se suman como duración."
+
+msgid "Month"
+msgstr "Mes"
+
+#, python-format
+msgid "Month %(month)s"
+msgstr "Mes %(month)s"
+
+#, python-format
+msgid "Month %(month)s: "
+msgstr "Mes %(month)s: "
+
+#, python-format
+msgid "Month %(month)s: %(region)s · %(kind)s · due in month %(due)s · legal responses:"
+msgstr "Mes %(month)s: %(region)s · %(kind)s · vence en el mes %(due)s · respuestas legales:"
+
+#, python-format
+msgid "Month %(month)s: %(talent)s · %(branch)s · tier %(tier)s · slot %(slot)s"
+msgstr "Mes %(month)s: %(talent)s · %(branch)s · nivel %(tier)s · sello %(slot)s"
+
+msgid "More decisions"
+msgstr "Más decisiones"
+
+msgid "N/A"
+msgstr "No aplica"
+
+msgid "New actions and cornered threats"
+msgstr "Acciones nuevas y amenazas acorraladas"
+
+msgid "New run"
+msgstr "Nueva partida"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "No"
+msgstr "No"
+
+msgid "No annual snapshots received."
+msgstr "Sin fotos anuales recibidas."
+
+msgid "No attributable phase"
+msgstr "Sin fase atribuible"
+
+msgid "No blocking regions received in halted months."
+msgstr "Sin regiones bloqueantes recibidas en meses detenidos."
+
+msgid "No changes received."
+msgstr "Sin cambios recibidos."
+
+msgid "No comments received."
+msgstr "Sin comentarios recibidos."
+
+msgid "No confirmed ending"
+msgstr "Sin final confirmado"
+
+msgid "No data"
+msgstr "Sin datos"
+
+msgid "No data received"
+msgstr "Sin dato recibido"
+
+msgid "No decisions recorded yet."
+msgstr "Aún no hay decisiones registradas."
+
+msgid "No events received."
+msgstr "No se han recibido eventos."
+
+msgid "No invocations received."
+msgstr "Sin invocaciones recibidas."
+
+msgid "No observed choice"
+msgstr "Sin elección observada"
+
+msgid "No other unexpired runs for this ID."
+msgstr "No hay otras partidas vigentes de este ID."
+
+msgid "No reference run"
+msgstr "Sin partida de referencia"
+
+msgid "No rite months received."
+msgstr "Sin meses de rito recibidos."
+
+msgid "No rounds for this selection"
+msgstr "Sin rondas para esta selección"
+
+msgid "No runs match this selection"
+msgstr "No hay partidas para esta selección"
+
+msgid "No spending or actions received. This does not imply zero spending in an unobserved run."
+msgstr "Sin gastos ni acciones recibidos. No equivale a gasto cero de una partida sin observar."
+
+msgid "No talent choices received."
+msgstr "Sin elecciones de talento recibidas."
+
+msgid "No target"
+msgstr "Sin objetivo"
+
+msgid "No yields received."
+msgstr "Sin rendimientos recibidos."
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "North America"
+msgstr "Norteamérica"
+
+msgid "Not observed"
+msgstr "Sin observación"
+
+msgid "Observation"
+msgstr "Observación"
+
+msgid "Observed annual awareness"
+msgstr "Awareness anual observada"
+
+msgid "Observed choices"
+msgstr "Elecciones observadas"
+
+msgid "Observed decisions in Lane Heroes"
+msgstr "Decisiones observadas en Lane Heroes"
+
+msgid "Observed detail"
+msgstr "Detalle observado"
+
+#, python-format
+msgid "Observed effects: %(damage)s damage; %(shield)s shield granted; %(freeze)s seconds of freeze added across targets."
+msgstr "Efectos observados: %(damage)s de daño; %(shield)s de escudo añadido; %(freeze)s segundos de congelación añadidos entre los objetivos."
+
+msgid "Observed evidence"
+msgstr "Evidencia observada"
+
+msgid "Observed grace periods granted"
+msgstr "Respiros otorgados observados"
+
+msgid "Observed halted months"
+msgstr "Meses detenidos observados"
+
+msgid "Observed months"
+msgstr "Meses observados"
+
+msgid "Observed months with unused slots:"
+msgstr "Meses observados con sellos sin usar:"
+
+msgid "Observed play"
+msgstr "Juego observado"
+
+msgid "Observed play = simulation + planning. Background and excluded time do not count as play. Closed-app time is not counted; pausing alone does not prove what the player is thinking."
+msgstr "Juego observado = simulación + planificación. Segundo plano y tiempo excluido no suman juego. No se suma tiempo con la aplicación cerrada; pausar no demuestra por sí solo qué está pensando el jugador."
+
+msgid "Observed play by phase"
+msgstr "Juego observado por fase"
+
+msgid "Observed progression"
+msgstr "Progresión observada"
+
+msgid "Observed rewards"
+msgstr "Recompensas observadas"
+
+msgid "Observed rite months"
+msgstr "Meses observados del rito"
+
+msgid "Observed state at the end of every 12 months of simulation."
+msgstr "Estado observado al cerrar cada 12 meses de simulación."
+
+msgid "Observed threats and responses"
+msgstr "Amenazas y respuestas observadas"
+
+msgid "Observed time"
+msgstr "Tiempo observado"
+
+msgid "Observed time and coverage"
+msgstr "Tiempo observado y cobertura"
+
+msgid "Observed usage and spending"
+msgstr "Uso y gasto observado"
+
+msgid "Observed usage and spending · includes doctrine and final rite"
+msgstr "Uso y gasto observado · incluye doctrina y rito final"
+
+msgid "Occult threat"
+msgstr "Amenaza oculta"
+
+msgid "Oceania"
+msgstr "Oceanía"
+
+msgid "Offering"
+msgstr "Ofrenda"
+
+msgid "Offerings"
+msgstr "Ofrendas"
+
+msgid "One tester ID in this round"
+msgstr "Un ID de tester en esta ronda"
+
+#, python-format
+msgid "Only %(operator)s can view this diagnostic."
+msgstr "Solo %(operator)s puede consultar este diagnóstico."
+
+msgid "Only months with a received snapshot are known. Missing months are not interpolated and talents bought before capture are not reconstructed."
+msgstr "Solo se conocen los meses con foto recibida. No se interpolan meses ni se reconstruyen talentos comprados antes de la captura."
+
+msgid "Open"
+msgstr "Abierta"
+
+msgid "Open reference run"
+msgstr "Abrir partida de referencia"
+
+msgid "Open selected rounds"
+msgstr "Abrir rondas seleccionadas"
+
+msgid "Ordered by run sequence, independent of batch arrival order. Shown clocks are cumulative per session."
+msgstr "Orden por secuencia de la partida, independiente del orden de llegada de los lotes. Los relojes mostrados son acumulados por sesión."
+
+msgid "Outcome"
+msgstr "Resultado"
+
+#, python-format
+msgid "Page %(num)s of %(total)s"
+msgstr "Página %(num)s de %(total)s"
+
+msgid "Pages"
+msgstr "Páginas"
+
+msgid "Partial"
+msgstr "Parcial"
+
+msgid "Partial capture"
+msgstr "Captura parcial"
+
+msgid "Partial capture started"
+msgstr "Inicio de captura parcial"
+
+msgid "Percentage of talents"
+msgstr "Porcentaje de talentos"
+
+msgid "Persist rebuilt summaries."
+msgstr "Guardar los resúmenes reconstruidos."
+
+msgid "Phase"
+msgstr "Fase"
+
+msgid "Planning"
+msgstr "Planificación"
+
+msgid "Play time attributed to observed phases"
+msgstr "Tiempo de juego atribuido a fases observadas"
+
+msgid "Playtest Lab project UUID (not the registry project)."
+msgstr "UUID del proyecto de Playtest Lab (no del registro)."
+
+msgid "Preparation"
+msgstr "Preparación"
+
+msgid "Preparation started"
+msgstr "Inicio de preparación"
+
+msgid "Prepare site"
+msgstr "Preparar sitio"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Previous decisions"
+msgstr "Decisiones anteriores"
+
+msgid "Previous wins"
+msgstr "Victorias previas"
+
+msgid "Private access"
+msgstr "Acceso privado"
+
+msgid "Private playtest review access."
+msgstr "Acceso privado a la revisión de playtests."
+
+msgid "Private review of gameplay decisions and playtest runs."
+msgstr "Revisión privada de decisiones y recorridos de juego."
+
+msgid "Progress / required"
+msgstr "Progreso / requerido"
+
+msgid "Question"
+msgstr "Pregunta"
+
+msgid "Question, general observation, limitations, and next check. Notes do not store copies of telemetry."
+msgstr "Pregunta, observación general, límites y próximo ensayo. Las notas no guardan copias de la telemetría."
+
+msgid "Queue full"
+msgstr "Cola llena"
+
+msgid "Raid"
+msgstr "Redada"
+
+msgid "Read-only diagnostics for retention, quotas, and ingestion; JSON output without tester or run IDs."
+msgstr "Diagnóstico solo lectura de retención, cuotas y recepción; salida JSON sin identificadores de tester o partida."
+
+msgid "Ready sites"
+msgstr "Sitios listos"
+
+msgid "Rebuild unexpired run summaries in bounded batches. Dry-run by default; never opens collection."
+msgstr "Reconstruye resúmenes vigentes por bloques. Simula por defecto; nunca abre recepción."
+
+#, python-format
+msgid "Received observations: %(count)s runs."
+msgstr "Observaciones recibidas: %(count)s partidas."
+
+msgid "Received outcomes"
+msgstr "Resultados recibidos"
+
+msgid "Reconcile retained quotas for a project; never deletes detail or refunds daily quota. Dry-run by default."
+msgstr "Reconciliar cuotas retenidas de un proyecto; no borra detalle ni devuelve cuota diaria. Simula por defecto."
+
+msgid "Record a gameplay decision"
+msgstr "Registrar una decisión de gameplay"
+
+#, python-format
+msgid "Recorded on %(recorded)s"
+msgstr "Registrada el %(recorded)s"
+
+msgid "Recruit"
+msgstr "Reclutar"
+
+msgid "Recruitment"
+msgstr "Reclutamiento"
+
+msgid "Reference run (optional)"
+msgstr "Partida de referencia (opcional)"
+
+msgid "Region"
+msgstr "Región"
+
+msgid "Rejected"
+msgstr "Rechazados"
+
+msgid "Rejected swaps"
+msgstr "Intercambios rechazados"
+
+msgid "Replaced by another run"
+msgstr "Reemplazada por otra partida"
+
+msgid "Required duration"
+msgstr "Duración requerida"
+
+msgid "Resolved"
+msgstr "Resueltas"
+
+msgid "Restore the site"
+msgstr "Restaurar el sitio"
+
+msgid "Restore the site (restore)"
+msgstr "Restaurar el sitio (restore)"
+
+msgid "Resume"
+msgstr "Reanudación"
+
+msgid "Resume after next_after; required for multiple batches with --force."
+msgstr "Continuar después de next_after; necesario para varios bloques con --force."
+
+msgid "Reveal cult"
+msgstr "Revelar culto"
+
+msgid "Reveal figure"
+msgstr "Revelar figura"
+
+msgid "Review a build and its playtest question."
+msgstr "Revisa una build y su pregunta de playtest."
+
+msgid "Review rounds"
+msgstr "Revisar rondas"
+
+msgid "Review this round"
+msgstr "Revisar esta ronda"
+
+msgid "Revoke collection for selected rounds"
+msgstr "Revocar recolección de las rondas seleccionadas"
+
+#, python-format
+msgid "Rite month · %(progress)s / %(required)s · %(state)s"
+msgstr "Mes del rito · %(progress)s / %(required)s · %(state)s"
+
+msgid "Round runs"
+msgstr "Partidas de la ronda"
+
+#, python-format
+msgid "Run #%(id)s"
+msgstr "Partida #%(id)s"
+
+msgid "Run / tester"
+msgstr "Partida / tester"
+
+msgid "Run comments"
+msgstr "Comentarios de la partida"
+
+msgid "Run started"
+msgstr "Inicio de partida"
+
+msgid "Runs"
+msgstr "Partidas"
+
+msgid "Runs from the same ID in this round"
+msgstr "Partidas del mismo ID en esta ronda"
+
+msgid "Runs in this selection"
+msgstr "Recorridos de esta selección"
+
+msgid "Runs per transactional group (1-10)."
+msgstr "Partidas por grupo transaccional (1–10)."
+
+msgid "Runs with data"
+msgstr "Partidas con dato"
+
+msgid "Runs with observation"
+msgstr "Partidas con observación"
+
+msgid "Runs with observed choices"
+msgstr "Partidas con elecciones observadas"
+
+msgid "Runs with snapshot"
+msgstr "Partidas con foto"
+
+msgid "Runs with unused slots"
+msgstr "Partidas con sellos sin usar"
+
+msgid "Sacrifice"
+msgstr "Sacrificar"
+
+msgid "Sacrifices advancing the rite"
+msgstr "Sacrificios que adelantaron el rito"
+
+msgid "Save decision"
+msgstr "Guardar decisión"
+
+msgid "Scatter cell"
+msgstr "Dispersar célula"
+
+msgid "Scattered"
+msgstr "Dispersadas"
+
+msgid "Seconds before stopping new groups (up to 120)."
+msgstr "Segundos antes de iniciar otro grupo (hasta 120)."
+
+msgid "Segment coverage"
+msgstr "Cobertura del tramo"
+
+msgid "Segment observed"
+msgstr "Tramo observado"
+
+msgid "Selection scope"
+msgstr "Alcance de la selección"
+
+#, python-format
+msgid "Session %(session)s"
+msgstr "Sesión %(session)s"
+
+msgid "Session conflict"
+msgstr "Conflicto de sesión"
+
+msgid "Session started"
+msgstr "Inicio de sesión"
+
+#, python-format
+msgid "Session · %(mode)s"
+msgstr "Sesión · %(mode)s"
+
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgid "Silence witnesses"
+msgstr "Silenciar testigos"
+
+msgid "Silenced"
+msgstr "Silenciadas"
+
+msgid "Simulate without deleting, cleaning up, or writing heartbeat (default)."
+msgstr "Simular sin borrar, limpiar ni escribir heartbeat (predeterminado)."
+
+msgid "Simulate without writing (default)."
+msgstr "Simular sin escribir (predeterminado)."
+
+msgid "Simulation"
+msgstr "Simulación"
+
+msgid "Snapshot month"
+msgstr "Mes de la foto"
+
+msgid "South Asia"
+msgstr "Asia del Sur"
+
+msgid "Spawned"
+msgstr "Aparecidas"
+
+#, python-format
+msgid "Speed changed · %(previous)s → %(new)s"
+msgstr "Cambio de velocidad · %(previous)s → %(new)s"
+
+msgid "Speed changes"
+msgstr "Cambios de velocidad"
+
+#, python-format
+msgid "Spent: %(influence)s influence · %(dread)s dread · %(followers)s followers."
+msgstr "Gasto: %(influence)s influencia · %(dread)s dread · %(followers)s seguidores."
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Start and end observed"
+msgstr "Inicio y cierre observados"
+
+msgid "Starting region"
+msgstr "Región inicial"
+
+#, python-format
+msgid "Starting region · %(region)s"
+msgstr "Región inicial · %(region)s"
+
+msgid "Storage unavailable"
+msgstr "Sin almacenamiento"
+
+msgid "Sum of latest totals"
+msgstr "Suma de últimos acumulados"
+
+#, python-format
+msgid "Summary capped to the %(limit)s most recent runs out of %(total)s. The listing and export include the full selection."
+msgstr "Resumen acotado a las %(limit)s partidas más recientes de %(total)s. La lista y el export incluyen toda la selección."
+
+msgid "Summary rebuild pending. The received run remains available."
+msgstr "Resumen pendiente de reconstrucción. El recorrido recibido sigue disponible."
+
+msgid "Swap rejected"
+msgstr "Intercambio rechazado"
+
+msgid "Swaps"
+msgstr "Intercambios"
+
+msgid "Swaps performed"
+msgstr "Intercambios realizados"
+
+msgid "Talent"
+msgstr "Talento"
+
+#, python-format
+msgid "Talent · %(talent)s · %(branch)s"
+msgstr "Talento · %(talent)s · %(branch)s"
+
+#, python-format
+msgid "Talent: %(name)s"
+msgstr "Talento: %(name)s"
+
+msgid "Talents and branch distribution"
+msgstr "Talentos y reparto de ramas"
+
+msgid "Talents and starting region are shown only when their events were observed."
+msgstr "Los talentos y la región inicial se muestran solo si se observaron sus eventos."
+
+msgid "Talents by branch"
+msgstr "Talentos por rama"
+
+msgid "Talents taken"
+msgstr "Talentos tomados"
+
+msgid "Talisman earned"
+msgstr "Talismán obtenido"
+
+msgid "Terror"
+msgstr "Terror"
+
+#, python-format
+msgid "Tester %(id)s"
+msgstr "Tester %(id)s"
+
+msgid "Tester IDs"
+msgstr "IDs de tester"
+
+msgid "The evidence or follow-up is no longer available. Check your selection."
+msgstr "La evidencia o el seguimiento dejaron de estar disponibles. Revisa la selección."
+
+msgid "The line connects observations; it does not reconstruct missing months."
+msgstr "La línea une observaciones; no reconstruye los meses ausentes."
+
+#, python-format
+msgid "The operator %(operator)s can grant you access to a project. Belonging to a studio does not grant access to the Lab."
+msgstr "El operador %(operator)s puede asignarte acceso a un proyecto. Pertenecer a un estudio no concede acceso al Lab."
+
+msgid "The prototype requires equipping the Talisman before the second battle and points out where to do it. That change does not prove spontaneous discovery. Rejected attempts alone do not prove confusion. Each run is one battle; a playthrough may contain several attempts."
+msgstr "El prototipo exige equipar el Talismán antes del segundo combate y señala dónde hacerlo. Ese cambio no demuestra descubrimiento espontáneo. Los intentos rechazados no prueban por sí solos confusión. Cada partida es un combate; un recorrido puede contener varios intentos."
+
+msgid "This build requires and guides equipping the Talisman before the second battle. The observation does not prove spontaneous discovery."
+msgstr "Esta build exige y guía el equipamiento del Talismán antes del segundo combate. La observación no demuestra descubrimiento espontáneo."
+
+msgid "This is the received segment; missing data remains unknown."
+msgstr "Este es el tramo recibido; los datos ausentes siguen siendo desconocidos."
+
+msgid "This link is scoped to this round; it does not identify a person across devices."
+msgstr "La relación es local a esta ronda; no identifica a una persona entre dispositivos."
+
+msgid "This resource is not available."
+msgstr "Este recurso no está disponible."
+
+#, python-format
+msgid "Threat resolved · %(region)s · %(response)s"
+msgstr "Amenaza resuelta · %(region)s · %(response)s"
+
+#, python-format
+msgid "Threat spawned · %(region)s · %(kind)s"
+msgstr "Aparece amenaza · %(region)s · %(kind)s"
+
+msgid "Threats by response"
+msgstr "Amenazas por respuesta"
+
+msgid "Threats cancelled"
+msgstr "Amenazas canceladas"
+
+msgid "Time budget in seconds."
+msgstr "Presupuesto de tiempo en segundos."
+
+msgid "Time by phase"
+msgstr "Tiempo por fase"
+
+msgid "Time by run phase"
+msgstr "Tiempo por fase de la partida"
+
+msgid "Time checkpoint"
+msgstr "Checkpoint de tiempo"
+
+msgid "Timeline pages"
+msgstr "Páginas del recorrido"
+
+msgid "Total talents"
+msgstr "Talentos totales"
+
+msgid "Try another filter or wait for new uploads. Expired data is not shown."
+msgstr "Prueba otro filtro o espera nuevos envíos. Los datos vencidos no se muestran."
+
+msgid "Tutorial completed"
+msgstr "Tutorial completado"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Ultimate used"
+msgstr "Ultimate utilizado"
+
+msgid "Ultimates with no target"
+msgstr "Ultimates sin objetivo"
+
+msgid "Unexpired runs with received data only. Counts reflect active filters; a tester ID does not identify a person across devices."
+msgstr "Solo partidas vigentes con datos recibidos. Los conteos respetan los filtros; un ID de tester no identifica a una persona entre dispositivos."
+
+msgid "Unknown"
+msgstr "Desconocido"
+
+msgid "Unknown time"
+msgstr "Tiempo desconocido"
+
+msgid "Unknowns keep their place in the total."
+msgstr "Los desconocidos conservan su lugar en el total."
+
+msgid "Unprepared"
+msgstr "Sin preparar"
+
+msgid "Unsupported"
+msgstr "Sin apoyo"
+
+msgid "Unused slots"
+msgstr "Sellos sin usar"
+
+msgid "Unused slots by observed month"
+msgstr "Sellos sin usar por mes observado"
+
+msgid "Unused slots in annual snapshots"
+msgstr "Sellos sin usar en las fotos anuales"
+
+msgid "Uses"
+msgstr "Usos"
+
+msgid "Victory"
+msgstr "Victoria"
+
+msgid "View all"
+msgstr "Ver todos"
+
+msgid "View all runs for this ID"
+msgstr "Ver todas las partidas de este ID"
+
+msgid "Voluntary concession"
+msgstr "Cierre voluntario"
+
+#, python-format
+msgid "Wave %(wave)s"
+msgstr "Oleada %(wave)s"
+
+msgid "Wave cleared"
+msgstr "Oleada superada"
+
+msgid "Wave started"
+msgstr "Inicio de oleada"
+
+msgid "Waves cleared"
+msgstr "Oleadas completadas"
+
+msgid "What players do"
+msgstr "Qué hacen al jugar"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "Yield per talent"
+msgstr "Rendimiento por talento"
+
+msgid "You do not have permission to record decisions for this game."
+msgstr "No tienes permiso para registrar decisiones en este juego."
+
+msgid "You have no assigned games"
+msgstr "No tienes juegos asignados"
+
+msgid "Your access allows reading and downloading. An assigned reviewer can record decisions."
+msgstr "Tu acceso permite consultar y descargar. Un revisor asignado puede registrar decisiones."
+
+msgid "Your games"
+msgstr "Tus juegos"
+
+msgid "batch-size must be between 1 and 10"
+msgstr "batch-size debe estar entre 1 y 10"
+
+msgid "limit must be between 1 and 1000"
+msgstr "limit debe estar entre 1 y 1000"
+
+msgid "none"
+msgstr "ninguno"
+
+msgid "none in received snapshots"
+msgstr "ninguno en las fotos recibidas"
+
+msgid "playtest_purge_incomplete; check playtest_status and repeat the bounded purge."
+msgstr "playtest_purge_incomplete; revisa playtest_status y repite la purga acotada."
+
+msgid "playtest_purge_unavailable; check the database and migrations, then run dry-run again."
+msgstr "playtest_purge_unavailable; comprueba la base y las migraciones, luego vuelve a simular."
+
+msgid "playtest_reconciliation_unavailable; check the project, migrations, and database."
+msgstr "playtest_reconciliation_unavailable; revisa el proyecto, las migraciones y la base."
+
+msgid "playtest_retention_not_ready; dry-run and execute the bounded purge."
+msgstr "playtest_retention_not_ready; simula y ejecuta la purga acotada."
+
+msgid "playtest_status_unavailable; check the database and migrations."
+msgstr "playtest_status_unavailable; comprueba la base y las migraciones."
+
+msgid "summary_rebuild_failed; check the database and migrations before repeating the batch."
+msgstr "summary_rebuild_failed; comprueba la base y las migraciones antes de repetir el bloque."
+
+msgid "time-budget must be greater than 0 and up to 120 seconds"
+msgstr "time-budget debe ser mayor que 0 y hasta 120 segundos"
+
+msgid "unknown"
+msgstr "desconocido"
+
+msgid "up to month"
+msgstr "hasta el mes"
+
+msgid "with gaps"
+msgstr "con huecos"

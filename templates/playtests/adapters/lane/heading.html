@@ -1,1 +1,1 @@
-{% load lane_tags %}{{ report.outcome|lane_outcome }} · Intento {{ report.attempt|default_if_none:"desconocido" }}
+{% load i18n lane_tags %}{{ report.outcome|lane_outcome }} · {% translate "Attempt" %} {% if report.attempt is not None %}{{ report.attempt }}{% else %}{% translate "unknown" %}{% endif %}

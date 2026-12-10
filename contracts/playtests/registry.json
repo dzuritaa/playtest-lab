@@ -20,21 +20,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -42,11 +42,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -70,21 +70,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -92,11 +92,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -121,21 +121,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -143,11 +143,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -171,21 +171,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -193,11 +193,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -221,21 +221,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -243,11 +243,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -271,21 +271,21 @@
         "run_heading_template": "playtests/adapters/awakening/heading.html"
       },
       "labels": [
-        "Dificultad",
-        "Primer poder"
+        "Difficulty",
+        "First power"
       ],
       "filters": [
         {
           "name": "difficulty",
-          "label": "Dificultad",
+          "label": "Difficulty",
           "choices": [
             [
               "",
-              "Todas"
+              "All"
             ],
             [
               "easy",
-              "Fácil"
+              "Easy"
             ],
             [
               "normal",
@@ -293,11 +293,11 @@
             ],
             [
               "hard",
-              "Difícil"
+              "Hard"
             ],
             [
               "unknown",
-              "Desconocida"
+              "Unknown"
             ]
           ],
           "summary_key": "difficulty"
@@ -321,8 +321,8 @@
         "run_heading_template": "playtests/adapters/lane/heading.html"
       },
       "labels": [
-        "Intento",
-        "Intercambios"
+        "Attempt",
+        "Swaps"
       ],
       "filters": []
     }

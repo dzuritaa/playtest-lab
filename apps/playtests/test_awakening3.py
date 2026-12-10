@@ -102,8 +102,8 @@ class Awakening3ContractTests(SimpleTestCase):
         self.assertEqual(sum(t["ignored"] for t in result["threats"]), 2)
         html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result, "cohort": True})
         self.assertIn('points="12,65.0000"', html)
-        self.assertIn("Ignoradas", html)
-        self.assertIn("Mediana", html)
+        self.assertIn("Ignored", html)
+        self.assertIn("Median", html)
 
     def test_duplicate_annual_month_is_rejected_across_batches(self):
         batches = [load(name) for name in MANIFEST["synthetic_stream"]]
@@ -166,11 +166,11 @@ class Awakening3ReceiverTests(LabFixture):
         self.assertEqual(PlaytestEvent.objects.count(), count)
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Awareness en las fotos anuales")
-        self.assertContains(response, "Amenaza resuelta")
+        self.assertContains(response, "Awareness in annual snapshots")
+        self.assertContains(response, "Threat resolved")
         self.assertContains(response, "legal_responses")
         response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
-        self.assertContains(response, "Causas de cierre")
+        self.assertContains(response, "Ending reasons")
         self.assertContains(response, 'points="12,75.0000"')
 
     def test_actual_engine_stream_accepts_terminal_comment_before_earlier_batches(self):

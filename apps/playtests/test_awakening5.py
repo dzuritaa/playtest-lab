@@ -144,7 +144,7 @@ class Awakening5ContractTests(SimpleTestCase):
             html = render_to_string(
                 "playtests/adapters/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
             )
-            for text in ("Remates invocados", "Rito detenido", "Rendimiento por talento", "world_forgets"):
+            for text in ("Capstones invoked", "Halted rite", "Yield per talent", "world_forgets"):
                 self.assertIn(text, html)
 
     def test_duplicate_invocations_and_months_conflict_even_across_gaps(self):
@@ -237,9 +237,9 @@ class Awakening5ReceiverTests(LabFixture):
             ("review_round", [self.lab.pk, self.round.pk]),
         ):
             response = self.client.get(reverse("playtests:" + name, args=args))
-            for text in ("Remates invocados", "Rito detenido", "Rendimiento por talento", "world_forgets"):
+            for text in ("Capstones invoked", "Halted rite", "Yield per talent", "world_forgets"):
                 self.assertContains(response, text)
-            self.assertNotContains(response, "Doctrina")
+            self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:run_export", args=[self.lab.pk, self.round.pk, run.pk]))
         self.assertContains(response, '"telemetry_v5": true')
 
@@ -252,9 +252,8 @@ class Awakening5ReceiverTests(LabFixture):
         run = PlaytestRun.objects.get()
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Olvidada")
-        self.assertContains(response, "Olvidadas")
-        self.assertNotContains(response, "Ofrendas")
+        self.assertContains(response, "Forgotten")
+        self.assertNotContains(response, "Offerings")
         self.assertEqual(sum(row["forgotten"] for row in run.summary["threats"]), 1)
         self.assertEqual(sum(row["ignored"] for row in run.summary["threats"]), 0)
         self.assertEqual(sum(row["resolved"] for row in run.summary["threats"]), 1)

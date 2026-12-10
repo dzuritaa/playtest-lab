@@ -1,1 +1,1 @@
-<p>{{ report.events }} eventos recibidos.</p>
+{% load i18n %}<p>{% blocktranslate with count=report.events %}{{ count }} events received.{% endblocktranslate %}</p>

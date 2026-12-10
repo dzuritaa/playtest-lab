@@ -1,12 +1,12 @@
-{% if telemetry.telemetry_v6 %}
-<section class="lab-section"><h2>Madness y respiros</h2>
+{% load i18n %}{% if telemetry.telemetry_v6 %}
+<section class="lab-section"><h2>{% translate "Madness and grace periods" %}</h2>
 <dl class="lab-facts">
-<div><dt>Madness media observada</dt><dd>{{ telemetry.madness_mean|floatformat:2|default:"Sin datos" }} · {{ telemetry.madness_samples }} valores regionales recibidos</dd></div>
-<div><dt>Madness máxima observada</dt><dd>{{ telemetry.madness_max|default_if_none:"Sin datos" }}</dd></div>
-<div><dt>Dread de Madness acumulado (aproximación)</dt><dd>{{ telemetry.madness_dread_approx|default_if_none:"Sin datos" }}</dd></div>
-<div><dt>Máximo de sitios acelerados</dt><dd>{{ telemetry.quickened_sites_max|default_if_none:"Sin datos" }}</dd></div>
-<div><dt>Respiros otorgados observados</dt><dd>{{ telemetry.grace_periods_count }} · {{ telemetry.grace_months_total }} meses concedidos</dd></div>
+<div><dt>{% translate "Mean observed Madness" %}</dt><dd>{% if telemetry.madness_mean is not None %}{{ telemetry.madness_mean|floatformat:2 }}{% else %}{% translate "No data" %}{% endif %} · {% blocktranslate with count=telemetry.madness_samples %}{{ count }} regional values received{% endblocktranslate %}</dd></div>
+<div><dt>{% translate "Max observed Madness" %}</dt><dd>{% if telemetry.madness_max is not None %}{{ telemetry.madness_max }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Cumulative Madness Dread (approx.)" %}</dt><dd>{% if telemetry.madness_dread_approx is not None %}{{ telemetry.madness_dread_approx }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Max quickened sites" %}</dt><dd>{% if telemetry.quickened_sites_max is not None %}{{ telemetry.quickened_sites_max }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Observed grace periods granted" %}</dt><dd>{{ telemetry.grace_periods_count }} · {% blocktranslate with months=telemetry.grace_months_total %}{{ months }} months granted{% endblocktranslate %}</dd></div>
 </dl>
-<p>La media y el máximo usan solo las regiones con culto incluidas en las fotos anuales recibidas. Las regiones ausentes no cuentan como cero. La aproximación de Dread suma madness_dread de esas fotos; no integra los meses entre ellas ni estima el total real de la partida. Los respiros cuentan resoluciones con grace_months mayor que cero y suman sus meses concedidos, sin inferir meses protegidos únicos.</p>
+<p>{% translate "Mean and max use only cult regions included in received annual snapshots. Omitted regions do not count as zero. The Dread approximation sums madness_dread across those snapshots; it does not integrate months between them or estimate the true run total. Grace periods count resolutions with grace_months greater than zero and sum their granted months without inferring unique protected months." %}</p>
 </section>
 {% endif %}

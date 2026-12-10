@@ -11,6 +11,7 @@ from time import monotonic
 from django.db import connection, transaction
 from django.db.models import QuerySet, Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.core.models import MaintenanceHeartbeat
 
@@ -37,11 +38,11 @@ class AccountingMismatch(Exception):
 
 def validate_limits(limit, batch_size, time_budget):
     if not 1 <= limit <= 1000:
-        raise ValueError("limit debe estar entre 1 y 1000")
+        raise ValueError(_("limit must be between 1 and 1000"))
     if not 1 <= batch_size <= 10:
-        raise ValueError("batch-size debe estar entre 1 y 10")
+        raise ValueError(_("batch-size must be between 1 and 10"))
     if not 0 < time_budget <= 120:
-        raise ValueError("time-budget debe ser mayor que 0 y hasta 120 segundos")
+        raise ValueError(_("time-budget must be greater than 0 and up to 120 seconds"))
 
 
 def charges(runs):

@@ -62,7 +62,7 @@ class Awakening4ContractTests(SimpleTestCase):
             self.assertEqual(sum(row["ignored"] for row in result["threats"]), 0)
             self.assertEqual(sum(row["resolved"] for row in result["threats"]), 1)
             html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result})
-            self.assertIn("Ofrendas", html)
+            self.assertIn("Offerings", html)
         # Older schemas must continue rejecting the new response.
         batch["adapter"] = "awakening-3"
         with self.assertRaises(ValueError):
@@ -138,7 +138,7 @@ class Awakening4ContractTests(SimpleTestCase):
         )
         self.assertEqual((report["bury_count"], report["restore_count"], report["cornered_count"]), (1, 1, 1))
         html = render_to_string("playtests/adapters/awakening/_awakening4.html", {"telemetry": report, "cohort": True})
-        self.assertIn("Sellos sin usar en las fotos anuales", html)
+        self.assertIn("Unused slots in annual snapshots", html)
         self.assertIn("Harbinger", html)
         self.assertEqual(summarize_cohort([])["branches"][0]["count"], 0)
 
@@ -194,13 +194,13 @@ class Awakening4ReceiverTests(LabFixture):
         self.assertEqual(PlaytestEvent.objects.count(), count)
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Talentos y reparto de ramas")
-        self.assertContains(response, "Talento · hidden_hand")
-        self.assertNotContains(response, "Doctrina")
+        self.assertContains(response, "Talents and branch distribution")
+        self.assertContains(response, "Talent · hidden_hand")
+        self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
-        self.assertContains(response, "Acorraladas al aparecer")
-        self.assertContains(response, "Causas de cierre")
-        self.assertNotContains(response, "Doctrina")
+        self.assertContains(response, "Cornered at spawn")
+        self.assertContains(response, "Ending reasons")
+        self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:run_export", args=[self.lab.pk, self.round.pk, run.pk]))
         self.assertContains(response, '"telemetry_v4": true')
 

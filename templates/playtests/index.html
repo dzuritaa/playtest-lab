@@ -1,9 +1,9 @@
-{% extends "playtests/base.html" %}
+{% extends "playtests/base.html" %}{% load i18n %}
 {% block lab_content %}
-<header class="lab-heading"><div><p class="eyebrow">Tus juegos</p><h1>Qué hacen al jugar</h1><p>Elige un juego para revisar sus rondas, decisiones y recorridos.</p></div>{% if operator %}<a class="btn btn--azul" href="{% url 'admin:playtests_playtestproject_changelist' %}">Configurar en admin</a>{% endif %}</header>
+<header class="lab-heading"><div><p class="eyebrow">{% translate "Your games" %}</p><h1>{% translate "What players do" %}</h1><p>{% translate "Choose a game to review its rounds, decisions, and runs." %}</p></div>{% if operator %}<a class="btn btn--azul" href="{% url 'admin:playtests_playtestproject_changelist' %}">{% translate "Configure in admin" %}</a>{% endif %}</header>
 <div class="lab-projects">
-{% for lab in projects %}<article class="lab-card"><p class="lab-muted">{{ lab.project.studio.name }}</p><h2>{{ lab.project.title }}</h2><p>{% if lab.is_archived %}Archivado{% elif lab.is_enabled %}Habilitado{% else %}Recolección deshabilitada{% endif %}</p><a class="btn btn--coral" href="{% url 'playtests:review_project' lab.pk %}">Revisar rondas</a></article>
-{% empty %}<div class="lab-card lab-empty"><h2>No tienes juegos asignados</h2><p>El operador {{ operator_name }} puede asignarte acceso a un proyecto. Pertenecer a un estudio no concede acceso al Lab.</p></div>{% endfor %}
+{% for lab in projects %}<article class="lab-card"><p class="lab-muted">{{ lab.project.studio.name }}</p><h2>{{ lab.project.title }}</h2><p>{% if lab.is_archived %}{% translate "Archived" %}{% elif lab.is_enabled %}{% translate "Enabled" %}{% else %}{% translate "Collection disabled" %}{% endif %}</p><a class="btn btn--coral" href="{% url 'playtests:review_project' lab.pk %}">{% translate "Review rounds" %}</a></article>
+{% empty %}<div class="lab-card lab-empty"><h2>{% translate "You have no assigned games" %}</h2><p>{% blocktranslate with operator=operator_name %}The operator {{ operator }} can grant you access to a project. Belonging to a studio does not grant access to the Lab.{% endblocktranslate %}</p></div>{% endfor %}
 </div>
 {% include "playtests/_pagination.html" with page=projects %}
 {% endblock %}

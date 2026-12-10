@@ -161,9 +161,9 @@ class LaneReceiverTests(LabFixture):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             if name != "run_export":
-                self.assertNotContains(response, "Doctrina")
-                self.assertNotContains(response, "Región inicial")
-                self.assertNotContains(response, "hasta el mes")
+                self.assertNotContains(response, "Doctrine")
+                self.assertNotContains(response, "Starting region")
+                self.assertNotContains(response, "up to month")
             self.client.force_login(self.stranger)
             self.assertEqual(self.client.get(url).status_code, 404)
             self.client.force_login(self.reader)

@@ -109,25 +109,25 @@ class ReviewAccessTests(ReviewFixture):
         self.client.force_login(self.reader)
         response = self.client.get(self.route())
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Elecciones que sí observamos")
+        self.assertContains(response, "Observed choices")
         self.assertEqual(response.context["summary"]["runs"], 9)
         self.assertEqual(response.context["summary"]["testers"], 4)
         self.assertEqual(response.context["summary"]["finished"], 4)
         self.assertEqual(response.context["summary"]["abandoned"], 1)
         self.assertEqual(response.context["summary"]["unfinished"], 4)
         self.assertIn("projects", self.client.get(reverse("playtests:projects")).json())
-        self.assertNotContains(response, "Guardar decisión")
+        self.assertNotContains(response, "Save decision")
 
     def test_build_release_notes_show_escaped_on_round_and_project(self):
         self.client.force_login(self.reader)
-        self.assertNotContains(self.client.get(self.route()), "Cambios de esta build")
+        self.assertNotContains(self.client.get(self.route()), "Build changes")
         PlaytestBuild.objects.filter(pk=self.round.build_id).update(
             release_notes="0.3.4 · escala original\n<script>x</script>"
         )
         response = self.client.get(self.route())
-        self.assertContains(response, "Cambios de esta build")
+        self.assertContains(response, "Build changes")
         self.assertContains(response, "0.3.4 · escala original<br>&lt;script&gt;")
-        self.assertContains(self.client.get(self.route("review_project")), "Cambios: 0.3.4 · escala original")
+        self.assertContains(self.client.get(self.route("review_project")), "Changes: 0.3.4 · escala original")
 
     def test_all_review_and_download_routes_scope_project_round_run(self):
         self.client.force_login(self.reader)
@@ -334,7 +334,7 @@ class DecisionTests(ReviewFixture):
         self.client.post(self.route(), self.note_data())
         PlaytestRun.objects.filter(pk=self.base_run.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         response = self.client.get(self.route())
-        self.assertContains(response, "Evidencia vencida o retirada")
+        self.assertContains(response, "Evidence expired or removed")
         self.assertNotContains(response, f'href="{self.route("run")}"')
         # This is an isolated test of FK behavior, not implementation of E6 purge.
         self.base_run.delete()
@@ -342,7 +342,7 @@ class DecisionTests(ReviewFixture):
         self.assertIsNone(note.evidence_run_id)
         self.assertTrue(note.evidence_attached)
         self.assertEqual(note.decision, "Aclarar el costo y el alcance.")
-        self.assertContains(self.client.get(self.route()), "Evidencia vencida o retirada")
+        self.assertContains(self.client.get(self.route()), "Evidence expired or removed")
 
     def test_revocation_also_blocks_note_creation(self):
         self.client.force_login(self.reviewer)

@@ -322,8 +322,8 @@ class SyntheticAdapterTests(LabFixture):
                 ]:
                     response = self.client.get(reverse("playtests:" + route, args=args))
                     self.assertContains(response, "Synthetic game: 1")
-                    self.assertNotContains(response, "Dificultad")
-                    self.assertNotContains(response, "Región inicial")
+                    self.assertNotContains(response, "Difficulty")
+                    self.assertNotContains(response, "Starting region")
                 self.assertContains(response, "/static/js/htmx.min.js")
                 self.assertContains(response, "ping")
 
@@ -377,7 +377,7 @@ class ReviewScalingTests(LabFixture):
             response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["summary"]["summary_unavailable"], 1000)
-        self.assertContains(response, "necesitan reconstruir su resumen")
+        self.assertContains(response, "need their summary rebuilt")
         self.assertTrue(all(report["summary_unavailable"] for report in response.context["runs"]))
         self.assertFalse(any("playtests_playtestevent" in query["sql"].lower() for query in queries))
 

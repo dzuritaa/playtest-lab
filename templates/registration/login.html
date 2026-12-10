@@ -1,13 +1,13 @@
-{% extends "base.html" %}
-{% block title %}Sign in · Playtest Lab{% endblock %}
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Sign in" %} · Playtest Lab{% endblock %}
 {% block body %}
 <section style="max-width:420px;margin:64px auto;padding:24px;font-family:system-ui,sans-serif;">
   <h1>Playtest Lab</h1>
-  <p>Private playtest review access.</p>
+  <p>{% translate "Private playtest review access." %}</p>
   <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit">Sign in</button>
+    <button type="submit">{% translate "Sign in" %}</button>
   </form>
 </section>
 {% endblock %}

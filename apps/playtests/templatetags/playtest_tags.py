@@ -1,17 +1,26 @@
 from django import template
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 register = template.Library()
+
+_OUTCOMES = {
+    "won": gettext_lazy("Victory"),
+    "lost": gettext_lazy("Defeat"),
+    "abandoned": gettext_lazy("Explicit abandon"),
+    "unfinished": gettext_lazy("No confirmed ending"),
+}
 
 
 @register.filter
 def duration(value):
     if not isinstance(value, (int, float)):
-        return "Sin datos"
+        return _("No data")
     milliseconds = round(value)
     if milliseconds < 1000:
         return f"{milliseconds} ms"
     if milliseconds < 60000:
-        return f"{milliseconds / 1000:.1f} s".replace(".", ",")
+        return f"{milliseconds / 1000:.1f} s"
     seconds = milliseconds // 1000
     hours, rest = divmod(seconds, 3600)
     minutes, seconds = divmod(rest, 60)
@@ -20,7 +29,15 @@ def duration(value):
 
 @register.filter
 def round_state(value):
-    return {"draft": "Borrador", "open": "Abierta", "closed": "Cerrada"}.get(value, value)
+    return {"draft": _("Draft"), "open": _("Open"), "closed": _("Closed")}.get(value, value)
+
+
+@register.filter
+def outcome_label(value, fallback=""):
+    label = _OUTCOMES.get(value)
+    if label is not None:
+        return label
+    return fallback or value
 
 
 @register.filter

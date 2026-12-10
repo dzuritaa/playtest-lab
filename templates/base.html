@@ -1,10 +1,10 @@
-<!doctype html>
-<html lang="en">
+{% load i18n %}{% get_current_language as CURRENT_LANGUAGE %}<!doctype html>
+<html lang="{{ CURRENT_LANGUAGE|default:'en' }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{% block title %}Playtest Lab{% endblock %}</title>
-  <meta name="description" content="{% block description %}Consent-first, zero-PII game playtesting review server.{% endblock %}" />
+  <meta name="description" content="{% block description %}{% translate 'Consent-first, self-hostable game playtesting review server.' %}{% endblock %}" />
   {% block meta_robots %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
   {% block head_extra %}{% endblock %}
 </head>

@@ -1,27 +1,28 @@
 import json
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils.translation import gettext as _
 
 from apps.playtests.summaries import rebuild
 
 
 class Command(BaseCommand):
-    help = "Reconstruye resúmenes vigentes por bloques. Simula por defecto; nunca abre recepción."
+    help = _("Rebuild unexpired run summaries in bounded batches. Dry-run by default; never opens collection.")
 
     def add_arguments(self, parser):
         mode = parser.add_mutually_exclusive_group()
-        mode.add_argument("--apply", action="store_true")
-        mode.add_argument("--dry-run", action="store_true", help="Simular sin escribir (predeterminado).")
-        parser.add_argument("--limit", type=int, default=100)
-        parser.add_argument("--time-budget", type=float, default=15)
+        mode.add_argument("--apply", action="store_true", help=_("Persist rebuilt summaries."))
+        mode.add_argument("--dry-run", action="store_true", help=_("Simulate without writing (default)."))
+        parser.add_argument("--limit", type=int, default=100, help=_("Maximum runs per batch."))
+        parser.add_argument("--time-budget", type=float, default=15, help=_("Time budget in seconds."))
         parser.add_argument(
             "--after",
             type=int,
             default=0,
-            help="Continuar después de next_after; necesario para varios bloques con --force.",
+            help=_("Resume after next_after; required for multiple batches with --force."),
         )
         parser.add_argument(
-            "--force", action="store_true", help="Recalcular también resúmenes actuales dentro del bloque."
+            "--force", action="store_true", help=_("Also recompute up-to-date summaries within the batch.")
         )
 
     def handle(self, *args, **options):
@@ -31,6 +32,6 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from None
         except Exception:
             raise CommandError(
-                "summary_rebuild_failed; comprueba la base y las migraciones antes de repetir el bloque."
+                _("summary_rebuild_failed; check the database and migrations before repeating the batch.")
             ) from None
         self.stdout.write(json.dumps(result))

@@ -1,0 +1,84 @@
+# Contributing to Playtest Lab
+
+Thank you for contributing to Playtest Lab. Keep changes focused, preserve wire compatibility for published adapters, and never commit real player data or credentials.
+
+## Development Setup
+
+Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/dzuritaa/playtest-lab.git
+cd playtest-lab
+uv sync --frozen
+```
+
+Optional local `.env` for interactive development (`DJANGO_ENV=development` enables reading `.env`):
+
+```bash
+cp .env.example .env
+```
+
+Never commit `.env` or local SQLite databases.
+
+## Verification Commands
+
+Run these before opening a pull request (set `PYTHONDONTWRITEBYTECODE=1` to keep the tree clean):
+
+### 1. Offline contract self-test
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self-test
+```
+
+### 2. Django checks and migration consistency
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 DJANGO_DEBUG=true uv run python manage.py check
+PYTHONDONTWRITEBYTECODE=1 DJANGO_DEBUG=true uv run python manage.py makemigrations --check --dry-run
+```
+
+### 3. Test suite (SQLite and PostgreSQL)
+
+SQLite (fast local loop; skips PostgreSQL-only row-lock concurrency tests):
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test apps --noinput
+```
+
+PostgreSQL (full suite with 0 skipped tests, matching CI):
+
+```bash
+DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
+  PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test apps --noinput
+```
+
+### 4. Lint and formatting
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+```
+
+### 5. Translations (i18n)
+
+English is the source language for code, templates, and documentation; Spanish (`es`) ships as a compiled locale. If you add or edit user-facing strings:
+
+1. Wrap strings in `gettext`/`gettext_lazy` (Python) or `{% translate %}`/`{% blocktranslate %}` (templates).
+2. Add or update the Spanish translation in `locale/es/LC_MESSAGES/django.po`.
+3. Recompile and verify catalog sync:
+   ```bash
+   PYTHONDONTWRITEBYTECODE=1 uv run python scripts/i18n.py compile
+   PYTHONDONTWRITEBYTECODE=1 uv run python scripts/i18n.py check
+   ```
+
+## Adding a Game Adapter
+
+New games and contract versions register declaratively through `contracts/playtests/registry.json` without editing core ingestion, models, migrations, or generic templates. Follow the full walkthrough and PR checklist in [docs/adding-an-adapter.md](docs/adding-an-adapter.md).
+
+## Commit and Pull Request Guidelines
+
+- Keep commits small and single-purpose with clear imperative summaries.
+- Preserve wire compatibility for every fixture listed in `contracts/playtests/registry.json` (see [docs/versioning.md](docs/versioning.md)).
+- Never include real player telemetry, production UUIDs, or private local paths in fixtures or docs.
+- Fill out the pull request checklist and note whether you ran the PostgreSQL test suite.
+- For security or privacy vulnerabilities, do **not** open a PR or public issue—follow [SECURITY.md](SECURITY.md).

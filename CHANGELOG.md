@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to Playtest Lab are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).
+
+## [Unreleased]
+
+### Added
+- **Pluggable adapter core:** Typed `Adapter` and `FilterField` registry driven by `contracts/playtests/registry.json`, shared `v1/envelope.schema.json` (`urn:playtest-lab:envelope:1.0`) composed via `$ref`, built-in generic templates, and a synthetic third-adapter boundary test proving zero core/template/migration edits.
+- **Privacy & comment controls:** Conservative contact redaction (emails, phone numbers, URLs, UUIDs) before storing free-text comments (`apps/playtests/comments.py`), per-round `comments_enabled` toggle, and uniform `@private` headers across HTML and JSON routes.
+- **Platform hardening & deployment:** Fail-closed production settings (`DJANGO_DEBUG=false`, strong `DJANGO_SECRET_KEY` enforcement, HTTPS/HSTS/cookie defaults), wired `PlaytestPrivacyFilter` on Django and Gunicorn HTTP loggers, multi-stage non-root `Dockerfile` pinned to `uv.lock`, `.dockerignore`, Compose `migrate` and hourly `maintenance` purge services, and `deploy/` Nginx proxy + backup/restore runbook.
+- **CI pipeline:** GitHub Actions workflow covering `ruff`, offline contract self-test across all 7 adapters, production `check --deploy`, migration check, SQLite and PostgreSQL 16 (0 skipped) test suites, i18n `.po`/`.mo` + `makemessages` check, and Docker image smoke test.
+- **Incremental ingestion & `gtc-web` upgrade path:** Per-run locking with conditional budget updates, incremental validation/summary state, `import_playtest_config` command preserving `collection_id`/`round_id`/`build_id`, and `docs/ingestion.md` + `docs/upgrading-from-gtc-web.md`.
+- **Documentation, community files, and i18n:** English `docs/architecture.md`, `docs/operations.md`, `docs/adding-an-adapter.md`, `docs/versioning.md`; archived `gtc-web` Spanish phase diaries in `docs/history/`; `contracts/playtests/evidence/README.md`; `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates; English source UI with compiled Spanish (`es`) locale and `scripts/i18n.py`.
+- **Vendored HTMX:** Pinned `static/js/htmx.min.js` (2.0.4) with SHA-256 verification and zero third-party requests.
+
+### Changed
+- Renamed `apps.alumni` to `apps.registry` and replaced hardcoded GTC branding with configurable `PLAYTESTS_OPERATOR_NAME`.
+- Moved `/healthz/` and `/readyz/` to `apps/playtests/health.py` (breaking the `apps.core` -> `apps.playtests` import cycle) and fixed `/readyz/` to return bounded `503` on database outage and require a fresh purge heartbeat when collection is enabled.
+- Reordered receiver admission so malformed payloads, invalid adapters/UUIDs, and unknown `collection_id` values fail with `4xx` before touching the global rate circuit breaker.
+- Replaced model `choices` on `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` with registry validation in `clean()`.
+- Switched round listings to SQL pagination, bounded cohort aggregation (`COHORT_LIMIT = 1000`), and chunked streaming JSON exports (`StreamingHttpResponse`).
+- Updated adapters to raise transport-agnostic `ContractViolation` instead of HTTP status errors.
+
+### Fixed
+- Rejected newline-suffixed UUIDs and non-string adapter values with `422` instead of `500`.
+- Set `lock_timeout` and `statement_timeout` before acquiring row locks in `retention.reconcile()`.
+- Enforced `PlaytestRun` project/round and tester/round invariants in `clean()` and `save()`.
+
+## [0.9.0-beta] - 2026-12-09
+
+### Added
+- Initial public beta extraction of Playtest Lab as a standalone MIT-licensed repository from `gtc-web`.
+- JSON Schema 2020-12 contracts and offline validator for *The Awakening of Cthulhu* (`awakening-1` through `awakening-6`) and *Lane Heroes* (`laneheroes-1`).
+- Durable batch ingestion (`POST /api/playtests/v1/batches/`), private project-scoped review UI, design decision logs, bounded 6-month retention purge, and operational management commands.
+- Historical synthetic validation evidence from phases E1–E6 (`contracts/playtests/evidence/`).
+
+[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.9.0-beta...HEAD
+[0.9.0-beta]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.9.0-beta

@@ -1,38 +1,33 @@
 # Playtest Lab
 
-> **Status: Public Beta (v0.9.0-beta)** — Extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg) as a standalone, MIT-licensed open-source reference server and telemetry contract. Validated in two live game builds (*The Awakening of Cthulhu* and *Lane Heroes*). Not yet feature-complete for general multi-engine drop-in SDKs — see [Roadmap](#roadmap).
+[![CI](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Playtest Lab** is a **consent-first, zero-PII, self-hostable game playtesting protocol and review server** built for independent game studios, game-development schools, and community game jams.
+> **Status: Public Beta (v0.9.0-beta)** — Standalone, MIT-licensed telemetry contract and private review server extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg). Validated on two live games (*The Awakening of Cthulhu* and *Lane Heroes*). Engine SDK packages are out of scope for now — see [Roadmap](#roadmap).
 
-Most small studios face a bad bargain when testing a build: either ship blind, or drop in proprietary cloud analytics SDKs (Unity Analytics, GameAnalytics, Firebase) that fingerprint players, lock studios into closed clouds, and monetize behavioral data. Playtest Lab provides an open alternative you own and operate yourself.
-
----
+**Playtest Lab** is a **consent-first, self-hostable game playtesting telemetry protocol and review server** built for independent studios, game-development schools, and community game jams.
 
 ## Core Design Principles
 
-- **Explicit opt-in consent:** Players see what will be collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
-- **Zero PII, zero fingerprinting:** No player names, emails, logins, hardware IDs, or cross-game tracking. Each tester receives a random UUID scoped strictly to one project + playtest round. Private review pages disable third-party scripts, search indexing (`noindex, nofollow`), and browser caching (`private, no-store`).
-- **Verifiable retention & automated purge:** Detailed gameplay records expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by bounded management commands (`purge_playtests`), while preserving anonymized design decisions.
-- **Collection off by default:** `PLAYTESTS_COLLECTION_ENABLED=false` globally, every playtest round starts paused, CORS accepts exact HTTPS build origins only (no wildcards), and collection identifiers grant write-only ingestion — never read access.
-- **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Every summary reports sample size, partial coverage, and capture gaps instead of hiding missing data as zeros.
+- **Explicit opt-in consent:** Players see what is collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
+- **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages disable third-party scripts (HTMX 2.0.4 is vendored locally), search indexing (`noindex, nofollow`), and browser caching (`private, no-store`), and strip private paths from HTTP logs.
+- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` fails closed when collection is enabled and the purge heartbeat is missing or stale.
+- **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (no wildcards or cookies), and `collection_id` grants write-only ingestion—never read access.
+- **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Summaries report sample size, partial coverage, and capture gaps instead of hiding missing data as zeros.
 
----
-
-## What Is Included Today (Beta)
+## What Is Included
 
 | Component | Path | What it does |
 |---|---|---|
-| **Open Event Contract (JSON Schema 2020-12)** | `contracts/playtests/` | Versioned batch schema (`v1`), payload/rate/quota limits (`limits.json`), 91 valid & 175 rejected test fixtures, and a zero-Django offline validator (`validate.py`). |
-| **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent batch receipts (`201`/`200`), per-event deduplication, content conflict rejection (`409`), strict rate/quota controls, and clock/sequence invariant checks. |
-| **Private Review & Decision Log UI** | `apps/playtests/review.py`, `templates/playtests/` | Project-scoped reader/reviewer/operator access (Django + HTMX, works without JS), round summaries, chronological run timelines, JSON exports, and design decision logs. |
-| **Retention & Operations Commands** | `apps/playtests/management/commands/` | `purge_playtests` (dry-run default, `--apply`), `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, plus `/healthz/` and `/readyz/`. |
-| **Reference Game Adapters** | `apps/playtests/adapters/`, `contracts/playtests/` | Proven on two live games across Godot/Web, Android, and Unity prototypes: *The Awakening of Cthulhu* (`awakening-1` through `awakening-6`) and *Lane Heroes* (`laneheroes-1`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 191 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, and clock/sequence invariants. |
+| **Pluggable Adapter Core** | `apps/playtests/adapters/` | Registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`). |
+| **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
+| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
----
+## Quickstart
 
-## Quickstart (Local Verification)
-
-Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/) (or standard `pip` + `venv`).
+Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 
 ### 1. Run the offline contract self-test (no database required)
 
@@ -40,31 +35,33 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/) (or standard `pip` 
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-This verifies the JSON Schema 2020-12 contract against 91 valid batches, 175 invalid/adversarial cases, and reference game streams.
+Checks all 7 registered adapters against 97 valid batches, 191 rejected/adversarial cases, and reference streams.
 
-### 2. Run the Django test suite
+### 2. Run checks and the Django test suite
 
 ```bash
+uv sync --frozen
 uv run python manage.py check
-uv run python manage.py test apps.playtests --noinput
+uv run python manage.py test apps --noinput
 ```
 
-*(Note: 10 multi-connection concurrency tests require PostgreSQL and are skipped automatically on SQLite; set `DATABASE_URL=postgres://...` to run the full PostgreSQL concurrency suite.)*
+Set `DATABASE_URL=postgres://...` to include the PostgreSQL-only concurrency tests (which skip automatically on SQLite).
 
-### 3. Run locally with Docker Compose (PostgreSQL + Gunicorn)
+### 3. Run with Docker Compose (PostgreSQL + Gunicorn + Purge)
+
+`docker-compose.yml` requires real secrets—there are no insecure fallback passwords or secret keys.
 
 ```bash
 cp .env.example .env
-docker compose up --build
-```
-
-Then create an operator account and open `http://localhost:8000/admin/` and `http://localhost:8000/playtests/`:
-
-```bash
+# Edit .env: set a random DJANGO_SECRET_KEY (48+ chars) and POSTGRES_PASSWORD.
+# For local HTTP without a reverse proxy, also set DJANGO_SECURE_SSL_REDIRECT=false,
+# DJANGO_SESSION_COOKIE_SECURE=false, DJANGO_CSRF_COOKIE_SECURE=false,
+# DJANGO_SECURE_HSTS_SECONDS=0, and DJANGO_SECURE_PROXY_SSL_HEADER=.
+docker compose up -d --build
 docker compose exec web python manage.py createsuperuser
 ```
 
----
+Open `http://127.0.0.1:8000/admin/` and `http://127.0.0.1:8000/playtests/`. For production TLS, per-IP rate limiting, and backups, place `deploy/nginx.conf` in front and follow [docs/operations.md](docs/operations.md) and [deploy/README.md](deploy/README.md).
 
 ## Architecture Overview
 
@@ -73,27 +70,35 @@ Game Build (itch.io / Web / Desktop / Mobile)
   └─ Opt-in Consent UI + Bounded Offline Queue + Local JSON Export
        │  HTTPS POST /api/playtests/v1/batches/  (write-only collection_id, exact CORS)
        ▼
-Playtest Lab Server (Django + PostgreSQL)
-  ├─ Shared JSON Schema 2020-12 + Invariant Validator (idempotent receipts, 409 on conflict)
-  ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / operator)
+Reverse Proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
+       │
+       ▼
+Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
+  ├─ Shared v1 Envelope + Adapter Registry (contracts/playtests/registry.json)
+  ├─ Transactional Ingestion (idempotent receipts, comment redaction, 409 conflicts)
+  ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / operator, EN/ES)
   └─ Scheduled Retention Purge (6-month expiry + /readyz/ heartbeat check)
 ```
 
----
+## Documentation
+
+- [Architecture](docs/architecture.md) — module map, request flows, adapter registry, data model, retention, privacy, and security.
+- [Ingestion Internals](docs/ingestion.md) — lock hierarchy, incremental state, and concurrency guarantees.
+- [Operations](docs/operations.md) — environment variables, Docker and non-Docker deployment, scheduled purge, readiness, and troubleshooting.
+- [Adding an Adapter](docs/adding-an-adapter.md) — step-by-step guide and PR checklist for registering a new game.
+- [Versioning & Compatibility](docs/versioning.md) — envelope vs. adapter versions, deprecation statuses, and legacy defaults.
+- [Upgrading from `gtc-web`](docs/upgrading-from-gtc-web.md) — ID-preserving migration and live build cutover.
+- [Deployment & Backups](deploy/README.md) — Nginx edge proxy, cron purge, `pg_dump`, and quarantine restore.
+- [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Roadmap
 
-Playtest Lab is currently an operational beta proven on two games. Planned open-source milestones:
-
-1. **Generic Schema & Engine-Agnostic Core:** Generalize beyond game-specific adapters into an extensible core event spec any genre can adopt without writing custom server migrations.
-2. **Drop-In Open Engine SDKs:** MIT-licensed client packages with built-in opt-in consent modals, offline retry queues, and local JSON export for **Godot 4**, **Unity**, and **Web/HTML5**.
-3. **One-Command Self-Hosting & Documentation:** English/Spanish deployment guides, turnkey backup/purge setup, and low-cost VPS/Docker blueprints for small studios and classrooms.
-4. **Community Pilots:** Open testing with indie studios, universities, and game jams across Latin America and globally.
-
----
+1. **Drop-In Open Engine SDKs:** MIT-licensed client packages with opt-in consent modals, offline retry queues, and local JSON export for **Godot 4**, **Unity**, and **Web/HTML5**.
+2. **Additional Reference Adapters:** Ready-made templates for common genres beyond strategy and lane combat.
+3. **Community Pilots:** Open testing with indie studios, universities, and game jams across Latin America and globally.
 
 ## Origin & License
 
-Created by **David Zurita** ([GameTime Continuum](https://gametimecontinuum.gg), Quito, Ecuador) to help independent teams and students test games with real players without surrendering player privacy.
+Created by **David Zurita** ([GameTime Continuum](https://gametimecontinuum.gg), Quito, Ecuador) so independent teams and students can test games with real players without surrendering player privacy.
 
 Released under the [MIT License](LICENSE).

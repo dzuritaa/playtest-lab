@@ -124,7 +124,7 @@ class Awakening6ContractTests(SimpleTestCase):
             html = render_to_string(
                 "playtests/adapters/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
             )
-            for text in ("Remates invocados", "Rito detenido", "Rendimiento por talento", "world_forgets"):
+            for text in ("Capstones invoked", "Halted rite", "Yield per talent", "world_forgets"):
                 self.assertIn(text, html)
 
     def test_madness_and_grace_summaries_use_received_observations(self):
@@ -163,7 +163,7 @@ class Awakening6ContractTests(SimpleTestCase):
         self.assertEqual(empty_regions["madness_dread_approx"], 0)
         self.assertEqual(empty_regions["quickened_sites_max"], 0)
         html = render_to_string("playtests/adapters/awakening/_awakening6.html", {"telemetry": empty})
-        self.assertIn("Sin datos", html)
+        self.assertIn("No data", html)
         self.assertNotIn("None", html)
 
     def test_dreams_yield_is_valid_before_the_rite(self):
@@ -211,12 +211,12 @@ class Awakening6ContractTests(SimpleTestCase):
                 "playtests/adapters/awakening/_awakening6.html", {"telemetry": report, "cohort": cohort}
             )
             for text in (
-                "Madness media observada",
-                "Madness máxima observada",
-                "Dread de Madness acumulado (aproximación)",
-                "Máximo de sitios acelerados",
-                "Respiros otorgados observados",
-                "10 meses concedidos",
+                "Mean observed Madness",
+                "Max observed Madness",
+                "Cumulative Madness Dread (approx.)",
+                "Max quickened sites",
+                "Observed grace periods granted",
+                "10 months granted",
             ):
                 self.assertIn(text, html)
         # Historical adapters never acquire v6 labels or fabricated values.
@@ -317,15 +317,15 @@ class Awakening6ReceiverTests(LabFixture):
         ):
             response = self.client.get(reverse("playtests:" + name, args=args))
             for text in (
-                "Remates invocados",
-                "Rito detenido",
-                "Rendimiento por talento",
+                "Capstones invoked",
+                "Halted rite",
+                "Yield per talent",
                 "world_forgets",
-                "Madness y respiros",
-                "10 meses concedidos",
+                "Madness and grace periods",
+                "10 months granted",
             ):
                 self.assertContains(response, text)
-            self.assertNotContains(response, "Doctrina")
+            self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:run_export", args=[self.lab.pk, self.round.pk, run.pk]))
         exported = response.json()
         self.assertTrue(exported["summary"]["telemetry_v6"])
@@ -352,9 +352,8 @@ class Awakening6ReceiverTests(LabFixture):
         run = PlaytestRun.objects.get()
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Olvidada")
-        self.assertContains(response, "Olvidadas")
-        self.assertNotContains(response, "Ofrendas")
+        self.assertContains(response, "Forgotten")
+        self.assertNotContains(response, "Offerings")
         self.assertEqual(sum(row["forgotten"] for row in run.summary["threats"]), 1)
         self.assertEqual(sum(row["ignored"] for row in run.summary["threats"]), 0)
         self.assertEqual(sum(row["resolved"] for row in run.summary["threats"]), 1)

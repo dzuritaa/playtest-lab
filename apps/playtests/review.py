@@ -8,6 +8,7 @@ from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden, 
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .adapters import LEGACY_DEFAULT, descriptor
@@ -63,7 +64,7 @@ def decorate(report, run):
     report.update(
         id=run.pk,
         tester_id=str(run.tester.client_id),
-        tester_label="Tester " + str(run.tester.client_id)[:8],
+        tester_label=_("Tester %(id)s") % {"id": str(run.tester.client_id)[:8]},
         first_received_at=run.first_received_at,
         expires_at=run.expires_at,
         last_received_at=run.last_received,
@@ -138,12 +139,12 @@ def project(request, project_id):
     if selected:
         build = get_object_or_404(lab.builds.all(), pk=selected) if _uuid(selected) else None
         if build is None:
-            return HttpResponseBadRequest("Build no válida.")
+            return HttpResponseBadRequest(_("Invalid build."))
         rounds = rounds.filter(build=build)
     destination = request.GET.get("round", "")
     if destination:
         if not _uuid(destination):
-            return HttpResponseBadRequest("Ronda no válida.")
+            return HttpResponseBadRequest(_("Invalid round."))
         round_ = get_object_or_404(rounds, pk=destination)
         return redirect("playtests:review_round", project_id=lab.pk, round_id=round_.pk)
     return draw(
@@ -178,7 +179,7 @@ def round_detail(request, project_id, round_id):
     decision_form = None
     if request.method == "POST":
         if not reviewer:
-            return HttpResponseForbidden("No tienes permiso para registrar decisiones en este juego.")
+            return HttpResponseForbidden(_("You do not have permission to record decisions for this game."))
         decision_form = DecisionForm(request.POST, round_=round_, user=request.user)
         if decision_form.is_valid():
             decision = decision_form.save(commit=False)
@@ -187,13 +188,13 @@ def round_detail(request, project_id, round_id):
                 decision.save()
             except ValidationError:
                 decision_form.add_error(
-                    None, "La evidencia o el seguimiento dejaron de estar disponibles. Revisa la selección."
+                    None, _("The evidence or follow-up is no longer available. Check your selection.")
                 )
             else:
                 return redirect(reverse("playtests:review_round", args=[lab.pk, round_.pk]) + "#decisiones")
     form = filters_for(request, round_.build.adapter)
     if form is None:
-        return HttpResponseBadRequest("Filtro no válido.")
+        return HttpResponseBadRequest(_("Invalid filter."))
     runs = filtered_runs(request.user, lab, round_, form.cleaned_data)
     summary = cohort(runs, round_.build.adapter)
     page = page_of(runs, request.GET.get("page"))
@@ -287,7 +288,7 @@ def round_export(request, project_id, round_id):
     round_ = round_for(lab, round_id)
     form = filters_for(request, round_.build.adapter)
     if form is None:
-        return HttpResponseBadRequest("Filtro no válido.")
+        return HttpResponseBadRequest(_("Invalid filter."))
     runs = filtered_runs(request.user, lab, round_, form.cleaned_data)
     # Freeze the upper insertion bound before aggregation, without materializing ids.
     last_pk = runs.aggregate(last=Max("pk"))["last"]
@@ -345,7 +346,8 @@ def run_export(request, project_id, round_id, run_id):
 def operations(request):
     if not is_operator(request.user):
         return HttpResponseForbidden(
-            f"Solo {getattr(settings, 'PLAYTESTS_OPERATOR_NAME', 'Playtest Lab operator')} puede consultar este diagnóstico."
+            _("Only %(operator)s can view this diagnostic.")
+            % {"operator": getattr(settings, "PLAYTESTS_OPERATOR_NAME", "Playtest Lab operator")}
         )
     from .operations import snapshot
 
