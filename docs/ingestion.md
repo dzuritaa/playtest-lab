@@ -1,0 +1,118 @@
+# Ingestion internals
+
+How `POST /api/playtests/v1/batches/` turns one batch into stored events, a receipt and an updated run summary, and how that work stays correct under concurrency. Code: `apps/playtests/receiver.py` (HTTP edge), `apps/playtests/ingestion.py` (transaction), `apps/playtests/adapters/state.py` (resumable state).
+
+## Guarantees
+
+- **All or nothing.** Events, the optional comment, the derived summary, the stream state, the receipt and the budget charge commit in one transaction. A `201` or `200` means the events are stored.
+- **Idempotent receipts.** The same `batch_id` with the same content returns the original receipt with `200`. Different content under a stored `batch_id`, or a stored event ID/sequence with different content, returns `409 content_conflict` and changes nothing.
+- **Summary equals a full replay.** After every accepted batch, `PlaytestRun.summary` and `has_gaps` are exactly what validating and summarizing all stored events of the run in sequence order would produce. `apps/playtests/test_ingestion_incremental.py` checks this over random in-order, gap-filling, shuffled and repeated batch sequences for every adapter.
+- **Quotas never overshoot.** Per-run, per-session, per-comment and project budget limits hold under concurrent batches.
+
+## Admission order
+
+`receiver.batches()` rejects cheaply before any write:
+
+1. Method, `PLAYTESTS_COLLECTION_ENABLED`, exact `Origin` allowlist, preflight.
+2. Media type and body size; strict JSON; envelope and adapter schema; within-batch invariants (`validate_batch`).
+3. Collection lookup by `collection_id` (`404` when unknown). Only now are rate buckets touched: global circuit breaker, per project, then per run with burst.
+4. `receive_batch()`:
+   1. Ensure the project's budget row exists. `PlaytestProject.save()` creates it; projects without one get it here, committed on its own before the batch transaction.
+   2. Open the transaction; take the locks below; re-check the collection window (`collection_error`) and that `round_id`, `build_id` and `adapter` match the round; the start event's `ruleset` must equal the build's.
+   3. Lock the run row; a stored receipt for `batch_id` answers `200` or `409` here.
+   4. Create the tester and run if new; otherwise check run expiry (`410`), round, tester and coverage (`409`).
+   5. Receipt count, new-session count (`429`).
+   6. Deduplicate: load only stored events whose ID or sequence appears in the batch (at most 64 rows). Equal hashes are repeats; different hashes are `409`.
+   7. Run-wide stream validation of the new events (`409`/`422`), incrementally when possible (next section).
+   8. Comment redaction, comment conflict and comment quota.
+   9. Early budget check from the budget row as read (no lock): obvious overflows return `429` before any write.
+   10. Write events, comment, summary, stream state and receipt.
+   11. Charge the budget with one conditional `UPDATE` (last statement). If it matches no row, the quota was reached concurrently: `429` and the whole transaction rolls back.
+
+## Lock order
+
+Every code path takes row locks in this order and never in reverse:
+
+| Order | Row | Ingestion (`receive_batch`) | Purge, rebuild, reconcile, import |
+| --- | --- | --- | --- |
+| 1 | `PlaytestProject` | `FOR SHARE` | `FOR UPDATE` (with `lock_timeout` 1 s on PostgreSQL, except import) |
+| 2 | `PlaytestRound` | `FOR SHARE` | not locked |
+| 3 | `PlaytestRun` | `FOR UPDATE` | `FOR UPDATE` (purge, via `select_for_update`); rebuild and import rely on the project lock |
+| 4 | `PlaytestBudget` | conditional `UPDATE`, last statement before commit | read and written under the exclusive project lock |
+
+Consequences:
+
+- **Batches of different runs of one project run in parallel.** Share locks on the project and round rows do not conflict with each other. Batches of the same run serialize on the run row, which also makes simultaneous retries of one batch return one `201` and one `200`.
+- **The budget row is the only project-wide serialization point**, and only between the conditional `UPDATE` and commit, which follows immediately. The row is never inserted inside a batch transaction, so the first batches of a project do not wait on that insert.
+- **Maintenance never overlaps a batch of the same project.** `purge_playtests` (`retention._purge_group`), `reconcile_playtest_budget` (`retention.reconcile`), `rebuild_playtest_summaries` (`summaries.rebuild`) and `import_playtest_config --include-runs` take the project row `FOR UPDATE`. That waits for in-flight batches and blocks new ones, so their read-modify-write of the budget, orphan tester deletion and summary rewrite cannot race ingestion. Under sustained traffic on one project, purge, rebuild and reconcile can hit their 1 s `lock_timeout`; purge reports `purge_batch_failed` and the next scheduled run retries. `retention.py` was not changed for this; its lock order already matches the table.
+- **Round lifecycle and project edits wait for in-flight batches.** `PlaytestRound.open()`, `close()` and `revoke()` lock the round row `FOR UPDATE`; saving a project (enable, disable, archive) updates its row. Both conflict with the share locks, so a batch admitted before a close commits first, and any batch after it sees the new state.
+- **SQLite** has no row locks: `FOR SHARE` is skipped and `select_for_update()` is a no-op, and SQLite serializes writers. Concurrency guarantees are verified on PostgreSQL only (`test_ingestion.ReceiverConcurrencyTests`, `test_ingestion_concurrency`, `test_retention_concurrency`, `test_summary_concurrency`).
+
+## Incremental state
+
+`PlaytestRunState` (one row per run, deleted with it) stores:
+
+| Field | Meaning |
+| --- | --- |
+| `version` | `"<format>:<adapter>:<STATE_VERSION>:<SUMMARY_VERSION>"` |
+| `last_sequence` | Highest stored sequence |
+| `event_count` | Stored events, for the `max_sequence` quota without counting rows |
+| `stream` | The adapter's `StreamValidator` attributes: per-session last events and starts, singletons, terminal flag, previous event, adapter-specific sets (annual months, talents, capstones, waves…) and the `has_gaps` counters |
+| `summary` | The adapter's `RunSummary` attributes: clocks, phase totals, counters and lists so far |
+
+Both folds are plain objects whose attributes are dicts, lists, sets, tuples, `Counter`s and JSON scalars. `adapters/state.py` encodes them as tagged JSON, so adapters need no serialization code. Restoring checks that the stored attribute names equal a freshly constructed object's; any difference is treated as stale state.
+
+### Common path
+
+A batch whose new events all have sequences above `last_sequence`, against state with the current `version`, is an **append**. The stored folds are restored, fed only the new events, and saved again. Stored events are not read back. A brand-new run starts from empty folds. Per-batch work is then bounded by the batch (64 events): `LongRunBenchmarkTests` checks that a batch at about 19,900 stored events issues the same number of SQL statements as one at 128 events and loads no stored payload.
+
+### Full replay
+
+The run's stored events are loaded (up to `max_sequence`), merged with the new ones, validated and summarized from scratch, and the state is rewritten when:
+
+- the batch fills a gap or arrives out of order (a new sequence ≤ `last_sequence`);
+- the state row is missing: runs stored before migration `0002`, imported runs whose state was not built, or after `rebuild_playtest_summaries`, which deletes it;
+- `version` differs: the adapter's `SUMMARY_VERSION` or `STATE_VERSION`, or the encoding format, changed;
+- the stored attributes no longer match the code;
+- the adapter does not support incremental state (below).
+
+A batch with no new events (a repeat under a new `batch_id`) against current state changes neither the summary nor the state.
+
+### Adapter interface
+
+Incremental support is optional and declared by the adapter module, so a new adapter works without it:
+
+- **Full-replay default:** `validate_stream(items, coverage) -> has_gaps` and `RunSummary(coverage)` with `add(session_id, event)` and `result()`. Every batch replays the run.
+- **Incremental:** additionally `StreamValidator`, a subclass of `adapters.state.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling `super().feed(items)` last. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
+- Bump the module's `STATE_VERSION` (default `1`) when a fold's attributes or their meaning change without a `SUMMARY_VERSION` change. Stale state is never wrong, only replayed once per run.
+
+The registry exposes this through `Adapter.state_version` (`None` means full replay only), `Adapter.start_state(coverage)` and `Adapter.resume_state(coverage, stream, summary)`.
+
+## Budget accounting
+
+`PlaytestBudget` holds, per project:
+
+- `daily_events`, `daily_bytes` and `quota_day`: admission for the current UTC day, reset when `quota_day` changes. Never refunded.
+- `retained_events`, `retained_bytes`: what is stored now. Purge subtracts what it deletes; `reconcile_playtest_budget` recomputes them from stored rows.
+
+A batch charges its new events and `byte_count` = new event bytes (`size_bytes`, the canonical event JSON) + `receipt_metadata_bytes` (256) + the canonical comment JSON when a new comment is stored. Repeats charge nothing.
+
+The charge is one statement:
+
+```sql
+UPDATE playtests_playtestbudget
+SET daily_events = CASE WHEN quota_day = :today THEN daily_events + :n ELSE :n END,
+    daily_bytes  = CASE WHEN quota_day = :today THEN daily_bytes + :b ELSE :b END,
+    quota_day = :today,
+    retained_events = retained_events + :n,
+    retained_bytes  = retained_bytes + :b
+WHERE project_id = :project
+  AND retained_events <= :max_retained_events - :n
+  AND retained_bytes  <= :max_retained_bytes - :b
+  AND (quota_day <> :today OR quota_day IS NULL
+       OR (daily_events <= :max_daily_events - :n AND daily_bytes <= :max_daily_bytes - :b));
+```
+
+Under PostgreSQL `READ COMMITTED`, a concurrent writer of the row makes this statement wait and then re-evaluate the `WHERE` clause on the committed row, so the check and the increment are atomic. Zero rows updated means `429 quota_exceeded` with `Retry-After: 86400`.
+
+`import_playtest_config --include-runs` adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged.

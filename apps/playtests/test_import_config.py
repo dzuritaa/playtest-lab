@@ -1,0 +1,212 @@
+"""Awakening upgrade path: a gtc-web dumpdata export keeps the IDs baked into shipped builds."""
+
+from datetime import datetime
+from datetime import timezone as datetime_timezone
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import uuid
+
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
+
+from apps.registry.models import Project, Studio
+
+from .contract import LIMITS, compact
+from .ingestion import replay, stored_items
+from .models import (
+    PlaytestBudget,
+    PlaytestBuild,
+    PlaytestComment,
+    PlaytestEvent,
+    PlaytestProject,
+    PlaytestReceipt,
+    PlaytestRound,
+    PlaytestRun,
+    PlaytestRunState,
+)
+from .retention import charges
+
+EXPORT = Path(__file__).resolve().parent / "testdata/gtc_web_export.json"
+FIXTURES = Path(__file__).resolve().parents[2] / "contracts/playtests/awakening-6/fixtures"
+ANCHOR = datetime(2026, 12, 9, 15, 0, tzinfo=datetime_timezone.utc)
+ORIGIN = "https://html-classic.itch.zone"
+ENDPOINT = "/api/playtests/v1/batches/"
+
+
+def uid(number):
+    return f"a0000000-0000-4000-8000-{number:012x}"
+
+
+LAB, BUILD, ROUND, COLLECTION = uid(1), uid(4), uid(7), uid(10)
+TESTER, RUN, SESSION = uid(0x22), uid(0x32), uid(0x42)
+BATCHES, COMMENT = (uid(0x52), uid(0x53)), uid(0x61)
+
+
+def live_body(number, **ids):
+    """A batch of the 0.9.6 build exactly as the client would send it to the new base URL."""
+    body = json.loads((FIXTURES / f"batch-alignment7-normal-{number:02d}.json").read_text())
+    body.update(collection_id=COLLECTION, build_id=BUILD, round_id=ROUND, tester_id=TESTER, run_id=RUN)
+    body.update(session_id=SESSION, batch_id=BATCHES[number - 1] if number <= 2 else str(uuid.uuid4()))
+    if number == 2:
+        body["comment"] = {"comment_id": COMMENT, "text": "Loved it, write me at player@example.invalid"}
+    body.update(ids)
+    return body
+
+
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PLAYTESTS_ALLOWED_ORIGINS=[ORIGIN])
+class ImportPlaytestConfigTests(TestCase):
+    def setUp(self):
+        clock = patch("django.utils.timezone.now", return_value=ANCHOR)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def run_import(self, *args, path=EXPORT):
+        output = StringIO()
+        call_command("import_playtest_config", str(path), *args, stdout=output)
+        return json.loads(output.getvalue())
+
+    def edited_export(self, change):
+        records = json.loads(EXPORT.read_text())
+        change(records)
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "export.json"
+        path.write_text(json.dumps(records))
+        return path
+
+    def post(self, body):
+        return self.client.post(ENDPOINT, compact(body), content_type="application/json", HTTP_ORIGIN=ORIGIN)
+
+    def counts(self):
+        return [
+            model.objects.count()
+            for model in (Studio, Project, PlaytestProject, PlaytestBuild, PlaytestRound, PlaytestRun, PlaytestEvent)
+        ]
+
+    def test_dry_run_reports_the_plan_and_writes_nothing(self):
+        report = self.run_import()
+        self.assertEqual(report["mode"], "dry_run")
+        self.assertEqual(
+            report["created"],
+            {
+                "playtests.playtestbuild": 3,
+                "playtests.playtestproject": 1,
+                "playtests.playtestround": 3,
+                "registry.project": 1,
+                "registry.studio": 1,
+            },
+        )
+        self.assertEqual(report["ignored"]["playtests.playtestmembership"], 1)
+        self.assertEqual(report["ignored"]["playtests.playtestdecision"], 1)
+        self.assertEqual(report["ignored"]["playtests.playtestevent"], 69)
+        self.assertEqual(self.counts(), [0] * 7)
+
+    def test_apply_keeps_baked_ids_and_a_live_batch_is_accepted(self):
+        report = self.run_import("--apply")
+        self.assertIn("note", report)
+        round_ = PlaytestRound.objects.select_related("build__project__project__studio").get(pk=ROUND)
+        self.assertEqual(str(round_.collection_id), COLLECTION)
+        self.assertEqual(str(round_.build_id), BUILD)
+        self.assertEqual(str(round_.build.project_id), LAB)
+        self.assertEqual((round_.build.adapter, round_.build.ruleset), ("awakening-6", "alignment-7"))
+        self.assertEqual(round_.browser_origin, ORIGIN)
+        self.assertEqual(round_.build.project.project.studio.slug, "example-studio")
+        self.assertIsNone(round_.build.project.project.studio.owner)
+        self.assertFalse(Studio.objects.filter(slug="unrelated").exists())
+        self.assertEqual(PlaytestRound.objects.filter(collection_paused=False).count(), 0)
+        body = live_body(1, run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))
+        # Imported rounds stay paused: the client keeps its queue and retries (503).
+        response = self.post(body)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"], "collection_paused")
+        PlaytestRound.objects.filter(pk=ROUND).update(collection_paused=False)
+        response = self.post(body)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["accepted_events"], 32)
+        self.assertEqual(response["Access-Control-Allow-Origin"], ORIGIN)
+        self.assertTrue(response.json()["run_expires_at"].endswith("Z"))
+
+    def test_reimport_is_a_no_op_even_after_local_operational_changes(self):
+        self.run_import("--apply", "--include-runs")
+        before = self.counts()
+        budget = PlaytestBudget.objects.values().get()
+        PlaytestRound.objects.filter(pk=ROUND).update(collection_paused=False)
+        report = self.run_import("--apply", "--include-runs")
+        self.assertEqual(report["created"], {})
+        self.assertEqual(report["unchanged"]["playtests.playtestround"], 3)
+        self.assertEqual(report["unchanged"]["playtests.playtestrun"], 1)
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(PlaytestBudget.objects.values().get(), budget)
+        self.assertFalse(PlaytestRound.objects.get(pk=ROUND).collection_paused)
+
+    def test_mismatching_data_is_rejected_and_nothing_is_written(self):
+        def field(model, pk, name, value):
+            def change(records):
+                for record in records:
+                    if record["model"] == model and record["pk"] == pk:
+                        record["fields"][name] = value
+
+            return change
+
+        for change, message in (
+            (field("playtests.playtestbuild", BUILD, "adapter", "awakening-99"), "unknown adapter"),
+            (field("playtests.playtestbuild", BUILD, "ruleset", "alignment-1"), "not registered"),
+            (field("playtests.playtesttester", 2, "round", uid(6)), "missing round or tester"),
+        ):
+            with self.subTest(message=message), self.assertRaisesMessage(CommandError, message):
+                self.run_import("--apply", "--include-runs", path=self.edited_export(change))
+            self.assertEqual(self.counts(), [0] * 7)
+        self.run_import("--apply")
+        before = self.counts()
+        for change, message in (
+            (field("playtests.playtestround", ROUND, "collection_id", str(uuid.uuid4())), "collection_id"),
+            (field("playtests.playtestbuild", BUILD, "source_revision", "other"), "source_revision"),
+            (field("alumni.studio", 7, "name", "Renamed"), "registry.studio"),
+        ):
+            with self.subTest(message=message), self.assertRaisesMessage(CommandError, message):
+                self.run_import("--apply", path=self.edited_export(change))
+            self.assertEqual(self.counts(), before)
+        self.assertEqual(str(PlaytestRound.objects.get(pk=ROUND).collection_id), COLLECTION)
+
+    def test_tampered_event_is_rejected(self):
+        def change(records):
+            event = next(r for r in records if r["model"] == "playtests.playtestevent" and r["pk"] == 2005)
+            event["fields"]["payload"]["game_month"] += 1
+
+        with self.assertRaisesMessage(CommandError, "content hash"):
+            self.run_import("--apply", "--include-runs", path=self.edited_export(change))
+        self.assertEqual(self.counts(), [0] * 7)
+
+    def test_include_runs_carries_unexpired_runs_and_clients_continue_them(self):
+        report = self.run_import("--apply", "--include-runs")
+        self.assertEqual(report["skipped"], {"playtests.playtestrun (expired)": 1})
+        run = PlaytestRun.objects.get()
+        self.assertEqual(str(run.client_id), RUN)
+        self.assertEqual(run.expires_at, datetime(2027, 6, 9, 14, 40, tzinfo=datetime_timezone.utc))
+        self.assertEqual((run.events.count(), run.receipts.count()), (64, 2))
+        comment = PlaytestComment.objects.get()
+        self.assertTrue(comment.redacted)
+        self.assertNotIn("example.invalid", comment.text)
+        has_gaps, summary, _ = replay("awakening-6", stored_items(run, LIMITS["max_sequence"]), run.coverage)
+        self.assertEqual((run.summary, run.has_gaps), (json.loads(json.dumps(summary)), has_gaps))
+        budget = PlaytestBudget.objects.get()
+        expected = charges(PlaytestRun.objects.all())
+        self.assertEqual((budget.retained_events, budget.retained_bytes), (64, expected["bytes"]))
+        self.assertEqual(budget.daily_events, 0)
+        PlaytestRound.objects.filter(pk=ROUND).update(collection_paused=False)
+        # A queued batch already receipted on gtc-web gets its original receipt back.
+        for number, receipt in ((1, uid(0x72)), (2, uid(0x73))):
+            response = self.post(live_body(number))
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["receipt_id"], receipt)
+        response = self.post(live_body(3))
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["accepted_events"], 32)
+        run.refresh_from_db()
+        has_gaps, summary, _ = replay("awakening-6", stored_items(run, LIMITS["max_sequence"]), run.coverage)
+        self.assertEqual((run.summary, run.has_gaps), (json.loads(json.dumps(summary)), has_gaps))
+        self.assertEqual(PlaytestRunState.objects.get(run=run).event_count, 96)
+        self.assertEqual(PlaytestReceipt.objects.count(), 3)

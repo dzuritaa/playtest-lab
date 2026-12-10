@@ -1,0 +1,169 @@
+# Upgrading The Awakening from gtc-web
+
+*The Awakening of Cthulhu* is live on itch.io and sends playtest telemetry to the private GTC website (`gtc-web`, apps `playtests` and `alumni`). This guide moves collection to a standalone Playtest Lab without changing `gtc-web` and without re-issuing the IDs baked into the shipped build. The client change is the endpoint URL only.
+
+Do not run `migrate` against a restored `gtc-web` database. Its `playtests` history (`0001`–`0013`) and its `alumni` app do not match this repository. Configuration and data move through a read-only export and the `import_playtest_config` command.
+
+## What the live build sends
+
+As of 2026-12-09, from the game's version log (`docs/playtests/versiones.md`, entry 0.9.6) and its Unity capture code (`unity/Assets/Awakening/Core/Playtest/PlaytestCapture.cs`, `PlaytestOutbox.cs`):
+
+| Item | Value |
+| --- | --- |
+| Build | 0.9.6, Unity 6000.3 WebGL export, public demo on itch.io |
+| Wire format | `POST {endpoint}` with `schema_version: "1.0"`, `participation_version: "playtests-v1"`, `adapter: "awakening-6"`; the start event carries `ruleset: "alignment-7"` |
+| Endpoint | Baked at export into `Resources/Data/playtest-config.json` (`enabled`, `endpoint`, `collection_id`, `build_id`, `round_id`); the copy in the game repository is empty. The client accepts only `https://…/api/playtests/v1/batches/` |
+| Baked IDs | `collection_id`, `build_id`, `round_id` of the GTC round opened for that release. Every release so far got a new build and round, so each itch upload carries its own IDs |
+| Client IDs | Random UUIDv4 `tester_id` per round (kept on the device), `run_id`, `session_id`, `batch_id`, `event_id`; consent is remembered per `round_id` |
+| Browser origin | `https://html-classic.itch.zone` (itch.io's HTML game iframe), set as the round's `browser_origin` and in the origin allowlist |
+| Batching | Up to 32 events per batch, at most one comment, 64 KiB body |
+| Offline queue | IndexedDB; at most 5,000 events and 8 MiB; jobs older than 7 days are dropped on the device |
+
+How the client reacts to responses (`PlaytestOutbox.Completed`):
+
+- `200`/`201` with a valid receipt (`receipt_id`, `batch_id`, `accepted_events`, `accepted_comment`, and `run_expires_at` ending in `Z`): the batch leaves the queue.
+- `413`: the batch is split in two with new `batch_id`s and the same event IDs.
+- Network failure, `429` or `5xx`: retried with exponential backoff (at most 120 s, with jitter), honouring `Retry-After`.
+- **Any other status** (`400`, `403`, `404`, `409`, `410`, `415`, `422`): the run is stopped on the device and all its queued batches are blocked for good.
+- Each queued batch and each run remember the endpoint they were created for. A build only sends batches whose endpoint equals its own configured endpoint.
+
+Two consequences drive the cutover:
+
+1. During the switch the new server must answer `503` (paused), never `404` (unknown collection). Import the IDs before players can reach the new endpoint.
+2. Runs started on a build with the old endpoint are never sent to a new endpoint. A new build cannot drain old queues.
+
+## What is imported
+
+`import_playtest_config` reads the JSON list written by `manage.py dumpdata` on `gtc-web`.
+
+| gtc-web | Playtest Lab | Kept |
+| --- | --- | --- |
+| `alumni.Studio` | `registry.Studio`, matched by `slug` | `slug`, `name`. Owner, members and public profile fields are not imported |
+| `alumni.Project` | `registry.Project`, matched by studio and `slug` | `slug`, `title` |
+| `playtests.PlaytestProject` | `PlaytestProject` | Primary key, `is_enabled`, `is_archived` |
+| `playtests.PlaytestBuild` | `PlaytestBuild` | Primary key (`build_id`), `label`, `source_revision`, `adapter`, `ruleset`, `release_notes`. The adapter and ruleset must exist in `contracts/playtests/registry.json` |
+| `playtests.PlaytestRound` | `PlaytestRound` | Primary key (`round_id`), `collection_id`, question, profile, `browser_origin`, open/close/revoke dates. Created with **collection paused**; `comments_enabled` defaults to on |
+
+With `--include-runs`, for every run whose `expires_at` is still in the future:
+
+- testers, runs, sessions, events and receipts keep their client IDs, receipt IDs and content hashes, so a retried batch gets its original receipt (`200`);
+- each event's content hash and size are verified against its payload; a mismatch rejects the import;
+- `first_received_at` and `expires_at` are copied, never extended: data is still deleted six months after its first receipt on `gtc-web`;
+- comments are redacted with this server's rules (`gtc-web` stored them verbatim) and keep the hash of the original wire comment;
+- summaries and incremental stream state are recomputed with this repository's adapter code, which also re-validates every run;
+- the project's retained budget is charged for the imported data; daily counters are left alone.
+
+Expired runs are skipped and counted in the report.
+
+Not imported: memberships (user accounts are separate; assign readers and reviewers here), design decisions, budgets, rate windows and traffic aggregates. They are listed under `ignored` in the report.
+
+Behaviour:
+
+- **Dry-run by default.** Without `--apply` the command runs the whole import inside a transaction, prints the report and rolls back.
+- **One transaction.** With `--apply`, everything is written or nothing is.
+- **Idempotent.** Re-running the same export creates nothing and reports every row as `unchanged`.
+- **Mismatches are rejected.** An existing row whose identity differs from the export (another `collection_id`, `source_revision`, adapter or ruleset, studio name, registry mapping, run content…) aborts the import and names the model, key and fields. Operational state changed here after the import (paused, enabled, archived, closed) is not compared and is kept.
+
+## Cutover
+
+### 0. Prepare Playtest Lab
+
+Deploy and migrate as in [operations.md](operations.md), with:
+
+```dotenv
+PLAYTESTS_COLLECTION_ENABLED=true
+PLAYTESTS_ALLOWED_ORIGINS=https://html-classic.itch.zone
+```
+
+Schedule `purge_playtests` before importing any runs.
+
+### 1. Export from gtc-web (read-only)
+
+Run on a machine with `gtc-web`'s production settings, preferably with a read-only database role. `dumpdata` only reads. Do not use `--natural-foreign` or `--natural-primary`.
+
+Configuration only:
+
+```bash
+python manage.py dumpdata \
+  alumni.studio alumni.project \
+  playtests.playtestproject playtests.playtestbuild playtests.playtestround \
+  --indent 1 --output playtest-config.json
+```
+
+Configuration and runs (after the `gtc-web` round is paused, step 4):
+
+```bash
+python manage.py dumpdata \
+  alumni.studio alumni.project \
+  playtests.playtestproject playtests.playtestbuild playtests.playtestround \
+  playtests.playtesttester playtests.playtestrun playtests.playtestsession \
+  playtests.playtestevent playtests.playtestcomment playtests.playtestreceipt \
+  --indent 1 --output playtest-runs.json
+```
+
+Both files list studio owner and member user IDs; the runs file also holds telemetry and verbatim comments. Treat both as private: move them over an encrypted channel and delete them after the import.
+
+`apps/playtests/testdata/gtc_web_export.json` is a synthetic export in exactly this shape.
+
+### 2. Import the configuration
+
+```bash
+python manage.py import_playtest_config playtest-config.json           # dry-run report
+python manage.py import_playtest_config playtest-config.json --apply   # write
+```
+
+Check the report: one `registry.studio`, `registry.project` and `playtests.playtestproject`, and every build and round of the game. All imported rounds are paused. Assign memberships in `/admin/`.
+
+### 3. Verify with a synthetic receipt
+
+Never post synthetic data to the live round. In `/admin/`, create a throwaway project, build (`awakening-6`, `alignment-7`) and round on Playtest Lab, open it and unpause it. Then send a published fixture with that round's IDs:
+
+```bash
+jq --arg c "$COLLECTION" --arg b "$BUILD" --arg r "$ROUND" \
+  '.collection_id=$c | .build_id=$b | .round_id=$r' \
+  contracts/playtests/awakening-6/fixtures/batch-01.json > /tmp/batch.json
+curl -si -X POST https://lab.example.org/api/playtests/v1/batches/ \
+  -H 'Origin: https://html-classic.itch.zone' -H 'Content-Type: application/json' \
+  --data-binary @/tmp/batch.json
+```
+
+Expect `201` with `Access-Control-Allow-Origin: https://html-classic.itch.zone` and a `run_expires_at` ending in `Z`. Repeat it: `200` with the same `receipt_id`. A preflight (`OPTIONS` with `Access-Control-Request-Method: POST`) returns `204`. Then post the same file with the **imported** live round's IDs: it must return `503 collection_paused` with `Retry-After`, which proves the IDs resolve and nothing is stored. Revoke the throwaway round and let purge remove it.
+
+### 4. Switch the build
+
+1. Export the client again from the commit of the live build, changing only `endpoint` in `playtest-config.json` to `https://<playtest-lab-host>/api/playtests/v1/batches/`. Keep `enabled`, `collection_id`, `build_id` and `round_id` as they are. Check the exported file before uploading.
+2. Upload it to itch.io and make it the playable file. Keep the previous upload hidden for rollback.
+3. **Drain window.** Leave the `gtc-web` round collecting for a while (for example 24 hours). Players who still have the old page open keep sending to `gtc-web`; anyone who loads the page gets the new build. New runs post to Playtest Lab, receive `503` and keep their batches queued.
+4. Pause the round on `gtc-web` (`collection_paused`). Old-build devices get `503` and keep retrying until their 7-day queue limit, then drop those batches. That data never reaches either server.
+5. Optional: export with runs (step 1) and import them: `import_playtest_config playtest-runs.json --include-runs`, then again with `--apply`. Runs keep their history for review; they cannot continue on the new endpoint (see above).
+6. Unpause the imported round on Playtest Lab in `/admin/`. Queued new-build batches arrive within about two minutes.
+
+Keep the gap between steps 2 and 6 well under 7 days, or new-build devices start dropping queued batches.
+
+What happens to queued batches, by where they were created:
+
+| Created on | Sent to | Outcome |
+| --- | --- | --- |
+| Old build, before the `gtc-web` pause | `gtc-web` | Stored there. Imported with `--include-runs` if still unexpired |
+| Old build, after the `gtc-web` pause | `gtc-web` | Retried until the 7-day limit, then dropped on the device |
+| New build, before the Playtest Lab unpause | Playtest Lab | Retried on `503`, then stored after the unpause |
+| New build, after the unpause | Playtest Lab | Stored |
+
+A run started on the old build and continued after a reload stays bound to the old endpoint. The new build does not send it.
+
+### 5. Verify
+
+- `/admin/` and the review screens show new runs in the imported round; `playtest_status` shows accepted events and no growth in `rejected` or `conflicts`.
+- No `404`, `409`, `410` or `422` for the imported `collection_id` in the access logs: each of those stops a run on the device.
+- After `--include-runs`, `reconcile_playtest_budget --project <playtest project UUID>` (dry-run) shows `before` equal to `expected`.
+
+### Future releases
+
+Create each new build and round directly on Playtest Lab and bake its IDs and endpoint into the export. Nothing more needs importing.
+
+## Rollback
+
+- **Before the itch.io upload:** nothing reached players. Leave the imported rounds paused, or archive the project.
+- **After the upload:** make the previous upload playable again on itch.io and unpause the `gtc-web` round. New loads post to `gtc-web` again. Runs started on the Playtest Lab build stay bound to that endpoint: keep the Playtest Lab round collecting until they drain (or pause it, and they are dropped after 7 days on the device). Their data stays on Playtest Lab; there is no export back to `gtc-web`.
+
+Because both servers use the same `collection_id`, `build_id` and `round_id`, either build works against its own server at any time. A run lives on exactly one server, the one its endpoint names.

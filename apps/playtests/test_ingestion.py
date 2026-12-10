@@ -190,8 +190,12 @@ class ReceiverTests(LabFixture):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"], "storage_unavailable")
         self.assertNotContains(response, "sensitive SQL", status_code=503)
-        for model in (PlaytestRun, PlaytestSession, PlaytestTester, PlaytestEvent, PlaytestReceipt, PlaytestBudget):
+        for model in (PlaytestRun, PlaytestSession, PlaytestTester, PlaytestEvent, PlaytestReceipt):
             self.assertEqual(model.objects.count(), 0)
+        budget = PlaytestBudget.objects.get(project=self.lab)
+        self.assertEqual(
+            (budget.daily_events, budget.daily_bytes, budget.retained_events, budget.retained_bytes), (0, 0, 0, 0)
+        )
 
     def test_build_round_tester_and_coverage_cannot_be_swapped(self):
         payload = self.payload()
@@ -449,7 +453,7 @@ class ReceiverConcurrencyTests(TransactionTestCase):
         waiting = Event()
 
         def mark_lock_wait(execute, sql, params, many, context):
-            if "FOR UPDATE" in sql and "playtests_playtestproject" in sql:
+            if "FOR SHARE" in sql and "playtests_playtestproject" in sql:
                 waiting.set()
             return execute(sql, params, many, context)
 

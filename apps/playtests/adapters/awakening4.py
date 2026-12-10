@@ -25,8 +25,9 @@ def validate_batch(value, extra_responses=("offering",)):
     validate_talents(value["events"])
 
 
-def validate_talents(events):
-    talents, slot = set(), 0
+def validate_talents(events, talents=None, slot=0):
+    """Return the last slot; ``talents`` carries the choices already seen."""
+    talents = set() if talents is None else talents
     for event in events:
         if event["type"] != "talent_taken":
             continue
@@ -35,16 +36,26 @@ def validate_talents(events):
             raise ContractViolation("duplicate_or_reversed_talent_slot")
         talents.add(data["talent"])
         slot = data["slot"]
+    return slot
+
+
+class StreamValidator(awakening3.StreamValidator):
+    def __init__(self, coverage):
+        super().__init__(coverage)
+        self.talents, self.slot = set(), 0
+
+    def feed(self, items):
+        super().feed(items)
+        try:
+            self.slot = validate_talents((event for _, event in items), self.talents, self.slot)
+        except ValueError:
+            raise ContractViolation("content_conflict", "conflict") from None
 
 
 def validate_stream(items, coverage):
-    items = sorted(items, key=lambda item: item[1]["sequence"])
-    incomplete = awakening3.validate_stream(items, coverage)
-    try:
-        validate_talents(event for _, event in items)
-    except ValueError:
-        raise ContractViolation("content_conflict", "conflict") from None
-    return incomplete
+    validator = StreamValidator(coverage)
+    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
+    return validator.incomplete()
 
 
 def branch_rows(counts):

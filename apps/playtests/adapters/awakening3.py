@@ -52,16 +52,24 @@ def validate_batch(value, extra_responses=()):
             raise ContractViolation("unchanged_speed")
 
 
+class StreamValidator(awakening.StreamValidator):
+    def __init__(self, coverage):
+        super().__init__(coverage)
+        self.annual_months = set()
+
+    def feed(self, items):
+        super().feed(items)
+        for _, event in items:
+            if event["type"] == "month_snapshot":
+                if event["game_month"] in self.annual_months:
+                    raise ContractViolation("content_conflict", "conflict")
+                self.annual_months.add(event["game_month"])
+
+
 def validate_stream(items, coverage):
-    items = list(items)
-    incomplete = awakening.validate_stream(items, coverage)
-    annual_months = set()
-    for _, event in items:
-        if event["type"] == "month_snapshot":
-            if event["game_month"] in annual_months:
-                raise ContractViolation("content_conflict", "conflict")
-            annual_months.add(event["game_month"])
-    return incomplete
+    validator = StreamValidator(coverage)
+    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
+    return validator.incomplete()
 
 
 def threat_rows(spawned, resolved):

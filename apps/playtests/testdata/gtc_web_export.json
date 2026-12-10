@@ -1,0 +1,2887 @@
+[
+ {
+  "model": "alumni.studio",
+  "pk": 7,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "name": "Example Studio",
+   "slug": "example-studio",
+   "tagline": "",
+   "description": "Synthetic studio for the import test.",
+   "website": "https://studio.example.invalid",
+   "logo": "",
+   "owner": 3,
+   "members": [
+    3,
+    5
+   ],
+   "is_published": true,
+   "approved_at": "2026-05-01T12:00:00Z"
+  }
+ },
+ {
+  "model": "alumni.studio",
+  "pk": 8,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "name": "Unrelated Studio",
+   "slug": "unrelated",
+   "tagline": "",
+   "description": "",
+   "website": "",
+   "logo": "",
+   "owner": 4,
+   "members": [],
+   "is_published": false,
+   "approved_at": null
+  }
+ },
+ {
+  "model": "alumni.project",
+  "pk": 12,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "studio": 7,
+   "title": "The Awakening of Cthulhu",
+   "slug": "the-awakening",
+   "stage": "demo",
+   "description": "",
+   "cover_image": "",
+   "demo_url": "https://game.example.invalid",
+   "video_url": "",
+   "is_published": true,
+   "approved_at": "2026-05-01T12:00:00Z"
+  }
+ },
+ {
+  "model": "alumni.project",
+  "pk": 13,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "studio": 8,
+   "title": "Not a playtest",
+   "slug": "other",
+   "stage": "idea",
+   "description": "",
+   "cover_image": "",
+   "demo_url": "",
+   "video_url": "",
+   "is_published": false,
+   "approved_at": null
+  }
+ },
+ {
+  "model": "playtests.playtestproject",
+  "pk": "a0000000-0000-4000-8000-000000000001",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "project": 12,
+   "is_enabled": true,
+   "is_archived": false
+  }
+ },
+ {
+  "model": "playtests.playtestmembership",
+  "pk": 1,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "user": 5,
+   "role": "reader",
+   "is_active": true
+  }
+ },
+ {
+  "model": "playtests.playtestbuild",
+  "pk": "a0000000-0000-4000-8000-000000000002",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "label": "The Awakening 0.2.0",
+   "source_revision": "ae38ec0",
+   "adapter": "awakening-1",
+   "ruleset": "alignment-1",
+   "release_notes": ""
+  }
+ },
+ {
+  "model": "playtests.playtestbuild",
+  "pk": "a0000000-0000-4000-8000-000000000003",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "label": "The Awakening 0.9.5 · alignment-7 · Unity",
+   "source_revision": "79cde40",
+   "adapter": "awakening-6",
+   "ruleset": "alignment-7",
+   "release_notes": "0.9.5: text input fix."
+  }
+ },
+ {
+  "model": "playtests.playtestbuild",
+  "pk": "a0000000-0000-4000-8000-000000000004",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "label": "The Awakening 0.9.6 · alignment-7 · Unity",
+   "source_revision": "ecc23a7",
+   "adapter": "awakening-6",
+   "ruleset": "alignment-7",
+   "release_notes": "0.9.6: archive voice rewrite."
+  }
+ },
+ {
+  "model": "playtests.playtestround",
+  "pk": "a0000000-0000-4000-8000-000000000005",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "build": "a0000000-0000-4000-8000-000000000002",
+   "collection_id": "a0000000-0000-4000-8000-000000000008",
+   "label": "0.2.0 pilot",
+   "question": "Do players start?",
+   "player_profile": "",
+   "browser_origin": "https://html-classic.itch.zone",
+   "opened_at": "2026-05-04T12:00:00Z",
+   "closes_at": "2026-05-18T12:00:00Z",
+   "closed_at": null,
+   "collection_paused": true,
+   "collection_revoked_at": null
+  }
+ },
+ {
+  "model": "playtests.playtestround",
+  "pk": "a0000000-0000-4000-8000-000000000006",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "build": "a0000000-0000-4000-8000-000000000003",
+   "collection_id": "a0000000-0000-4000-8000-000000000009",
+   "label": "0.9.5 public demo",
+   "question": "Can players type full comments?",
+   "player_profile": "",
+   "browser_origin": "https://html-classic.itch.zone",
+   "opened_at": "2026-12-07T12:00:00Z",
+   "closes_at": "2026-12-21T12:00:00Z",
+   "closed_at": "2026-12-09T14:00:00Z",
+   "collection_paused": false,
+   "collection_revoked_at": null
+  }
+ },
+ {
+  "model": "playtests.playtestround",
+  "pk": "a0000000-0000-4000-8000-000000000007",
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "build": "a0000000-0000-4000-8000-000000000004",
+   "collection_id": "a0000000-0000-4000-8000-00000000000a",
+   "label": "0.9.6 public demo",
+   "question": "Does the archive voice keep actions clear?",
+   "player_profile": "Public itch.io players",
+   "browser_origin": "https://html-classic.itch.zone",
+   "opened_at": "2026-12-09T14:30:00Z",
+   "closes_at": "2026-12-23T14:30:00Z",
+   "closed_at": null,
+   "collection_paused": false,
+   "collection_revoked_at": null
+  }
+ },
+ {
+  "model": "playtests.playtestdecision",
+  "pk": 1,
+  "fields": {
+   "created_at": "2026-05-01T12:00:00Z",
+   "updated_at": "2026-12-09T14:30:00Z",
+   "round": "a0000000-0000-4000-8000-000000000006",
+   "created_by": 3,
+   "question": "Typing",
+   "evidence_summary": "Comments arrived whole.",
+   "limitations": "Few runs.",
+   "decision": "Keep.",
+   "follow_up_plan": "Next round.",
+   "follow_up_build": null,
+   "follow_up_round": null,
+   "evidence_run": null,
+   "evidence_attached": false
+  }
+ },
+ {
+  "model": "playtests.playtesttester",
+  "pk": 1,
+  "fields": {
+   "round": "a0000000-0000-4000-8000-000000000005",
+   "client_id": "a0000000-0000-4000-8000-000000000021"
+  }
+ },
+ {
+  "model": "playtests.playtestrun",
+  "pk": 101,
+  "fields": {
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "round": "a0000000-0000-4000-8000-000000000005",
+   "tester": 1,
+   "client_id": "a0000000-0000-4000-8000-000000000031",
+   "coverage": "from_start",
+   "first_received_at": "2026-05-05T10:00:00Z",
+   "expires_at": "2026-11-05T10:00:00Z",
+   "has_gaps": false,
+   "summary": {},
+   "summary_version": ""
+  }
+ },
+ {
+  "model": "playtests.playtestsession",
+  "pk": 201,
+  "fields": {
+   "run": 101,
+   "client_id": "a0000000-0000-4000-8000-000000000041"
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 1001,
+  "fields": {
+   "run": 101,
+   "session": 201,
+   "client_id": "00000000-0000-4000-8000-0000000003e9",
+   "sequence": 1,
+   "content_hash": "a997465e09044e7e7063728022dbeedcca2d0eafa8ea520ab79bd36568a33c4e",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "difficulty": "normal",
+     "ruleset": "alignment-1",
+     "seed": "rlyeh"
+    },
+    "event_id": "00000000-0000-4000-8000-0000000003e9",
+    "game_month": 0,
+    "phase": "placing",
+    "sequence": 1,
+    "type": "run_started"
+   },
+   "size_bytes": 281
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 1002,
+  "fields": {
+   "run": 101,
+   "session": 201,
+   "client_id": "00000000-0000-4000-8000-0000000003ea",
+   "sequence": 2,
+   "content_hash": "87503af05d420291c4344b5ccdaa7ecb405839349469edb7f6c45278bbf75e06",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "mode": "new"
+    },
+    "event_id": "00000000-0000-4000-8000-0000000003ea",
+    "game_month": 0,
+    "phase": "placing",
+    "sequence": 2,
+    "type": "session_started"
+   },
+   "size_bytes": 237
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 1003,
+  "fields": {
+   "run": 101,
+   "session": 201,
+   "client_id": "00000000-0000-4000-8000-0000000003eb",
+   "sequence": 3,
+   "content_hash": "c4e965523e0fc8a7be7538e689faba1ce46427561be682b3e0f566b33cdba9a1",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 5000,
+     "excluded_ms": 0,
+     "planning_ms": 5000,
+     "simulation_ms": 0
+    },
+    "data": {
+     "region": "africa"
+    },
+    "event_id": "00000000-0000-4000-8000-0000000003eb",
+    "game_month": 0,
+    "phase": "playing",
+    "sequence": 3,
+    "type": "starting_region_selected"
+   },
+   "size_bytes": 257
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 1004,
+  "fields": {
+   "run": 101,
+   "session": 201,
+   "client_id": "00000000-0000-4000-8000-0000000003ec",
+   "sequence": 4,
+   "content_hash": "fa3573da739f994177a21b93f71d51631ddb294a3e41075096979942d8fa0551",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 6000,
+     "excluded_ms": 0,
+     "planning_ms": 6000,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "expand",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "00000000-0000-4000-8000-0000000003ec",
+    "game_month": 0,
+    "phase": "playing",
+    "sequence": 4,
+    "type": "action_performed"
+   },
+   "size_bytes": 323
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 1005,
+  "fields": {
+   "run": 101,
+   "session": 201,
+   "client_id": "00000000-0000-4000-8000-0000000003ed",
+   "sequence": 5,
+   "content_hash": "4c220b6d98d71db4dcf239035576fea68f8d3fa05007ca954df18bf89e23747a",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 20000,
+     "excluded_ms": 0,
+     "planning_ms": 6000,
+     "simulation_ms": 14000
+    },
+    "data": {
+     "reason": "before_save"
+    },
+    "event_id": "00000000-0000-4000-8000-0000000003ed",
+    "game_month": 7,
+    "phase": "playing",
+    "sequence": 5,
+    "type": "time_checkpoint"
+   },
+   "size_bytes": 258
+  }
+ },
+ {
+  "model": "playtests.playtestreceipt",
+  "pk": "a0000000-0000-4000-8000-000000000071",
+  "fields": {
+   "metadata_bytes": 256,
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "run": 101,
+   "batch_id": "a0000000-0000-4000-8000-000000000051",
+   "content_hash": "c71fc5be2241c6ed6250eb773929e03972f2488a806b3682ff778bd09feb3649",
+   "accepted_events": 5,
+   "accepted_comment": false,
+   "received_at": "2026-05-05T10:00:00Z"
+  }
+ },
+ {
+  "model": "playtests.playtesttester",
+  "pk": 2,
+  "fields": {
+   "round": "a0000000-0000-4000-8000-000000000007",
+   "client_id": "a0000000-0000-4000-8000-000000000022"
+  }
+ },
+ {
+  "model": "playtests.playtestrun",
+  "pk": 102,
+  "fields": {
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "round": "a0000000-0000-4000-8000-000000000007",
+   "tester": 2,
+   "client_id": "a0000000-0000-4000-8000-000000000032",
+   "coverage": "from_start",
+   "first_received_at": "2026-12-09T14:40:00Z",
+   "expires_at": "2027-06-09T14:40:00Z",
+   "has_gaps": false,
+   "summary": {
+    "stale": true
+   },
+   "summary_version": "awakening-6:1"
+  }
+ },
+ {
+  "model": "playtests.playtestsession",
+  "pk": 202,
+  "fields": {
+   "run": 102,
+   "client_id": "a0000000-0000-4000-8000-000000000042"
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2001,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "6946297b-c27b-4268-bd6d-3beb461e7e8c",
+   "sequence": 1,
+   "content_hash": "95394e38b52c28c706398dba023d1437292908ab6fe79d28c232abe8712bb282",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "difficulty": "normal",
+     "ruleset": "alignment-7",
+     "seed": "measure-0"
+    },
+    "event_id": "6946297b-c27b-4268-bd6d-3beb461e7e8c",
+    "game_month": 0,
+    "phase": "placing",
+    "sequence": 1,
+    "type": "run_started"
+   },
+   "size_bytes": 285
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2002,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "cbeb50c0-1d26-48cc-9a23-8bd19368f18c",
+   "sequence": 2,
+   "content_hash": "8e25cbbdd197eea9de08d049ceca145f77edd453b2a4b311c69096be115a9242",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "mode": "new"
+    },
+    "event_id": "cbeb50c0-1d26-48cc-9a23-8bd19368f18c",
+    "game_month": 0,
+    "phase": "placing",
+    "sequence": 2,
+    "type": "session_started"
+   },
+   "size_bytes": 237
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2003,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d2a8e040-b2c6-4604-bfef-2c0edb02ed98",
+   "sequence": 3,
+   "content_hash": "71ca678548fcb71b9af89128e7ebf7e44c35aaf9d3646b6bb3dc4f2c11572505",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "region": "africa"
+    },
+    "event_id": "d2a8e040-b2c6-4604-bfef-2c0edb02ed98",
+    "game_month": 0,
+    "phase": "playing",
+    "sequence": 3,
+    "type": "starting_region_selected"
+   },
+   "size_bytes": 251
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2004,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "402b7ee8-f0e8-43c6-a3ed-ff4af87cec77",
+   "sequence": 4,
+   "content_hash": "874cec93ce3f42b1e5e427299a6850245216c73f53967d9afa564815d1d81483",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "expand",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "402b7ee8-f0e8-43c6-a3ed-ff4af87cec77",
+    "game_month": 0,
+    "phase": "playing",
+    "sequence": 4,
+    "type": "action_performed"
+   },
+   "size_bytes": 317
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2005,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d4f62b7d-2de0-4230-8c89-a1b2793e142d",
+   "sequence": 5,
+   "content_hash": "dc8bf31256f7d26f505d2dd2156eb1af136f8769e034e50946f06165f7ec40ea",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "d4f62b7d-2de0-4230-8c89-a1b2793e142d",
+    "game_month": 7,
+    "phase": "playing",
+    "sequence": 5,
+    "type": "action_performed"
+   },
+   "size_bytes": 311
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2006,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "16418c89-4f0d-4ced-88ac-9257404478e3",
+   "sequence": 6,
+   "content_hash": "f04ccc5a9338650767426434b3333dcd91e770646ef4cef07d3115dbeea50bed",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 0.296442747474596,
+     "bury_uses": 0,
+     "cells": 2,
+     "dread": 20,
+     "followers": 198.979687909611,
+     "funded_sites": 0,
+     "influence": 14.2376154708031,
+     "madness": {
+      "africa": 0,
+      "latin_america": 0
+     },
+     "madness_dread": 0,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 0,
+     "unused_slots": 0,
+     "yields": {}
+    },
+    "event_id": "16418c89-4f0d-4ced-88ac-9257404478e3",
+    "game_month": 12,
+    "phase": "playing",
+    "sequence": 6,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 500
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2007,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "76fd5542-32fd-46b7-bbfd-3500c690c961",
+   "sequence": 7,
+   "content_hash": "f876f955add5c3e5eb08932f0fdfb7b0d99b69b2ea29a19082d0b04a081fddec",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "76fd5542-32fd-46b7-bbfd-3500c690c961",
+    "game_month": 14,
+    "phase": "playing",
+    "sequence": 7,
+    "type": "action_performed"
+   },
+   "size_bytes": 319
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2008,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "e9a5e15d-6de8-4752-a9c9-28e5a27de7df",
+   "sequence": 8,
+   "content_hash": "ab414b13b9d41a138ec1dd2498fbe8a624b778f3985427ed377db00884abfd0b",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "e9a5e15d-6de8-4752-a9c9-28e5a27de7df",
+    "game_month": 19,
+    "phase": "playing",
+    "sequence": 8,
+    "type": "action_performed"
+   },
+   "size_bytes": 312
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2009,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d95d302f-ca34-4a7d-8a75-9cc3c081343a",
+   "sequence": 9,
+   "content_hash": "454fec53e095862f1ffeeacdd8f83c13cf75d6e20e1243891e65fd6a628da053",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 0.768447185056651,
+     "bury_uses": 0,
+     "cells": 2,
+     "dread": 20,
+     "followers": 306.570780523061,
+     "funded_sites": 0,
+     "influence": 21.6163697514881,
+     "madness": {
+      "africa": 0,
+      "latin_america": 0
+     },
+     "madness_dread": 0,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 0,
+     "unused_slots": 1,
+     "yields": {}
+    },
+    "event_id": "d95d302f-ca34-4a7d-8a75-9cc3c081343a",
+    "game_month": 24,
+    "phase": "playing",
+    "sequence": 9,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 500
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2010,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "6ebeddfe-5522-413f-ac4e-63327dce6ff5",
+   "sequence": 10,
+   "content_hash": "7cefaff83c5066c9a865f74a03022e5c6d87f7371e445868fbf1a4dbc0a34281",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "exploit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 10
+     }
+    },
+    "event_id": "6ebeddfe-5522-413f-ac4e-63327dce6ff5",
+    "game_month": 24,
+    "phase": "playing",
+    "sequence": 10,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2011,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "5ddb1067-3c18-4770-a36a-3a5a76db3c9c",
+   "sequence": 11,
+   "content_hash": "ac5d4b94dea622cb5834032b4fce544480d648837d26d890c08e72a20a1e5ca7",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "expand",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "5ddb1067-3c18-4770-a36a-3a5a76db3c9c",
+    "game_month": 29,
+    "phase": "playing",
+    "sequence": 11,
+    "type": "action_performed"
+   },
+   "size_bytes": 317
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2012,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "741c9fcb-fd77-4882-a28d-9637fce21bb4",
+   "sequence": 12,
+   "content_hash": "f91235c16e9005a67024e6fd8964dc766c05d90c13a620f3c0ed2861c02307ab",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "expand",
+     "region": "oceania",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "741c9fcb-fd77-4882-a28d-9637fce21bb4",
+    "game_month": 35,
+    "phase": "playing",
+    "sequence": 12,
+    "type": "action_performed"
+   },
+   "size_bytes": 313
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2013,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "f748fd03-cad9-4c2c-83db-5b3fe14b54cf",
+   "sequence": 13,
+   "content_hash": "b087721b10bd7e1287a60fb1f208b0b0882712bc389ad27c29bbefac305c0b25",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 1.40786746458709,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 50,
+     "followers": 427.001627024651,
+     "funded_sites": 0,
+     "influence": 10.1723648784114,
+     "madness": {
+      "africa": 0,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 0,
+     "unused_slots": 1,
+     "yields": {}
+    },
+    "event_id": "f748fd03-cad9-4c2c-83db-5b3fe14b54cf",
+    "game_month": 36,
+    "phase": "playing",
+    "sequence": 13,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 528
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2014,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "1700bb47-81b5-428b-b491-cd7885afd136",
+   "sequence": 14,
+   "content_hash": "507f8f30fb0b368884c0dfc2e2bccb6a4109e7a1a69236f8d7dfd80071defae2",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "exploit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 10
+     }
+    },
+    "event_id": "1700bb47-81b5-428b-b491-cd7885afd136",
+    "game_month": 36,
+    "phase": "playing",
+    "sequence": 14,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2015,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "c39f4622-e0cc-4dc0-b905-c78c5f32385d",
+   "sequence": 15,
+   "content_hash": "714ccca52c5f09ae83dc1644bac4f4b348be60ab287ebdb70ec2b80f60b131f8",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "branch": "harbinger",
+     "slot": 1,
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 40
+     },
+     "talent": "red_altars",
+     "tier": 1
+    },
+    "event_id": "c39f4622-e0cc-4dc0-b905-c78c5f32385d",
+    "game_month": 43,
+    "phase": "playing",
+    "sequence": 15,
+    "type": "talent_taken"
+   },
+   "size_bytes": 333
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2016,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "b7a8d4ec-fe48-4724-90b6-120fa456f6da",
+   "sequence": 16,
+   "content_hash": "4dcdf99cf3ee6bbc0bf710609bd72944d7688e13d8d6897313d3441d85780051",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "b7a8d4ec-fe48-4724-90b6-120fa456f6da",
+    "game_month": 46,
+    "phase": "playing",
+    "sequence": 16,
+    "type": "action_performed"
+   },
+   "size_bytes": 313
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2017,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "b1395bfb-a36d-4e4f-a49b-fa9496bab3f3",
+   "sequence": 17,
+   "content_hash": "ad6eacf9b006720fc38957d97400d5a6cb8e2c9e095d3279bf48f64cc8317027",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 10,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "b1395bfb-a36d-4e4f-a49b-fa9496bab3f3",
+    "game_month": 47,
+    "phase": "playing",
+    "sequence": 17,
+    "type": "action_performed"
+   },
+   "size_bytes": 334
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2018,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "c8a9d67c-73f1-406c-8788-79f765762075",
+   "sequence": 18,
+   "content_hash": "95637f535a657081ce2ed630966d9fb2103f7a16195ae9659d98c7147a1bc728",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 2.24767233465162,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 115.5,
+     "followers": 491.483584399971,
+     "funded_sites": 0,
+     "influence": 18.6562437322719,
+     "madness": {
+      "africa": 9,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0.45,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 1,
+     "unused_slots": 0,
+     "yields": {
+      "red_altars": 10
+     }
+    },
+    "event_id": "c8a9d67c-73f1-406c-8788-79f765762075",
+    "game_month": 48,
+    "phase": "playing",
+    "sequence": 18,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 549
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2019,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "650e823c-5c37-43d7-8ee4-a005cb2fb59a",
+   "sequence": 19,
+   "content_hash": "a2503e9f1ede760f1e274068d56facf63ed17cf36bc00a03a759a329346aaf22",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "650e823c-5c37-43d7-8ee4-a005cb2fb59a",
+    "game_month": 48,
+    "phase": "playing",
+    "sequence": 19,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2020,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "7a00fe4c-a127-4403-b14e-20d167cc6a29",
+   "sequence": 20,
+   "content_hash": "b5d3b3417a003872a4619b4027a5824266d958f630c52310980efaab05182040",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "7a00fe4c-a127-4403-b14e-20d167cc6a29",
+    "game_month": 51,
+    "phase": "playing",
+    "sequence": 20,
+    "type": "action_performed"
+   },
+   "size_bytes": 318
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2021,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "83e9cdf5-16bd-4d7d-8a80-ee1cc2258875",
+   "sequence": 21,
+   "content_hash": "52b0de988241b5f4be3e077af4016a4c1efe2f7039917f4697b13ca44c263e35",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 57,
+     "kind": "investigation",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "africa",
+     "severity": 1
+    },
+    "event_id": "83e9cdf5-16bd-4d7d-8a80-ee1cc2258875",
+    "game_month": 52,
+    "phase": "playing",
+    "sequence": 21,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 351
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2022,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "10d46216-f078-43ef-a107-f67ac0924649",
+   "sequence": 22,
+   "content_hash": "f9a7e33ba506d938b9f248cd051afc443ba59cb6a86b4ebad7e127aa2e30c6fb",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "scatter",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 0
+     }
+    },
+    "event_id": "10d46216-f078-43ef-a107-f67ac0924649",
+    "game_month": 52,
+    "phase": "playing",
+    "sequence": 22,
+    "type": "action_performed"
+   },
+   "size_bytes": 312
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2023,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "8ad7920b-6778-4c29-9d59-5d455e87dd19",
+   "sequence": 23,
+   "content_hash": "a5549002a15f4c25c9a87048b9706483ec8f1cc21c74a6b35f22ff92cd606a7c",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "due_month": 57,
+     "grace_months": 0,
+     "kind": "investigation",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "losses": {
+      "cells": 0,
+      "followers": 0,
+      "income_per_month": 0,
+      "preparation_months": 0,
+      "sites": 0
+     },
+     "region": "africa",
+     "response": "scatter",
+     "severity": 1
+    },
+    "event_id": "8ad7920b-6778-4c29-9d59-5d455e87dd19",
+    "game_month": 52,
+    "phase": "playing",
+    "sequence": 23,
+    "type": "threat_resolved"
+   },
+   "size_bytes": 462
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2024,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "bb386e4b-02d6-4448-8f7f-2357ad203cad",
+   "sequence": 24,
+   "content_hash": "37dc27bf08fb78c42989bcfb187c81067c0551f1e4cea95e9dae842197ab175d",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "oceania",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "bb386e4b-02d6-4448-8f7f-2357ad203cad",
+    "game_month": 54,
+    "phase": "playing",
+    "sequence": 24,
+    "type": "action_performed"
+   },
+   "size_bytes": 314
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2025,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "54f1c3cf-ce70-484a-a30f-2600ff81c05a",
+   "sequence": 25,
+   "content_hash": "00810f3875e06056099ee2d1a9d3e29483331ccd083671691ea8311aaf804d4e",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 3.33805251215611,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 117.75,
+     "followers": 659.755765028323,
+     "funded_sites": 0,
+     "influence": 37.3850504665498,
+     "madness": {
+      "africa": 0,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 1,
+     "unused_slots": 0,
+     "yields": {
+      "red_altars": 10
+     }
+    },
+    "event_id": "54f1c3cf-ce70-484a-a30f-2600ff81c05a",
+    "game_month": 60,
+    "phase": "playing",
+    "sequence": 25,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 547
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2026,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "3c04f8a2-e41a-42a4-baa3-aebf5052f754",
+   "sequence": 26,
+   "content_hash": "7600f3967ddaec5d0770768a7fc4d2d992b26eef980dbc95936e09d18e8a0f2e",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "exploit",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 10
+     }
+    },
+    "event_id": "3c04f8a2-e41a-42a4-baa3-aebf5052f754",
+    "game_month": 60,
+    "phase": "playing",
+    "sequence": 26,
+    "type": "action_performed"
+   },
+   "size_bytes": 318
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2027,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "fe80def2-364e-4368-9c0e-114a86c8d20c",
+   "sequence": 27,
+   "content_hash": "ce16bd6b86846b921303d3f8fe486695cdc78e8317ef7ff59a5f1926d945c184",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "fe80def2-364e-4368-9c0e-114a86c8d20c",
+    "game_month": 60,
+    "phase": "playing",
+    "sequence": 27,
+    "type": "action_performed"
+   },
+   "size_bytes": 313
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2028,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "4a0eade5-f6a0-4bc5-afde-664558e09292",
+   "sequence": 28,
+   "content_hash": "16c3e587c02717da10e7cc50da9a35663cbda491c8f642938684765d808990e4",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 10,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "4a0eade5-f6a0-4bc5-afde-664558e09292",
+    "game_month": 61,
+    "phase": "playing",
+    "sequence": 28,
+    "type": "action_performed"
+   },
+   "size_bytes": 334
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2029,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "49075de3-381e-4b4d-8161-a1c2a4e0ead4",
+   "sequence": 29,
+   "content_hash": "73250d281e8ed52c07700f6f3e010797181be5339766ae07febddafe8ac01dfe",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "49075de3-381e-4b4d-8161-a1c2a4e0ead4",
+    "game_month": 61,
+    "phase": "playing",
+    "sequence": 29,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2030,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "768677fb-fb76-420a-94e4-e7a10aec0873",
+   "sequence": 30,
+   "content_hash": "8b019a7884293050633b366f48e70d41fb597f71a2c198245fbb5f778d324f81",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "768677fb-fb76-420a-94e4-e7a10aec0873",
+    "game_month": 63,
+    "phase": "playing",
+    "sequence": 30,
+    "type": "action_performed"
+   },
+   "size_bytes": 318
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2031,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d8653aee-7c40-49d7-8d52-b3e3479b456c",
+   "sequence": 31,
+   "content_hash": "b4aaf42a071469b7bd1b9fc4088836a8d857cda532a939aede36401b42f3943d",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "prepare",
+     "region": "oceania",
+     "spent": {
+      "dread": 60,
+      "followers": 0,
+      "influence": 40
+     }
+    },
+    "event_id": "d8653aee-7c40-49d7-8d52-b3e3479b456c",
+    "game_month": 67,
+    "phase": "playing",
+    "sequence": 31,
+    "type": "action_performed"
+   },
+   "size_bytes": 315
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2032,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "ae1151f4-156e-40c1-8ab1-814df30bf925",
+   "sequence": 32,
+   "content_hash": "3fc8001adfe03ee4bce113f117c39de839a6e7d2266d12e26d2a8f4b21de7b73",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 72,
+     "kind": "occult",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "oceania",
+     "severity": 1
+    },
+    "event_id": "ae1151f4-156e-40c1-8ab1-814df30bf925",
+    "game_month": 67,
+    "phase": "playing",
+    "sequence": 32,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 345
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2033,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "3ab5ed73-1d6a-4db1-83e0-8680cde40a25",
+   "sequence": 33,
+   "content_hash": "12b075292ab22f590d0b76263adf0c65dcaeda014eaef750ecfbce4cab741304",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "counter",
+     "region": "oceania",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "3ab5ed73-1d6a-4db1-83e0-8680cde40a25",
+    "game_month": 70,
+    "phase": "playing",
+    "sequence": 33,
+    "type": "action_performed"
+   },
+   "size_bytes": 314
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2034,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "70a26299-1912-4b12-8157-deaf65a792f2",
+   "sequence": 34,
+   "content_hash": "5ae64dbf2ee896f95701fbc41b519d1e55995dce6558650c2e0ea50d9e49e832",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "due_month": 72,
+     "grace_months": 5,
+     "kind": "occult",
+     "legal_responses": [
+      "counter",
+      "scatter",
+      "silence"
+     ],
+     "losses": {
+      "cells": 0,
+      "followers": 0,
+      "income_per_month": 0,
+      "preparation_months": 0,
+      "sites": 0
+     },
+     "region": "oceania",
+     "response": "counter",
+     "severity": 1
+    },
+    "event_id": "70a26299-1912-4b12-8157-deaf65a792f2",
+    "game_month": 70,
+    "phase": "playing",
+    "sequence": 34,
+    "type": "threat_resolved"
+   },
+   "size_bytes": 466
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2035,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d080d62d-fcba-425d-a777-18a35db0768c",
+   "sequence": 35,
+   "content_hash": "7e37a45f79cb1baaa67a449ab565237a177193637ca1b63695d9934afed367ea",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 10,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "d080d62d-fcba-425d-a777-18a35db0768c",
+    "game_month": 71,
+    "phase": "playing",
+    "sequence": 35,
+    "type": "action_performed"
+   },
+   "size_bytes": 334
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2036,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "be9a7237-db7e-49d2-96b0-2ad2a1eb262f",
+   "sequence": 36,
+   "content_hash": "5201da61655bb2d8c85beedfc1576fb92e0632a221b762ccb31cc4ca915165e0",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 77,
+     "kind": "investigation",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "middle_east",
+     "severity": 1
+    },
+    "event_id": "be9a7237-db7e-49d2-96b0-2ad2a1eb262f",
+    "game_month": 72,
+    "phase": "playing",
+    "sequence": 36,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 356
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2037,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "3d8922ac-81d7-4ac7-9a16-ddd98054d8d0",
+   "sequence": 37,
+   "content_hash": "266e3fd8d0cf767da3658d64d09757b42b0761290a8c63d0d3b8462eda2e26ca",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 13.0864956030521,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 161,
+     "followers": 777.059962234443,
+     "funded_sites": 1,
+     "influence": 18.9341798199959,
+     "madness": {
+      "africa": 9,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0.45,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 1,
+     "unused_slots": 1,
+     "yields": {
+      "red_altars": 30
+     }
+    },
+    "event_id": "3d8922ac-81d7-4ac7-9a16-ddd98054d8d0",
+    "game_month": 72,
+    "phase": "playing",
+    "sequence": 37,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 547
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2038,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "bea19486-8d61-4061-b65c-bdc76ad4c797",
+   "sequence": 38,
+   "content_hash": "89a3789ccd532f58f6b1706bb9b808549bed332ec4844ef2b5b942efa378511d",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "exploit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 10
+     }
+    },
+    "event_id": "bea19486-8d61-4061-b65c-bdc76ad4c797",
+    "game_month": 72,
+    "phase": "playing",
+    "sequence": 38,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2039,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "8cc0a81b-08ae-463b-985f-9ad8f415b54d",
+   "sequence": 39,
+   "content_hash": "db949d248c41d6b52446545af654f69590437e9d458a922b0b94381fb8176175",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "counter",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 30
+     }
+    },
+    "event_id": "8cc0a81b-08ae-463b-985f-9ad8f415b54d",
+    "game_month": 75,
+    "phase": "playing",
+    "sequence": 39,
+    "type": "action_performed"
+   },
+   "size_bytes": 318
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2040,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "7d3c79e0-fb92-44d5-bc0c-b53ffb0059a0",
+   "sequence": 40,
+   "content_hash": "842103df500926c04822aa3f8e51a65caeaf8d2723bb61988e337cad6de79121",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "due_month": 77,
+     "grace_months": 5,
+     "kind": "investigation",
+     "legal_responses": [
+      "counter",
+      "scatter",
+      "silence"
+     ],
+     "losses": {
+      "cells": 0,
+      "followers": 0,
+      "income_per_month": 0,
+      "preparation_months": 0,
+      "sites": 0
+     },
+     "region": "middle_east",
+     "response": "counter",
+     "severity": 1
+    },
+    "event_id": "7d3c79e0-fb92-44d5-bc0c-b53ffb0059a0",
+    "game_month": 75,
+    "phase": "playing",
+    "sequence": 40,
+    "type": "threat_resolved"
+   },
+   "size_bytes": 477
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2041,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "a67db2f6-587e-49cf-ad04-7fc30bb6afa4",
+   "sequence": 41,
+   "content_hash": "5d2773b510e1c6565cdc37c191e796372dfeced14d63ea4596e6bfe88d99e976",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "branch": "harbinger",
+     "slot": 2,
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 65
+     },
+     "talent": "scapegoats",
+     "tier": 2
+    },
+    "event_id": "a67db2f6-587e-49cf-ad04-7fc30bb6afa4",
+    "game_month": 82,
+    "phase": "playing",
+    "sequence": 41,
+    "type": "talent_taken"
+   },
+   "size_bytes": 333
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2042,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "02ca945d-7966-446a-a914-475fdcc7d0fa",
+   "sequence": 42,
+   "content_hash": "264fdd2e1fb422b8d2a95c497da6f449b35fa060dfff05cc762a31d35b58c284",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 15.4751364351997,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 193.25,
+     "followers": 870.113235914341,
+     "funded_sites": 1,
+     "influence": 26.5510292592691,
+     "madness": {
+      "africa": 0,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0,
+     "quickened_sites": 0,
+     "ready_sites": 0,
+     "talents": 2,
+     "unused_slots": 0,
+     "yields": {
+      "red_altars": 30,
+      "scapegoats": 0
+     }
+    },
+    "event_id": "02ca945d-7966-446a-a914-475fdcc7d0fa",
+    "game_month": 84,
+    "phase": "playing",
+    "sequence": 42,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 562
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2043,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "76e63980-da5c-477d-b282-1353880ca9b1",
+   "sequence": 43,
+   "content_hash": "9b0deb32c01066ebfd34e35ccee0c6269d42086d23bfd1ea31075599a536e810",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "76e63980-da5c-477d-b282-1353880ca9b1",
+    "game_month": 84,
+    "phase": "playing",
+    "sequence": 43,
+    "type": "action_performed"
+   },
+   "size_bytes": 313
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2044,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "2fa09b60-a05a-42ec-9c59-1698fa55ea87",
+   "sequence": 44,
+   "content_hash": "0b22b382966dfba66cbdeeba728b5ce4b0ef005f095d68e902b4a1c56cde7ec5",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 10,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "2fa09b60-a05a-42ec-9c59-1698fa55ea87",
+    "game_month": 85,
+    "phase": "playing",
+    "sequence": 44,
+    "type": "action_performed"
+   },
+   "size_bytes": 334
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2045,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "f29dcc20-bbb3-4416-9321-8c1e87a3e7d2",
+   "sequence": 45,
+   "content_hash": "2e2d36952240be97956652396abad73163a6be1d679a5ebb3adb0a73bc866f0e",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "conceal",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 28
+     }
+    },
+    "event_id": "f29dcc20-bbb3-4416-9321-8c1e87a3e7d2",
+    "game_month": 86,
+    "phase": "playing",
+    "sequence": 45,
+    "type": "action_performed"
+   },
+   "size_bytes": 313
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2046,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "a644f74d-4f12-4461-bd6f-3ac8fe6aa17e",
+   "sequence": 46,
+   "content_hash": "3295baee87065955e31c37ff4d7b8ffea860132dcac67527261301822026c9eb",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "a644f74d-4f12-4461-bd6f-3ac8fe6aa17e",
+    "game_month": 89,
+    "phase": "playing",
+    "sequence": 46,
+    "type": "action_performed"
+   },
+   "size_bytes": 320
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2047,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "f9634246-083c-46d2-8476-917a5f66595f",
+   "sequence": 47,
+   "content_hash": "08e2107b5658a89e0775af13b1739c42213fe9d2c917d9e3c8e8127b48dead40",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "f9634246-083c-46d2-8476-917a5f66595f",
+    "game_month": 90,
+    "phase": "playing",
+    "sequence": 47,
+    "type": "action_performed"
+   },
+   "size_bytes": 318
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2048,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "05c6c098-bacb-45a0-9f70-f1d22973f58a",
+   "sequence": 48,
+   "content_hash": "a241d463c759866cd9535cec652d3059a4ffa347181518baaf7a444c7b5ddc0b",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "checkpoint": "first_site_ready",
+     "region": "oceania"
+    },
+    "event_id": "05c6c098-bacb-45a0-9f70-f1d22973f58a",
+    "game_month": 91,
+    "phase": "playing",
+    "sequence": 48,
+    "type": "checkpoint_reached"
+   },
+   "size_bytes": 280
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2049,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "ad7ba981-c9d2-40a9-ad58-491a444b5a14",
+   "sequence": 49,
+   "content_hash": "8b41b657c7df3319966576a5d702e1835f8885d9264d48f9773755dafdd30b19",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 14,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "ad7ba981-c9d2-40a9-ad58-491a444b5a14",
+    "game_month": 91,
+    "phase": "playing",
+    "sequence": 49,
+    "type": "action_performed"
+   },
+   "size_bytes": 334
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2050,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d4c2e514-c9ac-43d1-b8f7-6b92e727966b",
+   "sequence": 50,
+   "content_hash": "e21058576db6e1aa37daf37c1fe82e309ce66fb2d3ff87dbe30ee94ba1e6bc59",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 97,
+     "kind": "investigation",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "africa",
+     "severity": 1
+    },
+    "event_id": "d4c2e514-c9ac-43d1-b8f7-6b92e727966b",
+    "game_month": 92,
+    "phase": "playing",
+    "sequence": 50,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 351
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2051,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "9bbb8947-ed44-443d-8fb3-abb9a2b59c7f",
+   "sequence": 51,
+   "content_hash": "75a81183bc96a458c13d78157aa4df7890040dc92fd3fb0a5022d78c21833182",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "scatter",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 0
+     }
+    },
+    "event_id": "9bbb8947-ed44-443d-8fb3-abb9a2b59c7f",
+    "game_month": 92,
+    "phase": "playing",
+    "sequence": 51,
+    "type": "action_performed"
+   },
+   "size_bytes": 312
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2052,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "3891cf71-51c0-4d8c-bdc1-1d84d073f020",
+   "sequence": 52,
+   "content_hash": "2e7cf14670469fc9e8d6b8658cbcbbd93dc7319b920e6f13a6acb4a0b176b4d2",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "due_month": 97,
+     "grace_months": 0,
+     "kind": "investigation",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "losses": {
+      "cells": 0,
+      "followers": 0,
+      "income_per_month": 0,
+      "preparation_months": 0,
+      "sites": 0
+     },
+     "region": "africa",
+     "response": "scatter",
+     "severity": 1
+    },
+    "event_id": "3891cf71-51c0-4d8c-bdc1-1d84d073f020",
+    "game_month": 92,
+    "phase": "playing",
+    "sequence": 52,
+    "type": "threat_resolved"
+   },
+   "size_bytes": 462
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2053,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d7e1163c-2da2-466e-82f7-a6fd93d4a470",
+   "sequence": 53,
+   "content_hash": "d960218c6625cd261bc447026605201f33a134bf0918be2fc4681a6776d3bfa5",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "oceania",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "d7e1163c-2da2-466e-82f7-a6fd93d4a470",
+    "game_month": 92,
+    "phase": "playing",
+    "sequence": 53,
+    "type": "action_performed"
+   },
+   "size_bytes": 314
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2054,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "f81fbac6-27d4-4ce7-b6ae-1b578d922987",
+   "sequence": 54,
+   "content_hash": "5e86e63204790201c8dba4cb5af81be748d1be8858fd45a3630c9fa485b60996",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "awareness": 15.0929904042839,
+     "bury_uses": 0,
+     "cells": 4,
+     "dread": 268.5,
+     "followers": 1024.21176086664,
+     "funded_sites": 1,
+     "influence": 45.0068414636649,
+     "madness": {
+      "africa": 9,
+      "latin_america": 0,
+      "middle_east": 0,
+      "oceania": 0
+     },
+     "madness_dread": 0.45,
+     "quickened_sites": 0,
+     "ready_sites": 1,
+     "talents": 2,
+     "unused_slots": 0,
+     "yields": {
+      "red_altars": 50,
+      "scapegoats": 0
+     }
+    },
+    "event_id": "f81fbac6-27d4-4ce7-b6ae-1b578d922987",
+    "game_month": 96,
+    "phase": "playing",
+    "sequence": 54,
+    "type": "month_snapshot"
+   },
+   "size_bytes": 564
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2055,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "276583f7-5e50-426a-b027-e282963654f8",
+   "sequence": 55,
+   "content_hash": "0f0481832419500ded616c1ada3f4722c67f13474b1cc3a554dc17e43d8bed44",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "prepare",
+     "region": "latin_america",
+     "spent": {
+      "dread": 100,
+      "followers": 0,
+      "influence": 40
+     }
+    },
+    "event_id": "276583f7-5e50-426a-b027-e282963654f8",
+    "game_month": 96,
+    "phase": "playing",
+    "sequence": 55,
+    "type": "action_performed"
+   },
+   "size_bytes": 322
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2056,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "8e835b96-8a3b-42ea-842a-b3a711b0f9d9",
+   "sequence": 56,
+   "content_hash": "c6d28e132df2a76720b6a590aa65f309ab9b6b454a10c4cfa3d59f5c42661a55",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 101,
+     "kind": "occult",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "latin_america",
+     "severity": 2
+    },
+    "event_id": "8e835b96-8a3b-42ea-842a-b3a711b0f9d9",
+    "game_month": 96,
+    "phase": "playing",
+    "sequence": 56,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 352
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2057,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "ad5fa2c4-c985-43b5-ad50-6f33f003620f",
+   "sequence": 57,
+   "content_hash": "7d6e51b747d7de4fee7610beba09ba54135fd98da640120424b9e223e7fdebb4",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "due_month": 101,
+     "grace_months": 0,
+     "kind": "occult",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "losses": {
+      "cells": 0,
+      "followers": 56.6097252135265,
+      "income_per_month": 0.792536152989371,
+      "preparation_months": 4,
+      "sites": 0
+     },
+     "region": "latin_america",
+     "response": "ignored",
+     "severity": 2
+    },
+    "event_id": "ad5fa2c4-c985-43b5-ad50-6f33f003620f",
+    "game_month": 101,
+    "phase": "playing",
+    "sequence": 57,
+    "type": "threat_resolved"
+   },
+   "size_bytes": 495
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2058,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "ff7b90cc-774e-4df1-847f-791928a345fe",
+   "sequence": 58,
+   "content_hash": "28ede4fd76658b894f44c41f328d79ee1b999f8b1660829731eb3e666f20a744",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "ff7b90cc-774e-4df1-847f-791928a345fe",
+    "game_month": 101,
+    "phase": "playing",
+    "sequence": 58,
+    "type": "action_performed"
+   },
+   "size_bytes": 314
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2059,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "2eb6d705-817c-44e1-a6e7-9e0c39016052",
+   "sequence": 59,
+   "content_hash": "e2a7608d06eaac0977f795ec2426ed9c13e42311a03c51e058d36fc1225b46e7",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "latin_america",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "2eb6d705-817c-44e1-a6e7-9e0c39016052",
+    "game_month": 101,
+    "phase": "playing",
+    "sequence": 59,
+    "type": "action_performed"
+   },
+   "size_bytes": 321
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2060,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "d4aac601-10d4-4d9c-ba7b-8dfee6871c38",
+   "sequence": 60,
+   "content_hash": "e504188d51cf2d0781b308b59402d7091fae4b536dad54e2e1028bedb79c71aa",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "sacrifice",
+     "madness_after": 13,
+     "region": "africa",
+     "spent": {
+      "dread": 0,
+      "followers": 40,
+      "influence": 0
+     }
+    },
+    "event_id": "d4aac601-10d4-4d9c-ba7b-8dfee6871c38",
+    "game_month": 102,
+    "phase": "playing",
+    "sequence": 60,
+    "type": "action_performed"
+   },
+   "size_bytes": 335
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2061,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "61fe9928-dcf8-4a8e-9a73-ab9ad1b6bed3",
+   "sequence": 61,
+   "content_hash": "adeac3839a16a298b918ec60e5f2a9b064a9d06928e2b63577732d10e6221285",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "recruit",
+     "region": "middle_east",
+     "spent": {
+      "dread": 0,
+      "followers": 0,
+      "influence": 18
+     }
+    },
+    "event_id": "61fe9928-dcf8-4a8e-9a73-ab9ad1b6bed3",
+    "game_month": 103,
+    "phase": "playing",
+    "sequence": 61,
+    "type": "action_performed"
+   },
+   "size_bytes": 319
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2062,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "4324b4c8-f49a-4317-a5cd-005c31692f8c",
+   "sequence": 62,
+   "content_hash": "aa6fb4c23fcc6b6a65b29b2cca01f469f7e5335eeb02617bdb584afa603a592e",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 109,
+     "kind": "occult",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "latin_america",
+     "severity": 2
+    },
+    "event_id": "4324b4c8-f49a-4317-a5cd-005c31692f8c",
+    "game_month": 104,
+    "phase": "playing",
+    "sequence": 62,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 353
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2063,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "ecafe4c2-33c5-44d5-9576-c13b0428420e",
+   "sequence": 63,
+   "content_hash": "020bee4f66a724710685697fc99dd9d1912e6d5b34f5c0f5ab7b05a8ac8d7fd8",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "action": "prepare",
+     "region": "middle_east",
+     "spent": {
+      "dread": 160,
+      "followers": 0,
+      "influence": 40
+     }
+    },
+    "event_id": "ecafe4c2-33c5-44d5-9576-c13b0428420e",
+    "game_month": 106,
+    "phase": "playing",
+    "sequence": 63,
+    "type": "action_performed"
+   },
+   "size_bytes": 321
+  }
+ },
+ {
+  "model": "playtests.playtestevent",
+  "pk": 2064,
+  "fields": {
+   "run": 102,
+   "session": 202,
+   "client_id": "fb82e15c-f19a-40f5-a85a-18abdc5dbaff",
+   "sequence": 64,
+   "content_hash": "2b708beee16928075b0d1317766f9e0ad94b34375d5ac14c7568827cdf512aa4",
+   "payload": {
+    "clock": {
+     "background_ms": 0,
+     "elapsed_ms": 0,
+     "excluded_ms": 0,
+     "planning_ms": 0,
+     "simulation_ms": 0
+    },
+    "data": {
+     "cornered": false,
+     "due_month": 111,
+     "kind": "occult",
+     "legal_responses": [
+      "scatter",
+      "silence"
+     ],
+     "region": "middle_east",
+     "severity": 2
+    },
+    "event_id": "fb82e15c-f19a-40f5-a85a-18abdc5dbaff",
+    "game_month": 106,
+    "phase": "playing",
+    "sequence": 64,
+    "type": "threat_spawned"
+   },
+   "size_bytes": 351
+  }
+ },
+ {
+  "model": "playtests.playtestcomment",
+  "pk": 1,
+  "fields": {
+   "run": 102,
+   "client_id": "a0000000-0000-4000-8000-000000000061",
+   "text": "Loved it, write me at player@example.invalid"
+  }
+ },
+ {
+  "model": "playtests.playtestreceipt",
+  "pk": "a0000000-0000-4000-8000-000000000072",
+  "fields": {
+   "metadata_bytes": 256,
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "run": 102,
+   "batch_id": "a0000000-0000-4000-8000-000000000052",
+   "content_hash": "2d47666182c2384cc0513925538b92f81f9e8a6546fe3ffdf9a17fa2eb3e0734",
+   "accepted_events": 32,
+   "accepted_comment": false,
+   "received_at": "2026-12-09T14:40:00Z"
+  }
+ },
+ {
+  "model": "playtests.playtestreceipt",
+  "pk": "a0000000-0000-4000-8000-000000000073",
+  "fields": {
+   "metadata_bytes": 256,
+   "project": "a0000000-0000-4000-8000-000000000001",
+   "run": 102,
+   "batch_id": "a0000000-0000-4000-8000-000000000053",
+   "content_hash": "b76d48de61c45910960eead95007f0743797d3773faac439905bbde79528588e",
+   "accepted_events": 32,
+   "accepted_comment": true,
+   "received_at": "2026-12-09T14:41:00Z"
+  }
+ }
+]

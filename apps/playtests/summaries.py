@@ -1,4 +1,8 @@
-"""Disposable derived summaries. Rebuilds share ingestion's project lock."""
+"""Disposable derived summaries.
+
+Rebuilds hold the project row FOR UPDATE, which excludes ingestion's FOR SHARE on the
+same row, so a rebuilt summary can never be overwritten by a batch computed before it.
+"""
 
 from time import monotonic
 
@@ -7,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .adapters import ADAPTERS, get_adapter
-from .models import PlaytestProject, PlaytestRun
+from .models import PlaytestProject, PlaytestRun, PlaytestRunState
 from .reporting import summarize_for
 
 
@@ -60,6 +64,8 @@ def rebuild(*, apply=False, limit=100, time_budget=15, force=False, after=0):
             )
             run.summary_version = get_adapter(run.round.build.adapter).SUMMARY_VERSION
             run.save(update_fields=["summary", "summary_version"])
+            # Resumable ingestion state is re-derived from events by the next batch.
+            PlaytestRunState.objects.filter(run=run).delete()
             rebuilt += 1
             last_pk = pk
     remaining = (query.filter(pk__gt=last_pk) if force and apply else query).count()

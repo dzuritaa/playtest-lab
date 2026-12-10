@@ -5,6 +5,7 @@ from statistics import median
 
 from ..contract import CLOCK_PARTS, LIMITS, compact
 from ..errors import ContractViolation
+from .state import StreamFold
 
 SUMMARY_VERSION = "laneheroes-1:1"
 CLOCKS = ("elapsed_ms", *CLOCK_PARTS)
@@ -108,90 +109,105 @@ def validate_batch(value):
         previous = event
 
 
+class StreamValidator(StreamFold):
+    """Run-wide invariants, resumable after any prefix of the sequence-ordered stream."""
+
+    def __init__(self, coverage):
+        super().__init__(coverage)
+        self.previous = None
+        self.sessions, self.current_session = set(), None
+        self.clocks, self.starts, self.singletons = {}, set(), set()
+        self.waves_started, self.waves_finished, self.ultimates = set(), set(), set()
+        self.terminal = False
+        # Wave ordering is checked only across an uninterrupted prefix, never inferred over gaps.
+        self.expected_wave, self.in_wave = 1, False
+        self.prefix, self.prefix_sequence = coverage == "from_start", 0
+
+    def feed(self, items):
+        coverage = self.coverage
+        for session_id, event in items:
+            previous = self.previous
+            kind, phase, data = event["type"], event["phase"], event["data"]
+            if self.terminal:
+                raise ContractViolation("content_conflict", "conflict")
+            if session_id != self.current_session:
+                if session_id in self.sessions:
+                    raise ContractViolation("session_conflict", "conflict")
+                self.sessions.add(session_id)
+                self.current_session = session_id
+            earlier = self.clocks.get(session_id)
+            if earlier and any(event["clock"][key] < earlier["clock"][key] for key in CLOCKS):
+                raise ContractViolation("session_conflict", "conflict")
+            if event["sequence"] == 1 and kind != ("run_started" if coverage == "from_start" else "capture_started"):
+                raise ContractViolation("content_conflict", "conflict")
+            if kind == "session_started":
+                mode = data["mode"]
+                if (
+                    session_id in self.starts
+                    or (earlier and earlier["type"] not in ("run_started", "capture_started"))
+                    or (
+                        mode != "resume"
+                        and (event["sequence"] != 2 or mode != ("new" if coverage == "from_start" else "partial"))
+                    )
+                    or (mode == "resume" and event["sequence"] <= 2)
+                ):
+                    raise ContractViolation("session_conflict", "conflict")
+                self.starts.add(session_id)
+            if kind in ("battle_started", "reward_granted", "hero_fallen"):
+                if kind in self.singletons:
+                    raise ContractViolation("content_conflict", "conflict")
+                self.singletons.add(kind)
+            if kind in ("wave_started", "wave_finished"):
+                seen = self.waves_started if kind == "wave_started" else self.waves_finished
+                if data["wave"] in seen:
+                    raise ContractViolation("content_conflict", "conflict")
+                seen.add(data["wave"])
+            if kind == "ultimate_used":
+                if data["hero"] in self.ultimates:
+                    raise ContractViolation("content_conflict", "conflict")
+                self.ultimates.add(data["hero"])
+            if previous and event["sequence"] == previous["sequence"] + 1:
+                if previous["sequence"] == 1 and kind != "session_started":
+                    raise ContractViolation("session_conflict", "conflict")
+                if earlier is None and kind != "session_started":
+                    raise ContractViolation("session_conflict", "conflict")
+                before = previous["phase"]
+                if kind == "battle_started":
+                    if before != "preparation":
+                        raise ContractViolation("content_conflict", "conflict")
+                elif kind in ("run_finished", "run_abandoned"):
+                    if kind == "run_finished" and before != "battle":
+                        raise ContractViolation("content_conflict", "conflict")
+                elif phase != before:
+                    raise ContractViolation("content_conflict", "conflict")
+            self.clocks[session_id] = event
+            self.previous = event
+            self.terminal = kind in ("run_finished", "run_abandoned")
+        for _, event in items:
+            self.prefix = (
+                self.prefix and event["sequence"] == self.prefix_sequence + 1 and event["type"] != "capture_gap"
+            )
+            self.prefix_sequence = event["sequence"]
+            if not self.prefix:
+                continue
+            if event["type"] == "wave_started":
+                if self.in_wave or event["data"]["wave"] != self.expected_wave:
+                    raise ContractViolation("content_conflict", "conflict")
+                self.in_wave = True
+            if event["type"] == "wave_finished":
+                if not self.in_wave or event["data"]["wave"] != self.expected_wave:
+                    raise ContractViolation("content_conflict", "conflict")
+                self.expected_wave += 1
+                self.in_wave = False
+            if event["type"] == "run_finished" and event["data"]["outcome"] == "won" and self.expected_wave != 4:
+                raise ContractViolation("content_conflict", "conflict")
+        super().feed(items)
+
+
 def validate_stream(items, coverage):
-    items = sorted(items, key=lambda item: item[1]["sequence"])
-    previous = None
-    sessions, current_session = set(), None
-    clocks, starts, singletons, waves_started, waves_finished, ultimates = {}, set(), set(), set(), set(), set()
-    terminal = False
-    for session_id, event in items:
-        kind, phase, data = event["type"], event["phase"], event["data"]
-        if terminal:
-            raise ContractViolation("content_conflict", "conflict")
-        if session_id != current_session:
-            if session_id in sessions:
-                raise ContractViolation("session_conflict", "conflict")
-            sessions.add(session_id)
-            current_session = session_id
-        earlier = clocks.get(session_id)
-        if earlier and any(event["clock"][key] < earlier["clock"][key] for key in CLOCKS):
-            raise ContractViolation("session_conflict", "conflict")
-        if event["sequence"] == 1 and kind != ("run_started" if coverage == "from_start" else "capture_started"):
-            raise ContractViolation("content_conflict", "conflict")
-        if kind == "session_started":
-            mode = data["mode"]
-            if (
-                session_id in starts
-                or (earlier and earlier["type"] not in ("run_started", "capture_started"))
-                or (
-                    mode != "resume"
-                    and (event["sequence"] != 2 or mode != ("new" if coverage == "from_start" else "partial"))
-                )
-                or (mode == "resume" and event["sequence"] <= 2)
-            ):
-                raise ContractViolation("session_conflict", "conflict")
-            starts.add(session_id)
-        if kind in ("battle_started", "reward_granted", "hero_fallen"):
-            if kind in singletons:
-                raise ContractViolation("content_conflict", "conflict")
-            singletons.add(kind)
-        if kind in ("wave_started", "wave_finished"):
-            seen = waves_started if kind == "wave_started" else waves_finished
-            if data["wave"] in seen:
-                raise ContractViolation("content_conflict", "conflict")
-            seen.add(data["wave"])
-        if kind == "ultimate_used":
-            if data["hero"] in ultimates:
-                raise ContractViolation("content_conflict", "conflict")
-            ultimates.add(data["hero"])
-        if previous and event["sequence"] == previous["sequence"] + 1:
-            if previous["sequence"] == 1 and kind != "session_started":
-                raise ContractViolation("session_conflict", "conflict")
-            if earlier is None and kind != "session_started":
-                raise ContractViolation("session_conflict", "conflict")
-            before = previous["phase"]
-            if kind == "battle_started":
-                if before != "preparation":
-                    raise ContractViolation("content_conflict", "conflict")
-            elif kind in ("run_finished", "run_abandoned"):
-                if kind == "run_finished" and before != "battle":
-                    raise ContractViolation("content_conflict", "conflict")
-            elif phase != before:
-                raise ContractViolation("content_conflict", "conflict")
-        clocks[session_id] = event
-        previous = event
-        terminal = kind in ("run_finished", "run_abandoned")
-    # Check wave ordering only across an uninterrupted prefix, never fill gaps by inference.
-    expected_wave, in_wave = 1, False
-    prefix = coverage == "from_start"
-    last = 0
-    for _, event in items:
-        prefix = prefix and event["sequence"] == last + 1 and event["type"] != "capture_gap"
-        last = event["sequence"]
-        if not prefix:
-            continue
-        if event["type"] == "wave_started":
-            if in_wave or event["data"]["wave"] != expected_wave:
-                raise ContractViolation("content_conflict", "conflict")
-            in_wave = True
-        if event["type"] == "wave_finished":
-            if not in_wave or event["data"]["wave"] != expected_wave:
-                raise ContractViolation("content_conflict", "conflict")
-            expected_wave += 1
-            in_wave = False
-        if event["type"] == "run_finished" and event["data"]["outcome"] == "won" and expected_wave != 4:
-            raise ContractViolation("content_conflict", "conflict")
-    return bool(items and (len(items) != items[-1][1]["sequence"] or any(e["type"] == "capture_gap" for _, e in items)))
+    validator = StreamValidator(coverage)
+    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
+    return validator.incomplete()
 
 
 class RunSummary:

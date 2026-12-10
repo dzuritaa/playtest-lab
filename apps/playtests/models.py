@@ -80,6 +80,14 @@ class PlaytestProject(ValidatedConfiguration):
         if old:
             self.require_unchanged(old, ["project_id"])
 
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        result = super().save(*args, **kwargs)
+        if adding:
+            # Ingestion only updates this row; creating it here keeps that insert off the batch path.
+            PlaytestBudget.objects.get_or_create(project=self)
+        return result
+
     def __str__(self):
         return str(self.project)
 
@@ -346,6 +354,21 @@ class PlaytestRun(models.Model):
             models.Index(fields=["round", "expires_at"], name="playtest_run_round_expiry"),
             models.Index(fields=["project", "expires_at"], name="playtest_run_project_expiry"),
         ]
+
+
+class PlaytestRunState(models.Model):
+    """Resumable validator and summary folds for incremental ingestion.
+
+    Disposable derived data: deleted with its run, rebuilt by a full replay whenever
+    it is missing, stale (``version``) or cannot absorb a batch in sequence order.
+    """
+
+    run = models.OneToOneField(PlaytestRun, on_delete=models.CASCADE, primary_key=True, related_name="stream_state")
+    version = models.CharField(max_length=120)
+    last_sequence = models.PositiveIntegerField()
+    event_count = models.PositiveIntegerField()
+    stream = models.JSONField()
+    summary = models.JSONField()
 
 
 class PlaytestSession(models.Model):

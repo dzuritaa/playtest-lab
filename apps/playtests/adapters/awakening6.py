@@ -7,6 +7,7 @@ SUMMARY_VERSION = "awakening-6:1"
 # The v6 schema adds local type/range constraints; v5 stream invariants remain.
 validate_batch = awakening5.validate_batch
 validate_stream = awakening5.validate_stream
+StreamValidator = awakening5.StreamValidator
 
 
 def madness_metrics(snapshots, decisions):

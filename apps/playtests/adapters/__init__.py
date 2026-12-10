@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from types import ModuleType
 
+from .state import STATE_FORMAT, RunState
+
 ROOT = Path(__file__).resolve().parents[3] / "contracts/playtests"
 CATALOG = json.loads((ROOT / "registry.json").read_text())
 LEGACY_DEFAULT = CATALOG["legacy_default"]
@@ -43,6 +45,27 @@ class Adapter:
     @property
     def summary_version(self):
         return self.implementation.SUMMARY_VERSION
+
+    @property
+    def state_version(self) -> str | None:
+        """Version of resumable stream state, or None when only full replay is supported.
+
+        Incremental support is optional: a module with ``StreamValidator`` (see
+        ``state.StreamFold``) and an incremental ``RunSummary`` opts in. Bump the
+        module's ``STATE_VERSION`` when either fold changes its attributes or meaning.
+        """
+        implementation = self.implementation
+        if getattr(implementation, "StreamValidator", None) is None:
+            return None
+        state = getattr(implementation, "STATE_VERSION", 1)
+        return f"{STATE_FORMAT}:{self.name}:{state}:{implementation.SUMMARY_VERSION}"
+
+    def start_state(self, coverage) -> RunState:
+        return RunState.start(self.implementation, coverage)
+
+    def resume_state(self, coverage, stream, summary) -> RunState:
+        """Raise ``state.StateMismatch`` when the stored folds cannot be resumed."""
+        return RunState.resume(self.implementation, coverage, stream, summary)
 
 
 ADAPTERS: dict[str, Adapter] = {}

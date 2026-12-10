@@ -16,10 +16,17 @@ BLOCKERS = {
 }
 
 
-def validate_observations(events):
-    """Local facts only: no catalog, prices, missing months or game simulation."""
-    invocations, months = set(), set()
-    required = None
+def observed():
+    return {"invocations": set(), "months": set(), "required": None}
+
+
+def validate_observations(events, seen=None):
+    """Local facts only: no catalog, prices, missing months or game simulation.
+
+    ``seen`` carries capstones, rite months and the rite requirement across batches.
+    """
+    seen = observed() if seen is None else seen
+    invocations, months = seen["invocations"], seen["months"]
     for event in events:
         kind, data = event["type"], event["data"]
         if kind == "capstone_invoked":
@@ -29,9 +36,9 @@ def validate_observations(events):
                 raise ContractViolation("duplicate_capstone")
             invocations.add(data["talent"])
         if kind in ("awakening_started", "rite_month"):
-            if required is not None and data["required"] != required:
+            if seen["required"] is not None and data["required"] != seen["required"]:
                 raise ContractViolation("rite_required_changed")
-            required = data["required"]
+            seen["required"] = data["required"]
         if kind == "rite_month":
             if event["phase"] != "awakening" or event["game_month"] == 0:
                 raise ContractViolation("rite_month_outside_rite")
@@ -51,30 +58,39 @@ def validate_batch(value):
     validate_observations(value["events"])
 
 
-def validate_stream(items, coverage):
-    items = sorted(items, key=lambda item: item[1]["sequence"])
-    incomplete = awakening4.validate_stream(items, coverage)
-    try:
-        validate_observations(event for _, event in items)
+class StreamValidator(awakening4.StreamValidator):
+    def __init__(self, coverage):
+        super().__init__(coverage)
+        self.observed = observed()
         # A complete prefix reveals ownership; partial captures and gaps do not.
-        known, prefix, previous = set(), coverage == "from_start", 0
-        for _, event in items:
-            if event["sequence"] != previous + 1 or event["type"] == "capture_gap":
-                prefix = False
-            previous = event["sequence"]
-            data = event["data"]
-            if event["type"] == "talent_taken":
-                known.add(data["talent"])
-            if event["type"] == "capstone_invoked" and prefix and data["talent"] not in known:
-                raise ContractViolation("unowned_capstone")
-            if event["type"] == "month_snapshot":
-                observed = set(data["yields"])
-                if not known.issubset(observed) or (prefix and observed != known):
-                    raise ContractViolation("unowned_or_missing_talent_yield")
-                known.update(observed)
-    except ValueError:
-        raise ContractViolation("content_conflict", "conflict") from None
-    return incomplete
+        self.known, self.prefix, self.prefix_sequence = set(), coverage == "from_start", 0
+
+    def feed(self, items):
+        super().feed(items)
+        try:
+            validate_observations((event for _, event in items), self.observed)
+            for _, event in items:
+                if event["sequence"] != self.prefix_sequence + 1 or event["type"] == "capture_gap":
+                    self.prefix = False
+                self.prefix_sequence = event["sequence"]
+                data = event["data"]
+                if event["type"] == "talent_taken":
+                    self.known.add(data["talent"])
+                if event["type"] == "capstone_invoked" and self.prefix and data["talent"] not in self.known:
+                    raise ContractViolation("unowned_capstone")
+                if event["type"] == "month_snapshot":
+                    yields = set(data["yields"])
+                    if not self.known.issubset(yields) or (self.prefix and yields != self.known):
+                        raise ContractViolation("unowned_or_missing_talent_yield")
+                    self.known.update(yields)
+        except ValueError:
+            raise ContractViolation("content_conflict", "conflict") from None
+
+
+def validate_stream(items, coverage):
+    validator = StreamValidator(coverage)
+    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
+    return validator.incomplete()
 
 
 def blocker_rows(months):

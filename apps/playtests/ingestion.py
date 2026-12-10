@@ -1,4 +1,10 @@
-"""Transactional receipt of immutable, bounded event batches."""
+"""Transactional receipt of immutable, bounded event batches.
+
+Lock order (see docs/ingestion.md): project row FOR SHARE, round row FOR SHARE,
+run row FOR UPDATE, then the project budget row by one conditional UPDATE as the
+last statement. Maintenance (purge, rebuild, reconcile, import) takes the project
+row FOR UPDATE first, so it never overlaps a batch of the same project.
+"""
 
 import calendar
 from datetime import timezone as datetime_timezone
@@ -6,9 +12,12 @@ import hashlib
 import json
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.models import Case, F, Q, Value, When
 from django.utils import timezone
 
+from .adapters import descriptor
+from .adapters.state import StateMismatch
 from .collection import collection_error
 from .comments import redact
 from .contract import LIMITS, InvalidJSON, compact, validate_bytes
@@ -21,6 +30,7 @@ from .models import (
     PlaytestReceipt,
     PlaytestRound,
     PlaytestRun,
+    PlaytestRunState,
     PlaytestSession,
     PlaytestTester,
 )
@@ -81,24 +91,188 @@ def check_collection(round_, project, now, origin):
 
 
 def validate_stream(items, coverage, adapter="awakening-1"):
-    from .adapters import get_adapter
+    return descriptor(adapter).implementation.validate_stream(items, coverage)
 
-    return get_adapter(adapter).validate_stream(items, coverage)
+
+def by_sequence(items):
+    return sorted(items, key=lambda item: item[1]["sequence"])
+
+
+def share_lock(model, pk):
+    """PostgreSQL FOR SHARE: batches of one project run in parallel, while any
+    FOR UPDATE holder of the same row (maintenance, round close/revoke, project
+    edits) waits for them and blocks new ones. SQLite serializes writers anyway."""
+    if connection.vendor != "postgresql":
+        return
+    quote = connection.ops.quote_name
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT 1 FROM {quote(model._meta.db_table)} WHERE {quote(model._meta.pk.column)} = %s FOR SHARE",
+            [pk],
+        )
+
+
+def stored_items(run, maximum):
+    """Every stored event of a run as (session client id, payload): the full-replay input."""
+    rows = run.events.order_by("sequence").values_list("session__client_id", "payload")[: maximum + 1]
+    return [(str(session_id), payload) for session_id, payload in rows]
+
+
+def replay(adapter, items, coverage):
+    """Validate and summarize a whole run. Returns (has_gaps, summary, state or None)."""
+    adapter = descriptor(adapter)
+    items = by_sequence(items)
+    if adapter.state_version is None:
+        has_gaps = adapter.implementation.validate_stream(items, coverage)
+        return has_gaps, summarize(adapter, items, coverage), None
+    state = adapter.start_state(coverage)
+    state.validate(items)
+    state.summarize(items)
+    return state.has_gaps, state.result(), state
+
+
+def summarize(adapter, items, coverage):
+    from .reporting import summarize_for
+
+    return summarize_for(adapter.name, items, coverage)
+
+
+def save_state(run, adapter, state, last_sequence, event_count, *, exists):
+    stream, summary = state.dump()
+    values = {
+        "version": adapter.state_version,
+        "last_sequence": last_sequence,
+        "event_count": event_count,
+        "stream": stream,
+        "summary": summary,
+    }
+    if exists:
+        PlaytestRunState.objects.filter(run=run).update(**values)
+    else:
+        PlaytestRunState.objects.create(run=run, **values)
+
+
+def resumable(adapter, run, row, fresh_items):
+    """Stored state that can absorb these events in sequence order, or None (full replay)."""
+    if row is None or row.version != adapter.state_version:
+        return None
+    if fresh_items and fresh_items[0][1]["sequence"] <= row.last_sequence:
+        return None
+    try:
+        return adapter.resume_state(run.coverage, row.stream, row.summary)
+    except StateMismatch:
+        return None
+
+
+def locked_run(project, client_id):
+    query = PlaytestRun.objects.filter(project=project, client_id=client_id).select_related("tester")
+    return query.select_for_update(of=("self",)).first()
+
+
+def prior_receipt(project, batch_id):
+    return PlaytestReceipt.objects.select_related("run").filter(project=project, batch_id=batch_id).first()
+
+
+def replayed(prior, now, batch_hash):
+    if prior.run.expires_at <= now:
+        raise IngestionError("run_expired", 410)
+    if prior.content_hash != batch_hash:
+        raise IngestionError("content_conflict", 409)
+    return prior, False
+
+
+def create_run(project, round_, batch, now):
+    """Insert the run, or return None when a concurrent batch committed it first."""
+    tester, _ = PlaytestTester.objects.get_or_create(round=round_, client_id=batch["tester_id"])
+    try:
+        with transaction.atomic():
+            return PlaytestRun.objects.create(
+                project=project,
+                round=round_,
+                tester=tester,
+                client_id=batch["run_id"],
+                coverage=batch["coverage"],
+                first_received_at=now,
+                expires_at=six_months_after(now),
+            )
+    except IntegrityError:
+        return None
+
+
+def stored_matches(run, events):
+    """Only the stored events a batch could repeat or collide with: bounded by batch size."""
+    ids = [event["event_id"] for event in events]
+    sequences = [event["sequence"] for event in events]
+    rows = run.events.filter(Q(client_id__in=ids) | Q(sequence__in=sequences)).values_list(
+        "client_id", "sequence", "content_hash"
+    )
+    by_id, by_sequence = {}, {}
+    for client_id, sequence, content_hash in rows:
+        by_id[str(client_id)] = by_sequence[sequence] = content_hash
+    return by_id, by_sequence
+
+
+def over_budget(budget, events, byte_count, today, configured):
+    daily_events, daily_bytes = (budget.daily_events, budget.daily_bytes) if budget.quota_day == today else (0, 0)
+    return (
+        daily_events + events > configured["max_project_events_per_day"]
+        or daily_bytes + byte_count > configured["max_project_payload_bytes_per_day"]
+        or budget.retained_events + events > configured["max_project_retained_events"]
+        or budget.retained_bytes + byte_count > configured["max_project_retained_payload_bytes"]
+    )
+
+
+def charge_budget(project, events, byte_count, today, configured):
+    """One conditional UPDATE: concurrent batches can never overshoot a quota.
+
+    PostgreSQL re-evaluates the WHERE clause on the latest row version after waiting
+    for a concurrent writer, so the check and the increment are atomic. The row lock
+    is held only from this statement to commit, which follows immediately.
+    """
+    if (
+        events > configured["max_project_events_per_day"]
+        or byte_count > configured["max_project_payload_bytes_per_day"]
+    ):
+        return False
+    same_day = Q(quota_day=today)
+    fits_today = same_day & Q(
+        daily_events__lte=configured["max_project_events_per_day"] - events,
+        daily_bytes__lte=configured["max_project_payload_bytes_per_day"] - byte_count,
+    )
+    return bool(
+        PlaytestBudget.objects.filter(
+            Q(project=project),
+            fits_today | ~same_day,
+            retained_events__lte=configured["max_project_retained_events"] - events,
+            retained_bytes__lte=configured["max_project_retained_payload_bytes"] - byte_count,
+        ).update(
+            daily_events=Case(When(same_day, then=F("daily_events") + events), default=Value(events)),
+            daily_bytes=Case(When(same_day, then=F("daily_bytes") + byte_count), default=Value(byte_count)),
+            quota_day=today,
+            retained_events=F("retained_events") + events,
+            retained_bytes=F("retained_bytes") + byte_count,
+        )
+    )
 
 
 def receive_batch(batch, *, origin=None):
-    """Lock project, then round; commit events/comments/receipt as one unit."""
+    """Commit events, comment, derived summary and receipt as one unit, or nothing."""
     configured = limits()
-    initial = PlaytestRound.objects.filter(collection_id=batch["collection_id"]).values("build__project_id").first()
+    initial = (
+        PlaytestRound.objects.filter(collection_id=batch["collection_id"]).values("pk", "build__project_id").first()
+    )
     if initial is None:
         raise IngestionError("collection_unavailable", 404)
+    # Projects get their budget row on creation; this covers older rows, committed on its own
+    # so concurrent first batches never wait on the insert inside their transactions.
+    PlaytestBudget.objects.get_or_create(project_id=initial["build__project_id"])
     with transaction.atomic():
-        project = PlaytestProject.objects.select_for_update().get(pk=initial["build__project_id"])
-        round_ = (
-            PlaytestRound.objects.select_for_update(of=("self",))
-            .select_related("build")
-            .get(collection_id=batch["collection_id"])
-        )
+        share_lock(PlaytestProject, initial["build__project_id"])
+        share_lock(PlaytestRound, initial["pk"])
+        project = PlaytestProject.objects.filter(pk=initial["build__project_id"]).first()
+        round_ = PlaytestRound.objects.select_related("build").filter(pk=initial["pk"]).first()
+        if project is None or round_ is None:
+            raise IngestionError("collection_unavailable", 404)
         now = timezone.now()
         check_collection(round_, project, now, origin)
         if (
@@ -114,50 +288,40 @@ def receive_batch(batch, *, origin=None):
         ):
             raise IngestionError("unsupported_version", 422)
         batch_hash = digest(batch)
-        prior = (
-            PlaytestReceipt.objects.select_related("run").filter(project=project, batch_id=batch["batch_id"]).first()
-        )
+        # The run lock serializes every batch of this run, including retries of this batch.
+        run = locked_run(project, batch["run_id"])
+        prior = prior_receipt(project, batch["batch_id"])
         if prior:
-            if prior.run.expires_at <= now:
-                raise IngestionError("run_expired", 410)
-            if prior.content_hash != batch_hash:
-                raise IngestionError("content_conflict", 409)
-            return prior, False
-        run = PlaytestRun.objects.filter(project=project, client_id=batch["run_id"]).select_related("tester").first()
-        if run:
-            if run.expires_at <= now:
-                raise IngestionError("run_expired", 410)
-            if (
-                run.round_id != round_.pk
-                or str(run.tester.client_id) != batch["tester_id"]
-                or run.coverage != batch["coverage"]
-            ):
-                raise IngestionError("content_conflict", 409)
-        else:
-            tester, _ = PlaytestTester.objects.get_or_create(round=round_, client_id=batch["tester_id"])
-            run = PlaytestRun.objects.create(
-                project=project,
-                round=round_,
-                tester=tester,
-                client_id=batch["run_id"],
-                coverage=batch["coverage"],
-                first_received_at=now,
-                expires_at=six_months_after(now),
-            )
+            return replayed(prior, now, batch_hash)
+        created = False
+        if run is None:
+            run = create_run(project, round_, batch, now)
+            created = run is not None
+            if run is None:
+                run = locked_run(project, batch["run_id"])
+                prior = prior_receipt(project, batch["batch_id"])
+                if prior:
+                    return replayed(prior, now, batch_hash)
+        if run.expires_at <= now:
+            raise IngestionError("run_expired", 410)
+        if (
+            run.round_id != round_.pk
+            or str(run.tester.client_id) != batch["tester_id"]
+            or run.coverage != batch["coverage"]
+        ):
+            raise IngestionError("content_conflict", 409)
         if run.receipts.count() >= configured["max_receipts_per_run"]:
             raise IngestionError("quota_exceeded", 429, 86400)
         session, new_session = PlaytestSession.objects.get_or_create(run=run, client_id=batch["session_id"])
         if new_session and run.sessions.count() > configured["max_session_count"]:
             raise IngestionError("quota_exceeded", 429, 86400)
-        existing = list(run.events.select_related("session").all()[: configured["max_sequence"] + 1])
-        by_id = {str(item.client_id): item for item in existing}
-        by_sequence = {item.sequence: item for item in existing}
+        hash_by_id, hash_by_sequence = stored_matches(run, batch["events"])
         fresh = []
         for event in batch["events"]:
             event_hash = digest({"session_id": batch["session_id"], "event": event})
-            old = by_id.get(event["event_id"]) or by_sequence.get(event["sequence"])
+            old = hash_by_id.get(event["event_id"]) or hash_by_sequence.get(event["sequence"])
             if old:
-                if old.content_hash != event_hash:
+                if old != event_hash:
                     raise IngestionError("content_conflict", 409)
             else:
                 fresh.append(
@@ -171,11 +335,34 @@ def receive_batch(batch, *, origin=None):
                         size_bytes=len(canonical(event)),
                     )
                 )
-        if len(existing) + len(fresh) > configured["max_sequence"]:
+        adapter = descriptor(round_.build.adapter)
+        fresh_items = by_sequence([(batch["session_id"], item.payload) for item in fresh])
+        row = None
+        if created:
+            # A run inserted by this transaction has no stored events to replay.
+            state = adapter.start_state(run.coverage) if adapter.state_version else None
+        elif adapter.state_version:
+            row = PlaytestRunState.objects.filter(run=run).first()
+            state = resumable(adapter, run, row, fresh_items)
+        else:
+            state = None
+        appended = state is not None
+        if appended:
+            # Common path: the batch extends the run in sequence order; stored events stay unread.
+            event_count, items = (row.event_count if row else 0), fresh_items
+        else:
+            # Gap fill, out-of-order batch, missing or stale state, or no incremental support.
+            items = by_sequence(stored_items(run, configured["max_sequence"]) + fresh_items)
+            event_count = len(items) - len(fresh_items)
+        if event_count + len(fresh) > configured["max_sequence"]:
             raise IngestionError("quota_exceeded", 429, 86400)
-        items = [(str(item.session.client_id), item.payload) for item in existing]
-        items += [(batch["session_id"], item.payload) for item in fresh]
-        run.has_gaps = validate_stream(items, run.coverage, round_.build.adapter)
+        if state is None and adapter.state_version:
+            state = adapter.start_state(run.coverage)
+        if state is not None:
+            state.validate(items)
+            has_gaps = state.has_gaps
+        else:
+            has_gaps = adapter.implementation.validate_stream(items, run.coverage)
         # Acknowledge disabled comments by dropping them, so legacy clients do not retry.
         comment = batch.get("comment") if round_.comments_enabled else None
         redacted = False
@@ -195,22 +382,10 @@ def receive_batch(batch, *, origin=None):
         byte_count = sum(item.size_bytes for item in fresh) + configured["receipt_metadata_bytes"]
         if new_comment:
             byte_count += len(canonical(comment))
-        budget, _ = PlaytestBudget.objects.get_or_create(project=project)
-        if budget.quota_day != now.date():
-            budget.quota_day, budget.daily_events, budget.daily_bytes = now.date(), 0, 0
-        checks = (
-            (budget.daily_events + len(fresh), configured["max_project_events_per_day"]),
-            (budget.daily_bytes + byte_count, configured["max_project_payload_bytes_per_day"]),
-            (budget.retained_events + len(fresh), configured["max_project_retained_events"]),
-            (budget.retained_bytes + byte_count, configured["max_project_retained_payload_bytes"]),
-        )
-        if any(amount > maximum for amount, maximum in checks):
+        budget = PlaytestBudget.objects.get(project=project)
+        # Early rejection without writes; charge_budget() below is the atomic check.
+        if over_budget(budget, len(fresh), byte_count, now.date(), configured):
             raise IngestionError("quota_exceeded", 429, 86400)
-        budget.daily_events += len(fresh)
-        budget.retained_events += len(fresh)
-        budget.daily_bytes += byte_count
-        budget.retained_bytes += byte_count
-        budget.save()
         PlaytestEvent.objects.bulk_create(fresh)
         if new_comment:
             PlaytestComment.objects.create(
@@ -220,23 +395,35 @@ def receive_batch(batch, *, origin=None):
                 redacted=redacted,
                 content_hash=comment_hash,
             )
-        from .adapters import get_adapter
-        from .reporting import summarize_for
-
-        run.summary = summarize_for(
-            round_.build.adapter, sorted(items, key=lambda item: item[1]["sequence"]), run.coverage
-        )
-        run.summary_version = get_adapter(round_.build.adapter).SUMMARY_VERSION
-        run.save(update_fields=["has_gaps", "summary", "summary_version"])
-        receipt = PlaytestReceipt.objects.create(
-            project=project,
-            run=run,
-            batch_id=batch["batch_id"],
-            content_hash=batch_hash,
-            accepted_events=len(fresh),
-            accepted_comment=new_comment,
-            received_at=now,
-            metadata_bytes=configured["receipt_metadata_bytes"],
-        )
+        if fresh or not appended:
+            if state is not None:
+                state.summarize(items)
+                run.summary = state.result()
+                last_sequence = items[-1][1]["sequence"] if items else 0
+                save_state(run, adapter, state, last_sequence, event_count + len(fresh), exists=row is not None)
+            else:
+                run.summary = summarize(adapter, items, run.coverage)
+            run.has_gaps = has_gaps
+            run.summary_version = adapter.summary_version
+            PlaytestRun.objects.filter(pk=run.pk).update(
+                has_gaps=run.has_gaps, summary=run.summary, summary_version=run.summary_version
+            )
+        try:
+            with transaction.atomic():
+                receipt = PlaytestReceipt.objects.create(
+                    project=project,
+                    run=run,
+                    batch_id=batch["batch_id"],
+                    content_hash=batch_hash,
+                    accepted_events=len(fresh),
+                    accepted_comment=new_comment,
+                    received_at=now,
+                    metadata_bytes=configured["receipt_metadata_bytes"],
+                )
+        except IntegrityError:
+            # The same batch_id was committed concurrently for another run: different content.
+            raise IngestionError("content_conflict", 409) from None
+        if not charge_budget(project, len(fresh), byte_count, now.date(), configured):
+            raise IngestionError("quota_exceeded", 429, 86400)
         receipt.new_payload_bytes = byte_count - configured["receipt_metadata_bytes"]
     return receipt, True
