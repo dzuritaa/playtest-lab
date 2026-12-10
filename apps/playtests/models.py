@@ -149,6 +149,7 @@ class PlaytestBuild(ValidatedConfiguration):
     source_revision = models.CharField(_("commit or export identifier"), max_length=128)
     adapter = models.CharField(_("adapter"), max_length=40)
     ruleset = models.CharField(_("ruleset"), max_length=40)
+    telemetry_definition = models.JSONField(_("telemetry definition"), default=dict, blank=True)
     # Editable after creation: notes describe the export, they do not identify it.
     release_notes = models.TextField(
         _("build changes"),
@@ -174,7 +175,18 @@ class PlaytestBuild(ValidatedConfiguration):
             raise ValidationError({"adapter": _("New builds require an active adapter.")})
         if self.ruleset not in ADAPTERS[self.adapter].rulesets:
             raise ValidationError({"ruleset": _("The ruleset does not match this game's adapter.")})
-        fields = ["project_id", "source_revision", "adapter", "ruleset"]
+        if self.adapter == "standard-1":
+            from playtest_lab.definitions import validate_definition
+
+            try:
+                validate_definition(self.telemetry_definition)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValidationError(
+                    {"telemetry_definition": _("Invalid telemetry definition: %(error)s") % {"error": str(exc)}}
+                ) from exc
+        elif self.telemetry_definition:
+            raise ValidationError({"telemetry_definition": _("Definitions require the standard adapter.")})
+        fields = ["project_id", "source_revision", "adapter", "ruleset", "telemetry_definition"]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, fields)
@@ -208,6 +220,7 @@ class PlaytestRound(ValidatedConfiguration):
     require_browser_origin = models.BooleanField(_("require browser origin"), default=False)
     comments_enabled = models.BooleanField(_("allow comments"), default=True)
     collection_paused = models.BooleanField(_("collection paused"), default=True)
+    is_test = models.BooleanField(_("synthetic test round"), default=False)
     collection_revoked_at = models.DateTimeField(_("collection revoked at"), null=True, blank=True, editable=False)
 
     class Meta:
@@ -252,10 +265,11 @@ class PlaytestRound(ValidatedConfiguration):
             "question",
             "player_profile",
             "browser_origin",
+            "is_test",
         ]
         old = self.previous_values(fields)
         if old:
-            self.require_unchanged(old, ["build_id", "collection_id"])
+            self.require_unchanged(old, ["build_id", "collection_id", "is_test"])
             if old["opened_at"] is not None:
                 self.require_unchanged(old, ["opened_at", "closes_at", "question", "player_profile", "browser_origin"])
             for field in ("closed_at", "collection_revoked_at"):

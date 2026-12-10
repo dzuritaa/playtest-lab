@@ -1,0 +1,1 @@
+{% load i18n %}<section class="lab-section"><h2>{% translate "Checkpoints reached" %}</h2><ul>{% for name in report.checkpoints %}<li>{{ name }}</li>{% empty %}<li>{% translate "No checkpoints received." %}</li>{% endfor %}</ul><h2>{% translate "Event frequency" %}</h2><ul>{% for name, count in report.counts.items %}<li>{{ name }}: {{ count }}</li>{% endfor %}</ul></section>

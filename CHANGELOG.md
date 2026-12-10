@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — configurable indie playtests
+
+- Standard telemetry adapter with immutable per-build definitions, closed custom-event properties, incremental summaries and gap-aware checkpoint timing.
+- Operator setup forms for games, builds and paused rounds; project-scoped public configuration downloads, connection status and immutable synthetic-round labels.
+- Initial Unity 6 desktop package with consent controls, bounded durable queues, stable retries across restart, local export and a tutorial sample.
+- Portable developer CLI (`init`, `validate`, `doctor`) and native executable packaging; versioned server-image distribution workflow and configurable Compose image names.
+- Migration `0009` adds build definitions and synthetic-round labels without changing existing adapter contracts.
+
 All notable changes to Playtest Lab are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).

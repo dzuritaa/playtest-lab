@@ -1,0 +1,55 @@
+# Playtest Lab for Unity
+
+An MIT-licensed client for the Playtest Lab `standard-1` adapter. Your Unity project uses C# and exported JSON settings; it does not need Python, Django, a custom server adapter, or read credentials.
+
+This first package targets **Unity 6 desktop builds**. WebGL persistence and mobile lifecycle handling are not supported yet. The server protocol remains HTTP/JSON and accepts other clients.
+
+## Install and connect
+
+1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. After a release is available, a Git dependency can point at `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#<tag>`.
+2. In the server panel, create a game, configure a standard build and create a **synthetic test round**. Keep the default `intro`, `movement`, `finish` checkpoints for the example.
+3. Download the client configuration. Import the JSON into your Unity project's Assets directory as a TextAsset.
+4. Import the **Tutorial playtest** sample from Package Manager and open `TutorialPlaytest.unity`. Select its tutorial GameObject and assign the JSON to the client's **Configuration** field. To use the script in another scene, add `TutorialPlaytest` to a GameObject; its required `PlaytestClient` component is added automatically.
+5. Open the round and enable uploads in the panel. Server-wide collection must also be enabled by the operator.
+6. Enter Play mode, choose whether to share, and complete the steps. Check the connection page for the first receipt, then open the round report.
+
+For local HTTP development, use `http://127.0.0.1:<port>` and allow HTTP in Unity's development Player settings if required. Remote servers must use HTTPS. The packaged sample works without telemetry when the player declines.
+
+## Instrument your own game
+
+Show your own consent explanation before enabling collection. The sample contains a working explanation and controls you can adapt.
+
+```csharp
+client.SetConsent(true); // Only after an explicit player action.
+client.BeginRun();
+client.Checkpoint("intro");
+client.Track("level_finished",
+    TelemetryProperty.Option("level", "one"),
+    TelemetryProperty.Boolean("won", true));
+client.FinishRun("completed");
+```
+
+Declare `level_finished` and its required properties in the panel before sending it: `level` is an enum with option `one`, and `won` is a boolean. Calls return false and set `LastError` when a definition does not match. Numeric properties use `Number` or `Integer` and must respect their declared bounds. Free text is not a custom property type.
+
+`BeginRun` creates a new run and session; reopening the application starts a new run instead of inventing continuity with a closed application. The round-scoped tester identifier persists locally. Call `SetGameplayPaused(true)` when your game pauses: foreground time is simulation time, application background time is separate, and explicit game pauses are excluded time. No planning time is inferred.
+
+## Storage, retries and stopping
+
+- No data is sent or recorded before consent. Declining or calling `SetConsent(false)` aborts uploads and clears the local queue and history for that round. Check its return value and `LastError` if storage access prevents clearing.
+- A single active client and an exclusive per-round storage lock prevent concurrent writers. Storage errors stop capture; existing records are preserved for recovery.
+- Queued batches are immutable once sent and remain identical after restart. Receipts must match the batch before the queue is cleared. Network failures, 408, 429 and 5xx retry with bounded backoff and `Retry-After` handling. Oversized batches split on 413 with new batch IDs and unchanged event IDs. Other rejections stop sending for inspection. A 410 stops collection and attempts to erase local data.
+- The SDK caps pending observations at 512, events at 2 KiB, local history at 1024 observations, and the journal at 8 MiB. Pending batches and history expire after seven days when the client next runs. A full queue drops observations and emits a capture-gap marker before subsequent capture where possible; an unreceived ending stays unknown.
+- Files are stored below `Application.persistentDataPath`, named by round UUID. The local history retains acknowledged observations up to its cap, so players can export after upload. Omitted history is disclosed as `history_omitted`.
+- `client.ExportLocal(newFilePath)` writes a new JSON file and never overwrites an existing file. The export includes public configuration and local identifiers/events. It is a player-controlled export; clearing SDK storage does not delete files the player exported separately.
+
+Validate an export without uploading it:
+
+```sh
+playtest validate local-export.json --json
+```
+
+## Tests
+
+Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run the package's **PlayMode** tests. They cover schema-bound properties, config serialization, opt-in/clear behavior, and an HTTP retry after client restart.
+
+Set `PLAYTEST_LAB_TEST_OUTPUT` to a temporary directory when running Unity tests to export C#-generated configuration, batch and local-history fixtures for cross-validation with the server and CLI. See the repository's standard telemetry guide.

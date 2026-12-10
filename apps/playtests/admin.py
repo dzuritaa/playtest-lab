@@ -69,7 +69,7 @@ class PlaytestBuildAdmin(OperatorAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         return super().get_readonly_fields(request, obj) + (
-            ("project", "source_revision", "adapter", "ruleset") if obj else ()
+            ("project", "source_revision", "adapter", "ruleset", "telemetry_definition") if obj else ()
         )
 
 

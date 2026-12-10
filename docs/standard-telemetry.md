@@ -1,0 +1,63 @@
+# Standard telemetry for indie playtests
+
+The normal integration path is **Unity C# + public JSON configuration + a self-hosted server**. Python adapters remain available for advanced game-specific rules or reports. The first standard release targets development and bounded playtest rounds, not continuous production analytics.
+
+## One complete first playtest
+
+After installing the server with Docker Compose and creating its first operator:
+
+1. Sign in at `/playtests/` as an operator and select **Create a game**.
+2. Select or create a studio, then enter the game's title.
+3. Configure a build with a source revision and checkpoints. Keep `intro`, `movement`, `finish` for the Unity tutorial. Custom events are optional.
+4. Create a synthetic test round with a design question and a closing window of 1–30 days. Rounds begin paused.
+5. Download the public configuration. It binds the collection, round, build and definition; it contains no review or admin credential.
+6. Follow [the Unity package guide](../packages/unity/README.md), open the round, and enable uploads. The connection page identifies a disabled server-wide switch or missing browser origin allowlist entry.
+7. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests.
+
+Operators configure collection. Assigned readers and reviewers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
+
+## Definitions and compatibility
+
+The `standard-1` adapter uses the existing v1 envelope. Build definitions are immutable JSON in `PlaytestBuild.telemetry_definition` (migration `0009`); changing a definition requires a new build. The setup screen pre-fills the latest standard definition to make that revision inexpensive.
+
+Definitions allow up to 32 ordered checkpoint identifiers, 24 custom events, eight required properties per event (96 total per build) and 16 predefined options per enum. Properties are bounded numbers/integers, booleans or predefined identifier options. Names/options use lowercase ASCII letters, digits and underscores and begin with a letter; arbitrary strings, user code, remote schemas and unknown properties are rejected.
+
+The server validates the fixed envelope before collection lookup, then validates checkpoints and event properties against the build definition before rate admission and again inside transactional ingestion. Imports use that same identity/definition check. Incremental summaries, replay and maintenance use the shared standard adapter, so definitions need no per-game modules or server restart.
+
+Existing Awakening and Lane Heroes adapters, IDs, wire formats and records remain unchanged. Migration `0009` adds an empty definition to their builds and marks existing rounds as non-synthetic. Back up before applying migrations. Disabling the standard adapter for new builds does not require deleting existing data; do not reverse the migration after standard builds have been created, because that would discard their definitions.
+
+## What the report establishes
+
+Reports show received starts/endings, checkpoint reach including configured checkpoints with zero observations, event occurrences and distinct runs, numeric property ranges, option distributions, and median observed time between first visits to successive checkpoints in a session. Missing sequences or capture-gap markers break a timing segment; time between application sessions is never filled in. Checkpoints are not forced into a funnel and may occur out of the intended order. An outcome is an explicitly received event, not inferred from silence.
+
+All metrics use the existing bounded cohort selection and unavailable-summary rules. Reports and JSON exports disclose partial coverage. A received event does not prove understanding, frustration or enjoyment. The local export is bounded independently of server retention; its omitted count must be kept visible when interpreting it.
+
+## Developer CLI
+
+The distribution workflow builds native `playtest` executables with an embedded runtime for Linux, Windows and macOS. It must run and its artifacts must be downloaded before those binaries are available; this change does not publish a release by itself. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
+
+```sh
+playtest init --from configuration.json --dry-run
+playtest init --from configuration.json
+playtest doctor --json
+playtest validate batch.json --config playtest.json --json
+playtest validate local-export.json --json
+```
+
+PowerShell:
+
+```powershell
+.\playtest.exe init --from ".\configuration.json"
+.\playtest.exe doctor --json
+.\playtest.exe validate ".\local-export.json" --json
+```
+
+`init` validates and writes public configuration without overwriting files. `validate` accepts a batch or a Unity local export (also stdin with `-`), checks exact definitions and stream invariants, reports capture gaps and omitted history, and sends nothing. `doctor` validates configuration and checks `/readyz/`; it does not authenticate or establish that a particular round is open, permitted or receiving data. Confirm those details in the panel.
+
+Results go to stdout, errors to stderr; `--json` works before or after the command. Exit codes: 0 success, 1 invalid configuration/input or local file failure, 2 usage error, 3 network/readiness failure. Redirects are rejected by doctor. No command accepts read credentials or uploads a synthetic event into a human round.
+
+For contributors, run `uv run python scripts/playtest.py --help`. Build a native executable with `uv run --with pyinstaller==6.17.0 python scripts/build_cli.py`; its output is under `dist/`. This is build tooling, not an installation requirement for the studio.
+
+## Pilot acceptance
+
+An external indie team should be able to connect its own Unity game, record a useful observation, add a custom event in a new build, and repeat a round without changing Python, Django templates or the server installation. Record time to first accepted run, steps requiring assistance, rejected events and what design decision the team actually makes. The shipped sample and automated checks establish technical behavior; they do not constitute that external pilot.

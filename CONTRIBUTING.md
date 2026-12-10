@@ -34,7 +34,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self
 Expected output (including stream checks and adapter hooks):
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 223, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 99, "rejected_cases": 226, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1", "standard-1"], "streams": 28, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Django checks and migration consistency
@@ -57,6 +57,7 @@ PostgreSQL (full suite with 0 skipped tests and coverage floor check, matching C
 ```bash
 DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage run manage.py test --noinput && \
+  PYTHONDONTWRITEBYTECODE=1 uv run coverage run --append -m unittest discover -s tests -v && \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage report
 ```
 

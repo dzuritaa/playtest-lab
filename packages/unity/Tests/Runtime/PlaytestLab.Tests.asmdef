@@ -1,0 +1,1 @@
+{"name":"PlaytestLab.Tests","references":["PlaytestLab"],"optionalUnityReferences":["TestAssemblies"],"defineConstraints":["UNITY_INCLUDE_TESTS"]}

@@ -1,0 +1,174 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace PlaytestLab.Tests
+{
+    public sealed class ProtocolTests
+    {
+        private static TelemetryConfiguration Configuration()
+        {
+            return new TelemetryConfiguration { format_version = 1, server_url = "https://playtests.example.invalid", adapter = "standard-1",
+                build_id = Guid.NewGuid().ToString("D"), round_id = Guid.NewGuid().ToString("D"), collection_id = Guid.NewGuid().ToString("D"),
+                closes_at = "2030-01-01T00:00:00+00:00", is_test = true,
+                definition = new TelemetryDefinition { version = 1, checkpoints = new[] { "intro", "movement", "finish" }, events = new[] {
+                    new EventDefinition { name = "jump", fields = new[] { new PropertyDefinition { name = "height", type = "number", min = 0, max = 10 } } } } } };
+        }
+
+        [Test] public void PropertiesRespectTheExactDefinitionAndBounds()
+        {
+            var config = Configuration();
+            Assert.That(TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 2.5) }), Does.Contain("2.5"));
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", double.NaN) }));
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 20) }));
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Boolean("height", true) }));
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "unknown", new TelemetryProperty[0]));
+        }
+
+        [Test] public void ExportedConfigurationRoundTripsWithoutAddingOptionalPropertyKeys()
+        {
+            var config = Configuration();
+            config.definition.events[0].fields = new[] { new PropertyDefinition { name = "won", type = "boolean" },
+                new PropertyDefinition { name = "level", type = "enum", choices = new[] { "one", "two" } } };
+            string json = TelemetryProtocol.ConfigurationJson(config);
+            Assert.That(json, Does.Not.Contain("\"min\""));
+            Assert.That(TelemetryProtocol.ParseConfiguration(json).definition.events[0].fields[1].choices.Length, Is.EqualTo(2));
+            config.server_url = "https://user:password@example.invalid";
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.ParseConfiguration(TelemetryProtocol.ConfigurationJson(config)));
+        }
+
+        [Test] public void ConsentAndClearingAreRequiredBeforeAnyObservation()
+        {
+            var game = new GameObject("Playtest Lab consent test");
+            var client = game.AddComponent<PlaytestClient>();
+            try
+            {
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(Configuration())), Is.True);
+                Assert.That(client.BeginRun(), Is.False);
+                Assert.That(client.PendingEvents, Is.Zero);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.True);
+                Assert.That(client.Checkpoint("undeclared"), Is.False);
+                Assert.That(client.Checkpoint("intro"), Is.True);
+                Assert.That(client.PendingEvents, Is.EqualTo(2));
+                Assert.That(client.SetConsent(false), Is.True);
+                Assert.That(client.PendingEvents, Is.Zero);
+                Assert.That(client.HasConsent, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
+        }
+
+        [Test] public void ProtocolFixtureCanBeValidatedByTheServer()
+        {
+            var config = Configuration();
+            var batch = new PendingBatch { batch_id = Guid.NewGuid().ToString("D"), run_id = Guid.NewGuid().ToString("D"), session_id = Guid.NewGuid().ToString("D") };
+            batch.events.Add(TelemetryProtocol.Event(1, "run_started", "{}", 0, 0));
+            batch.events.Add(TelemetryProtocol.Event(2, "checkpoint", "{\"name\":\"intro\"}", 1000, 0));
+            batch.events.Add(TelemetryProtocol.Event(3, "custom_event", TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 2) }), 1100, 0));
+            batch.events.Add(TelemetryProtocol.Event(4, "run_finished", "{\"outcome\":\"completed\"}", 2000, 500));
+            string folder = Environment.GetEnvironmentVariable("PLAYTEST_LAB_TEST_OUTPUT");
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "configuration.json"), TelemetryProtocol.ConfigurationJson(config));
+                File.WriteAllText(Path.Combine(folder, "batch.json"), TelemetryProtocol.Batch(config, batch, Guid.NewGuid().ToString("D")));
+            }
+            Assert.That(batch.events.Count, Is.EqualTo(4));
+        }
+
+        [Serializable] private sealed class Envelope { public string batch_id; }
+        [UnityTest] public IEnumerator RetryAfterRestartPreservesTheExactBatchAndAcknowledgedLocalHistory()
+        {
+            var reservation = new TcpListener(IPAddress.Loopback, 0);
+            reservation.Start();
+            int port = ((IPEndPoint)reservation.LocalEndpoint).Port;
+            reservation.Stop();
+            var config = Configuration();
+            config.server_url = "http://127.0.0.1:" + port;
+            var listener = new HttpListener();
+            listener.Prefixes.Add(config.server_url + "/");
+            listener.Start();
+            GameObject game = null;
+            string export = Path.Combine(Application.temporaryCachePath, "playtest-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                game = new GameObject("Playtest restart test");
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.True);
+                var incoming = listener.GetContextAsync();
+                double deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (!incoming.IsCompleted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(incoming.IsCompleted, Is.True, client.LastError);
+                var first = incoming.Result;
+                string original;
+                using (var reader = new StreamReader(first.Request.InputStream)) original = reader.ReadToEnd();
+                Assert.That(client.Checkpoint("intro"), Is.True);
+                Assert.That(client.FinishRun(), Is.True);
+                first.Response.StatusCode = 503;
+                first.Response.Headers["Retry-After"] = "1";
+                first.Response.Close();
+                yield return null;
+                UnityEngine.Object.DestroyImmediate(game);
+                game = new GameObject("Playtest restarted client");
+                client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                incoming = listener.GetContextAsync();
+                Assert.That(client.SetConsent(true), Is.True);
+                deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (!incoming.IsCompleted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(incoming.IsCompleted, Is.True, client.LastError);
+                var retried = incoming.Result;
+                string repeated;
+                using (var reader = new StreamReader(retried.Request.InputStream)) repeated = reader.ReadToEnd();
+                Assert.That(repeated, Is.EqualTo(original), "A lost receipt must never change a batch identifier or payload.");
+                Acknowledge(retried, repeated);
+                incoming = listener.GetContextAsync();
+                deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (!incoming.IsCompleted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(incoming.IsCompleted, Is.True, client.LastError);
+                var remaining = incoming.Result;
+                string body;
+                using (var reader = new StreamReader(remaining.Request.InputStream)) body = reader.ReadToEnd();
+                Acknowledge(remaining, body);
+                deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (client.PendingEvents != 0 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(client.PendingEvents, Is.Zero, client.LastError);
+                Assert.That(client.ExportLocal(export), Is.True);
+                Assert.That(File.ReadAllText(export), Does.Contain("run_finished"));
+                string evidence = Environment.GetEnvironmentVariable("PLAYTEST_LAB_TEST_OUTPUT");
+                if (!string.IsNullOrEmpty(evidence))
+                {
+                    Directory.CreateDirectory(evidence);
+                    File.Copy(export, Path.Combine(evidence, "local-export.json"), true);
+                }
+                Assert.That(client.SetConsent(false), Is.True);
+                Assert.That(client.HasConsent, Is.False);
+            }
+            finally
+            {
+                if (game != null) UnityEngine.Object.DestroyImmediate(game);
+                listener.Close();
+                File.Delete(export);
+            }
+        }
+        private static void Acknowledge(HttpListenerContext context, string body)
+        {
+            // Accepted count may be zero on an idempotent receipt; identity is what clears the queue.
+            string id = JsonUtility.FromJson<Envelope>(body).batch_id;
+            byte[] receipt = Encoding.UTF8.GetBytes("{\"receipt_id\":\"" + Guid.NewGuid().ToString("D") + "\",\"batch_id\":\"" + id + "\",\"accepted_events\":0}");
+            context.Response.StatusCode = 201;
+            context.Response.ContentType = "application/json";
+            context.Response.ContentLength64 = receipt.Length;
+            context.Response.OutputStream.Write(receipt, 0, receipt.Length);
+            context.Response.Close();
+        }
+    }
+}

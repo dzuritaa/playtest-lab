@@ -3,9 +3,15 @@
 [![CI](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Status: Development (0.10.0.dev0)** — Standalone, MIT-licensed telemetry contract and private review server extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg). Validated on two live games (*The Awakening of Cthulhu* and *Lane Heroes*). Engine SDK packages are out of scope for now — see [Roadmap](#roadmap).
+> **Status: Development (0.10.0.dev0)** — MIT-licensed telemetry and private review for indie playtests. Includes a standard configurable adapter, an initial Unity 6 desktop SDK and developer CLI. Extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg), with reference integrations in *The Awakening of Cthulhu* and *Lane Heroes*. Independent studio pilots remain to be completed.
 
-**Playtest Lab** is a **consent-first, self-hostable game playtesting telemetry protocol and review server** built for independent studios, game-development schools, and community game jams.
+**Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using C# and public JSON settings. Standard integrations need no Python code or Django templates.
+
+## Start a Unity playtest
+
+Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
+
+The developer CLI provides `playtest init`, `playtest validate` and `playtest doctor`, with JSON output for CI and agents. The distribution workflow builds native executables with an embedded runtime; those artifacts become available after the workflow runs. Server installation uses Docker Compose. See [the complete setup, CLI and pilot guide](docs/standard-telemetry.md).
 
 ## Core Design Principles
 
@@ -19,7 +25,7 @@
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`adapters_builtin/registry.json`), limits (`limits.json`), 97 valid batches and an executable rejection corpus across 7 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`adapters_builtin/registry.json`), limits (`limits.json`), 99 valid batches and an executable rejection corpus across 8 adapters, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`) in the separate `adapters_builtin` package. |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
@@ -35,10 +41,10 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 7 registered adapters against 97 valid batches, 223 rejected/adversarial cases, and 26 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
+Checks all 8 registered adapters against 99 valid batches, 226 rejected/adversarial cases, and 28 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 223, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 99, "rejected_cases": 226, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1", "standard-1"], "streams": 28, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Run checks, tests, and local development server
@@ -117,9 +123,9 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 
 ## Roadmap
 
-1. **Drop-In Open Engine SDKs:** MIT-licensed client packages with opt-in consent modals, offline retry queues, and local JSON export for **Godot 4**, **Unity**, and **Web/HTML5**.
-2. **Additional Reference Adapters:** Ready-made templates for common genres beyond strategy and lane combat.
-3. **Community Pilots:** Open testing with indie studios, universities, and game jams across Latin America and globally.
+1. **Independent indie pilots:** Validate the standard Unity integration in external games without server-code changes.
+2. **Additional client platforms:** Extend tested support beyond the initial Unity desktop package, including WebGL persistence, mobile lifecycle handling and Godot.
+3. **Remote CLI automation:** Add scoped API authentication before introducing configuration changes or private exports from CI.
 
 ## Origin & License
 

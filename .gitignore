@@ -15,3 +15,8 @@ media/
 htmlcov/
 *.log
 .DS_Store
+dist/
+playtest.json
+packages/unity/**/Library/
+packages/unity/**/Temp/
+packages/unity/**/Logs/

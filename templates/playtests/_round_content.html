@@ -1,5 +1,6 @@
 {% load i18n playtest_tags %}
 <div id="lab-round-content">
+{% if round.is_test %}<p class="lab-callout">{% translate "Synthetic test round. These observations are not human playtests." %}</p>{% endif %}
 <form method="get" class="lab-filters" action="{% url 'playtests:review_round' lab.pk round.pk %}" hx-get="{% url 'playtests:review_round' lab.pk round.pk %}" hx-target="#lab-round-content" hx-swap="outerHTML" hx-push-url="true">
 {% for field in filter_form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="lab-filter-field">{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}<button class="btn btn--secondary" type="submit">{% translate "Apply filter" %}</button>
 {% if tester_filter %}<span>{% translate "One tester ID in this round" %}</span><a href="{% url 'playtests:review_round' lab.pk round.pk %}">{% translate "View all" %}</a>{% endif %}

@@ -1,0 +1,16 @@
+{% extends "playtests/base.html" %}{% load i18n %}
+{% block lab_content %}
+<p><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a></p>
+<h1 id="setup-heading">{% translate "Configure a new build" %}</h1>
+<p>{% translate "Definitions are fixed when you save a build. Create another build to change them; existing playtests keep their definitions." %}</p>
+<form method="post" action="{{ request.path }}" aria-labelledby="setup-heading" class="lab-setup-form">
+{% csrf_token %}{{ form.non_field_errors }}
+<div class="lab-card">{% for field in form %}<div class="lab-field">{{ field.as_field_group }}</div>{% endfor %}</div>
+<h2>{% translate "Custom events" %}</h2>
+<p>{% translate "Optional. Repeat an event name to add its properties. Leave the property empty for an event without properties. Every declared property is required when sending that event." %}</p>
+{{ fields.management_form }}{{ fields.non_form_errors }}
+{% for row in fields %}<fieldset class="lab-card lab-event-field"><legend>{% translate "Event property" %} {{ forloop.counter }}</legend>{{ row.non_field_errors }}{% for field in row %}<div class="lab-field">{{ field.as_field_group }}</div>{% endfor %}</fieldset>{% endfor %}
+<button type="submit" name="more_fields" value="1" formnovalidate class="btn btn--secondary">{% translate "Add another property" %}</button>
+<button type="submit" class="btn btn--primary">{% translate "Save build and create round" %}</button>
+</form>
+{% endblock %}

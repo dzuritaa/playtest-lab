@@ -141,7 +141,7 @@ class MaintenanceTests(SimpleTestCase):
     def test_deployment_and_cron_use_shared_command(self):
         compose = (ROOT / "docker-compose.yml").read_text()
         self.assertIn('command: ["python", "manage.py", "playtest_maintenance", "--loop"]', compose)
-        self.assertIn("playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}", compose)
+        self.assertIn("${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}", compose)
         cron = (ROOT / "deploy/README.md").read_text().split("```cron\n", 1)[1].split("\n```", 1)[0]
         self.assertEqual(
             cron.strip(), "15 * * * * cd /srv/playtest-lab && .venv/bin/python manage.py playtest_maintenance --once"

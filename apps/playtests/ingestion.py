@@ -107,6 +107,13 @@ def check_identity(round_, batch):
         ruleset = adapter.ruleset_of(event)
         if ruleset is not None and ruleset != round_.build.ruleset:
             raise IngestionError("unsupported_version", 422)
+    if batch["adapter"] == "standard-1":
+        from playtest_lab.definitions import validate_events
+
+        try:
+            validate_events(round_.build.telemetry_definition, batch["events"])
+        except ValueError as exc:
+            raise IngestionError("schema_invalid", 422) from exc
 
 
 def check_budget(project_id, configured, now, *, batch):

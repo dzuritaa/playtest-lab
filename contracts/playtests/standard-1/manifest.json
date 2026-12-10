@@ -1,0 +1,17 @@
+{
+  "valid_batches": [
+    "batch.json",
+    "unity-batch.json"
+  ],
+  "invalid_batches": [
+    "missing-start-type.json",
+    "missing-start-data.json",
+    "missing-start-phase.json"
+  ],
+  "ordered_stream": [
+    "batch.json"
+  ],
+  "engine_stream": [
+    "unity-batch.json"
+  ]
+}
