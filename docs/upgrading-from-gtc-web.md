@@ -130,7 +130,15 @@ curl -si -X POST https://lab.example.org/api/playtests/v1/batches/ \
   --data-binary @/tmp/batch.json
 ```
 
-Expect `201` with `Access-Control-Allow-Origin: https://html-classic.itch.zone` and a `run_expires_at` ending in `Z`. Repeat it: `200` with the same `receipt_id`. A preflight (`OPTIONS` with `Access-Control-Request-Method: POST`) returns `204`. Then post the same file with the **imported** live round's IDs: it must return `503 collection_paused` with `Retry-After`, which proves the IDs resolve and nothing is stored. Revoke the throwaway round and let purge remove it.
+Expect `201` with `Access-Control-Allow-Origin: https://html-classic.itch.zone` and a `run_expires_at` ending in `Z`. Repeat it: `200` with the same `receipt_id`. A preflight (`OPTIONS` with `Access-Control-Request-Method: POST`) returns `204`. Then post the same file with the **imported** live round's IDs: it must return `503 collection_paused` with `Retry-After`, which proves the IDs resolve and nothing is stored. Revoke the throwaway round, then delete its synthetic run instead of waiting six months for it to expire:
+
+```bash
+python manage.py purge_playtest_telemetry --round <throwaway round UUID> --reason operator_error
+python manage.py purge_playtest_telemetry --round <throwaway round UUID> --reason operator_error \
+  --operator <your operator username> --apply
+```
+
+The first command is a dry run. The second deletes the run, releases its retained quota and records an audit row (who, when, reason, counts) visible in `/admin/`.
 
 ### 4. Switch the build
 
@@ -156,8 +164,8 @@ A run started on the old build and continued after a reload stays bound to the o
 
 ### 5. Verify
 
-- `/admin/` and the review screens show new runs in the imported round; `playtest_status` shows accepted events and no growth in `rejected` or `conflicts`.
-- No `404`, `409`, `410` or `422` for the imported `collection_id` in the access logs: each of those stops a run on the device.
+- `/admin/` and the review screens show new runs in the imported round; `playtest_status` shows `traffic_last_24_hours.accepted_events` growing and no growth in `rejected` or `conflicts`. Those counters only cover requests admitted past the collection checks.
+- No `404`, `409`, `410` or `422` responses on the ingestion endpoint: each of those stops a run on the device. Look for them in the application log (Gunicorn/Django output, e.g. `docker compose logs web`), not in the Nginx access log, which is off for `/api/playtests/v1/batches/`. Requests refused before admission (unknown collection `404`, closed round `410`, invalid batch `422`) are not counted by `playtest_status`; the log shows them as `playtest_admission_rejected status=<code>`. Every 4xx and 5xx response on the endpoint is also logged as `playtest_http_response status=<code>`. By design these lines carry the status code only: no URL, `collection_id`, run or tester ID, so they cannot be filtered by round. Read them together with the time you unpaused the imported round and with its review screen; if the instance serves other games, a spike right after the unpause points at the cutover.
 - After `--include-runs`, `reconcile_playtest_budget --project <playtest project UUID>` (dry-run) shows `before` equal to `expected`.
 
 ### Future releases

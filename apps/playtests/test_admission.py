@@ -4,19 +4,21 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
 import json
+from unittest import skipUnless
 from unittest.mock import patch
 import uuid
 
 from django.core.exceptions import ImproperlyConfigured
+from django.db import connection
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
 from .adapters import ADAPTERS, descriptor
 from .contract import ROOT, compact, validate_bytes
 from .errors import ContractViolation
-from .models import PlaytestRateWindow
+from .models import PlaytestBudget, PlaytestRateWindow
 from .policy import limits
-from .tests import LabFixture
+from .tests import LabFixture, create_build
 
 ENDPOINT = "/api/playtests/v1/batches/"
 
@@ -128,6 +130,64 @@ class AdmissionTests(LabFixture):
         )
         self.assertEqual(self.post(other).status_code, 201)
         self.assertEqual(PlaytestRateWindow.objects.get(pk="global").count, 2)
+
+    def test_exhausted_daily_and_retained_budgets_spend_no_window(self):
+        configured = limits()
+        cases = (
+            ("daily_events", "max_project_events_per_day"),
+            ("daily_bytes", "max_project_payload_bytes_per_day"),
+            ("retained_events", "max_project_retained_events"),
+            ("retained_bytes", "max_project_retained_payload_bytes"),
+        )
+        for field, ceiling in cases:
+            for excess in (0, 1):
+                with self.subTest(field=field, excess=excess):
+                    PlaytestBudget.objects.filter(project=self.lab).update(
+                        daily_events=0,
+                        daily_bytes=0,
+                        retained_events=0,
+                        retained_bytes=0,
+                        quota_day=timezone.now().date(),
+                    )
+                    PlaytestBudget.objects.filter(project=self.lab).update(**{field: configured[ceiling] + excess})
+                    self.assert_rejected_without_windows(429, "quota_exceeded")
+
+    def test_yesterdays_daily_budget_does_not_block_today(self):
+        PlaytestBudget.objects.filter(project=self.lab).update(
+            daily_events=limits()["max_project_events_per_day"], quota_day=timezone.now().date() - timedelta(days=1)
+        )
+        self.assertEqual(self.post().status_code, 201)
+
+    @skipUnless(connection.vendor == "postgresql", "PostgreSQL tenant fairness verification")
+    def test_two_projects_at_default_ceiling_leave_capacity_for_third_tenant(self):
+        now = timezone.now()
+        type(self.other_lab).objects.filter(pk=self.other_lab.pk).update(is_enabled=True)
+        type(self.third_lab).objects.filter(pk=self.third_lab.pk).update(is_enabled=True)
+        third_build = create_build(project=self.third_lab, label="Third", source_revision="third")
+        third_round = type(self.round).objects.create(build=third_build, label="Third", question="Fairness?")
+        rounds = (self.round, self.other_round, third_round)
+        for round_ in rounds:
+            type(round_).objects.filter(pk=round_.pk).update(
+                collection_paused=False, opened_at=now - timedelta(hours=1), closes_at=now + timedelta(days=1)
+            )
+        with patch("django.utils.timezone.now", return_value=now):
+            for round_ in rounds[:2]:
+                body = deepcopy(self.body)
+                body.update(
+                    collection_id=str(round_.collection_id), round_id=str(round_.pk), build_id=str(round_.build_id)
+                )
+                for _ in range(120):
+                    body.update(run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))
+                    response = self.post(body)
+                    self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(self.post(body).status_code, 429)
+            body.update(
+                collection_id=str(third_round.collection_id), round_id=str(third_round.pk), build_id=str(third_build.pk)
+            )
+            self.assertEqual(self.post(body).status_code, 201)
+        self.assertEqual(PlaytestRateWindow.objects.get(pk="global").count, 241)
+        for round_ in rounds[:2]:
+            self.assertEqual(PlaytestRateWindow.objects.get(pk=f"project:{round_.build.project_id}").count, 120)
 
     def test_order_is_project_then_global_then_run(self):
         from .rates import consume_rate

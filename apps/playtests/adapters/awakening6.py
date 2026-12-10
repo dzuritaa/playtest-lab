@@ -3,6 +3,7 @@
 from . import awakening5
 
 TEMPLATE_LIBRARY = awakening5.TEMPLATE_LIBRARY
+ruleset_of = awakening5.ruleset_of
 
 SUMMARY_VERSION = "awakening-6:4"
 

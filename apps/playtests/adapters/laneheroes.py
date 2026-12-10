@@ -18,6 +18,15 @@ def zero():
     return dict.fromkeys(CLOCKS, 0)
 
 
+def ruleset_of(event):
+    if event.get("type") not in ("run_started", "capture_started"):
+        return None
+    data = event.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("ruleset"), str):
+        raise ContractViolation("missing_ruleset")
+    return data["ruleset"]
+
+
 def validate_batch(value):
     ids, sequences = set(), set()
     previous = None

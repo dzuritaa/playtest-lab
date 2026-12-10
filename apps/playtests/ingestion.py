@@ -102,12 +102,30 @@ def check_identity(round_, batch):
         or round_.build.adapter != batch["adapter"]
     ):
         raise IngestionError("collection_unavailable", 404)
-    # A build plays one ruleset; a run started under another rules version is incompatible.
-    if any(
-        event["type"] in ("run_started", "capture_started") and event["data"]["ruleset"] != round_.build.ruleset
-        for event in batch["events"]
+    adapter = descriptor(batch["adapter"])
+    for event in batch["events"]:
+        ruleset = adapter.ruleset_of(event)
+        if ruleset is not None and ruleset != round_.build.ruleset:
+            raise IngestionError("unsupported_version", 422)
+
+
+def check_budget(project_id, configured, now):
+    """Reject exhausted tenants before rate admission; charge_budget still checks atomically.
+
+    This unlocked snapshot intentionally avoids holding a project-wide lock through
+    validation. Concurrent admissions are finally bounded by the conditional charge.
+    """
+    budget = PlaytestBudget.objects.filter(project_id=project_id).first()
+    if budget is None:
+        return
+    daily_events, daily_bytes = (budget.daily_events, budget.daily_bytes) if budget.quota_day == now.date() else (0, 0)
+    if (
+        daily_events >= configured["max_project_events_per_day"]
+        or daily_bytes >= configured["max_project_payload_bytes_per_day"]
+        or budget.retained_events >= configured["max_project_retained_events"]
+        or budget.retained_bytes >= configured["max_project_retained_payload_bytes"]
     ):
-        raise IngestionError("unsupported_version", 422)
+        raise IngestionError("quota_exceeded", 429, 86400)
 
 
 def share_lock(model, pk):

@@ -8,6 +8,7 @@ from .history import record
 
 SUMMARY_VERSION = "awakening-4:4"
 TEMPLATE_LIBRARY = awakening3.TEMPLATE_LIBRARY
+ruleset_of = awakening3.ruleset_of
 BRANCHES = ("congregation", "hidden_hand", "harbinger")
 
 

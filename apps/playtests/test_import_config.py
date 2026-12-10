@@ -114,7 +114,6 @@ class ImportPlaytestConfigTests(TestCase):
         self.assertEqual((round_.build.adapter, round_.build.ruleset), ("awakening-6", "alignment-7"))
         self.assertEqual(round_.browser_origin, ORIGIN)
         self.assertEqual(round_.build.project.project.studio.slug, "example-studio")
-        self.assertIsNone(round_.build.project.project.studio.owner)
         self.assertFalse(Studio.objects.filter(slug="unrelated").exists())
         self.assertEqual(PlaytestRound.objects.filter(collection_paused=False).count(), 0)
         body = live_body(1, run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))

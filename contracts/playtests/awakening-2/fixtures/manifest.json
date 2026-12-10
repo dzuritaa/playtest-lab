@@ -3,6 +3,9 @@
     "threat-answers.json"
   ],
   "invalid_batches": [
-    "invalid-discriminator.json"
+    "invalid-discriminator.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ]
 }

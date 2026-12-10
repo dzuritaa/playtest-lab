@@ -6,12 +6,18 @@ import django.utils.timezone
 
 
 def populate_last_received(apps, schema_editor):
+    db = schema_editor.connection.alias
     Run = apps.get_model("playtests", "PlaytestRun")
     Receipt = apps.get_model("playtests", "PlaytestReceipt")
-    latest = Receipt.objects.filter(run_id=models.OuterRef("pk")).order_by("-received_at").values("received_at")[:1]
+    latest = (
+        Receipt.objects.using(db)
+        .filter(run_id=models.OuterRef("pk"))
+        .order_by("-received_at")
+        .values("received_at")[:1]
+    )
     from django.db.models.functions import Coalesce
 
-    Run.objects.update(last_received_at=Coalesce(models.Subquery(latest), models.F("first_received_at")))
+    Run.objects.using(db).update(last_received_at=Coalesce(models.Subquery(latest), models.F("first_received_at")))
 
 
 class Migration(migrations.Migration):

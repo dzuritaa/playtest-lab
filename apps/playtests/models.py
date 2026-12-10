@@ -1,7 +1,6 @@
 """Private configuration and durable, project-scoped telemetry records."""
 
 from datetime import timedelta
-from urllib.parse import urlsplit
 import uuid
 
 from django.conf import settings
@@ -15,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.models import TimeStampedModel
 
 from .contract import LIMITS
+from .origins import valid_origin
 from .permissions import is_active_user, is_operator
 
 
@@ -227,24 +227,8 @@ class PlaytestRound(ValidatedConfiguration):
         super().clean()
         if self.require_browser_origin and not self.browser_origin:
             raise ValidationError({"browser_origin": _("Set an HTTPS origin when browser origin is required.")})
-        if self.browser_origin:
-            try:
-                parsed = urlsplit(self.browser_origin)
-                parsed.port
-            except ValueError:
-                raise ValidationError({"browser_origin": _("Invalid HTTPS origin.")}) from None
-            if (
-                parsed.scheme != "https"
-                or not parsed.netloc
-                or parsed.username
-                or parsed.password
-                or parsed.path
-                or parsed.query
-                or parsed.fragment
-            ):
-                raise ValidationError(
-                    {"browser_origin": _("Use only the HTTPS origin, without a path or trailing slash.")}
-                )
+        if self.browser_origin and not valid_origin(self.browser_origin):
+            raise ValidationError({"browser_origin": _("Use only the HTTPS origin, without a path or trailing slash.")})
         fields = [
             "build_id",
             "collection_id",
@@ -359,6 +343,12 @@ class PlaytestRun(models.Model):
     # Derived observations expire/delete with the run; never an independent archive.
     summary = models.JSONField(default=dict, db_default={}, editable=False)
     summary_version = models.CharField(max_length=40, blank=True, db_default="", editable=False)
+    # --- Summary rebuild lifecycle (data-lifecycle workstream; see summaries.rebuild) ---
+    # Set when a rebuild fails permanently; scheduled rebuilds skip the run until a
+    # successful rebuild or an explicit `rebuild_playtest_summaries --retry-failed`.
+    rebuild_failed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    rebuild_error = models.CharField(max_length=64, blank=True, db_default="", editable=False)
+    # --- end summary rebuild lifecycle ---
     objects = RunQuerySet.as_manager()
 
     def clean(self):
@@ -563,3 +553,64 @@ class PlaytestTrafficHour(models.Model):
     lt1000 = models.PositiveBigIntegerField(default=0)
     lt2500 = models.PositiveBigIntegerField(default=0)
     ge2500 = models.PositiveBigIntegerField(default=0)
+
+
+# --- Operator purge audit (data-lifecycle workstream; see retention.operator_purge) ---
+class PlaytestOperatorPurge(TimeStampedModel):
+    """Audit row for telemetry deleted by an operator before its expiry.
+
+    Records who, when, why and how much, per project. Never stores run, tester,
+    session or event identifiers, payloads or comments.
+    """
+
+    class Scope(models.TextChoices):
+        ROUND = "round", _("Round")
+        RUN = "run", _("Run")
+        TESTER = "tester", _("Tester")
+
+    class Reason(models.TextChoices):
+        FABRICATED_DATA = "fabricated_data", _("Fabricated or test data")
+        QUOTA_FLOODING = "quota_flooding", _("Quota flooding")
+        PLAYER_REQUEST = "player_request", _("Player deletion request")
+        OPERATOR_ERROR = "operator_error", _("Operator configuration error")
+
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+        verbose_name=_("operator"),
+    )
+    # Survives deletion of the operator's account.
+    operator_username = models.CharField(_("operator username"), max_length=150, editable=False)
+    reason = models.CharField(_("reason"), max_length=32, choices=Reason.choices, editable=False)
+    scope = models.CharField(_("scope"), max_length=16, choices=Scope.choices, editable=False)
+    project = models.ForeignKey(
+        PlaytestProject, on_delete=models.PROTECT, related_name="operator_purges", editable=False
+    )
+    round = models.ForeignKey(
+        PlaytestRound, on_delete=models.PROTECT, null=True, blank=True, related_name="operator_purges", editable=False
+    )
+    completed_at = models.DateTimeField(_("completed at"), null=True, blank=True, editable=False)
+    deleted_runs = models.PositiveIntegerField(_("deleted runs"), default=0, editable=False)
+    deleted_events = models.PositiveBigIntegerField(_("deleted events"), default=0, editable=False)
+    deleted_comments = models.PositiveIntegerField(_("deleted comments"), default=0, editable=False)
+    released_bytes = models.PositiveBigIntegerField(_("released bytes"), default=0, editable=False)
+
+    class Meta:
+        verbose_name = _("operator purge")
+        verbose_name_plural = _("operator purges")
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(reason__in=["fabricated_data", "quota_flooding", "player_request", "operator_error"]),
+                name="playtest_operator_purge_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(scope__in=["round", "run", "tester"]), name="playtest_operator_purge_scope"
+            ),
+        ]
+
+
+# --- end operator purge audit ---

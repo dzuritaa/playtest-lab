@@ -1,7 +1,8 @@
-{% extends "base.html" %}{% load i18n %}
+{% extends "base.html" %}{% load i18n static %}
 {% block title %}{% translate "Sign in" %} · Playtest Lab{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
 {% block body %}
-<section style="max-width:420px;margin:64px auto;padding:24px;font-family:system-ui,sans-serif;">
+<section class="lab-login">
   <h1>Playtest Lab</h1>
   <p>{% translate "Private playtest review access." %}</p>
   <form method="post">

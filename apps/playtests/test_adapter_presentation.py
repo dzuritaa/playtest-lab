@@ -7,7 +7,6 @@ from types import ModuleType
 from unittest.mock import patch
 
 from django import template
-from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
 from .adapters import ADAPTERS
@@ -18,8 +17,8 @@ VALIDATOR = Path(__file__).resolve().parents[2] / "contracts/playtests/validate.
 
 class AdapterTemplateLibraryTests(SimpleTestCase):
     def test_registered_adapters_contribute_their_filters_and_core_holds_no_game_library(self):
-        self.assertIn("lane_event_label", register.filters)
-        self.assertIn("event_title", register.filters)
+        self.assertIn("apps__playtests__adapters__laneheroes_tags__lane_event_label", register.filters)
+        self.assertIn("apps__playtests__adapters__awakening_tags__event_title", register.filters)
         core = Path(__file__).resolve().parent / "templatetags"
         self.assertEqual(
             sorted(path.name for path in core.glob("*.py")), ["__init__.py", "adapter_tags.py", "playtest_tags.py"]
@@ -29,7 +28,7 @@ class AdapterTemplateLibraryTests(SimpleTestCase):
                 ADAPTERS[f"awakening-{version}"].template_library, ADAPTERS["awakening-1"].template_library
             )
 
-    def test_duplicate_filter_names_across_adapter_libraries_fail_loudly(self):
+    def test_same_local_filter_names_are_namespaced_by_library(self):
         modules = {}
         for name in ("game_one_tags", "game_two_tags"):
             module = ModuleType(name)
@@ -37,8 +36,10 @@ class AdapterTemplateLibraryTests(SimpleTestCase):
             library.filter("label", lambda value: value)
             setattr(module, "register", library)
             modules[name] = module
-        with patch.dict(sys.modules, modules), self.assertRaisesMessage(ImproperlyConfigured, "redefines ['label']"):
-            combined(modules)
+        with patch.dict(sys.modules, modules):
+            combined_library = combined(modules)
+        self.assertEqual(set(combined_library.filters), {"game_one_tags__label", "game_two_tags__label"})
+        self.assertNotIn("label", register.filters)
 
 
 class ManifestStreamTests(SimpleTestCase):

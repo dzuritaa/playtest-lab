@@ -314,3 +314,73 @@ class RetentionTests(LabFixture):
                 [receipt_id.hex, self.lab.pk.hex, self.run.pk, batch_id.hex, "legacy-writer", 0, False, timezone.now()],
             )
         self.assertEqual(PlaytestReceipt.objects.get(pk=receipt_id).metadata_bytes, 256)
+
+
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+class PurgeIsolationTests(LabFixture):
+    """A failing or blocked project never holds back purge of the others; readiness still fails."""
+
+    setUp = RetentionTests.setUp
+
+    def other_project_run(self, *, expires_at, open_round=False):
+        from .models import PlaytestRound, PlaytestTester
+        from .tests import create_build
+
+        build = create_build(project=self.other_lab, label="Other", source_revision="other")
+        opened = expires_at - timedelta(days=1) if open_round else self.first - timedelta(days=1)
+        round_ = PlaytestRound.objects.create(
+            build=build,
+            label="Other round",
+            question="Isolated?",
+            opened_at=opened,
+            closes_at=opened + timedelta(days=10),
+        )
+        tester = PlaytestTester.objects.create(round=round_, client_id="00000000-0000-4000-8000-0000000000a1")
+        return PlaytestRun.objects.create(
+            project=self.other_lab,
+            round=round_,
+            tester=tester,
+            client_id="00000000-0000-4000-8000-0000000000a2",
+            coverage="partial",
+            first_received_at=self.first,
+            expires_at=expires_at,
+        )
+
+    def test_failing_project_does_not_stop_purge_of_other_projects(self):
+        from .operations import retention_problems
+
+        # The failing project's run expires first and fills the whole limit on its own.
+        PlaytestBudget.objects.filter(project=self.lab).update(retained_bytes=0)
+        other = self.other_project_run(expires_at=self.deadline + timedelta(seconds=1))
+        now = self.deadline + timedelta(hours=1)
+        for _pass in range(2):
+            with self.assertLogs("apps.playtests.retention", "WARNING") as logs:
+                result = purge(apply=True, limit=1, now=now)
+            self.assertEqual(
+                logs.output, ["WARNING:apps.playtests.retention:playtest_purge_batch_failed type=AccountingMismatch"]
+            )
+            self.assertEqual(result["failure_codes"], ["accounting_mismatch"])
+            self.assertFalse(result["complete"])
+        self.assertFalse(PlaytestRun.objects.filter(pk=other.pk).exists())
+        self.assertTrue(PlaytestRun.objects.filter(pk=self.run.pk).exists())
+        self.assertIn("accounting_mismatch", MaintenanceHeartbeat.objects.get(name="purge_playtests").last_failures)
+        self.assertIn("playtest_purge_failed", retention_problems(now=now, max_age=60))
+
+    def test_blocked_runs_never_occupy_the_batch_of_other_projects(self):
+        from .operations import retention_problems
+
+        # An expired run whose round still accepts uploads must stay, and is reported.
+        blocked = self.other_project_run(expires_at=self.deadline - timedelta(days=1), open_round=True)
+        result = purge(apply=True, limit=1, now=self.deadline)
+        self.assertEqual((result["deleted_runs"], result["blocked_runs"]), (1, 1))
+        self.assertFalse(PlaytestRun.objects.filter(pk=self.run.pk).exists())
+        self.assertTrue(PlaytestRun.objects.filter(pk=blocked.pk).exists())
+        self.assertFalse(result["complete"])
+        self.assertEqual(MaintenanceHeartbeat.objects.get(name="purge_playtests").last_failures, "blocked_runs")
+        self.assertIn("playtest_purge_failed", retention_problems(now=self.deadline, max_age=60))
+
+    def test_dry_run_pages_past_failing_projects_without_writes(self):
+        self.other_project_run(expires_at=self.deadline + timedelta(seconds=1))
+        result = purge(limit=1, now=self.deadline + timedelta(hours=1))
+        self.assertEqual((result["selected_runs"], result["would_delete_runs"]), (1, 1))
+        self.assertFalse(MaintenanceHeartbeat.objects.exists())

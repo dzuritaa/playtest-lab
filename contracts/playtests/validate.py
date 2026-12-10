@@ -25,9 +25,9 @@ except ImportError:
     raise SystemExit(2)
 
 
-def validate_file(path):
+def validate_file(path, *, allow_retired=False):
     with Path(path).open("rb") as stream:
-        return validate_bytes(stream.read(LIMITS["max_body_bytes"] + 1))
+        return validate_bytes(stream.read(LIMITS["max_body_bytes"] + 1), allow_retired=allow_retired)
 
 
 # Manifest keys that describe streams, in addition to valid/invalid/not batches:
@@ -38,15 +38,22 @@ STREAM_FILE_LISTS = ("synthetic_stream", "engine_stream", "ordered_stream")
 STREAM_ENTRIES = ("partial_streams", "engine_streams")
 
 
+def historical_file(path):
+    return validate_file(path, allow_retired=True)
+
+
 def manifest_streams(manifest, folder):
     for key in STREAM_FILE_LISTS:
         if key in manifest:
-            yield key, [validate_file(folder / name) for name in manifest[key]]
+            yield key, [historical_file(folder / name) for name in manifest[key]]
     for key in STREAM_ENTRIES:
         for entry in manifest.get(key, []):
-            yield key, [validate_file(folder / name) for name in entry["batches"]]
+            yield key, [historical_file(folder / name) for name in entry["batches"]]
     for name in manifest.get("valid_streams", []):
-        yield "valid_streams", [validate_bytes(compact(batch)) for batch in json.loads((folder / name).read_text())]
+        yield (
+            "valid_streams",
+            [validate_bytes(compact(batch), allow_retired=True) for batch in json.loads((folder / name).read_text())],
+        )
 
 
 def check_stream(adapter, key, batches):
@@ -101,12 +108,12 @@ def self_test():
         folder = adapter.fixtures_path.parent
         fixture_manifest = json.loads(adapter.fixtures_path.read_text())
         for filename in fixture_manifest["valid_batches"]:
-            validate_file(folder / filename)
+            historical_file(folder / filename)
             valid_count += 1
         for key in ("not_batches", "invalid_batches"):
             for filename in fixture_manifest.get(key, []):
                 try:
-                    validate_file(folder / filename)
+                    historical_file(folder / filename)
                 except ValueError:
                     rejected += 1
                 else:
@@ -118,7 +125,7 @@ def self_test():
         # Optional adapter-owned checks of fixture values (e.g. known totals of a reference run).
         hook = getattr(adapter.implementation, "check_fixtures", None)
         if hook is not None:
-            checked = hook(fixture_manifest, folder, validate_file)
+            checked = hook(fixture_manifest, folder, historical_file)
             if checked is not None:
                 rejected += checked
                 adapter_checks.append(name)
@@ -133,12 +140,22 @@ def self_test():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--registry", action="append", default=None, help="Additional registry JSON path or module (repeatable)"
+    )
     parser.add_argument("paths", nargs="*", type=Path, help="UTF-8 JSON batches to validate")
     parser.add_argument("--self-test", action="store_true", help="Check fixtures and rejection cases offline")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable results")
     args = parser.parse_args()
     if not args.paths and not args.self_test:
         parser.error("Provide batch paths or --self-test")
+    if args.registry is not None:
+        from apps.playtests.adapters import configure_registries
+
+        try:
+            configure_registries(args.registry)
+        except (ValueError, TypeError, KeyError, OSError, ImportError, AttributeError) as exc:
+            parser.error(str(exc))
     results = []
     if args.self_test:
         try:

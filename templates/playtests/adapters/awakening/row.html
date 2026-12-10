@@ -1,2 +1,2 @@
 {% load playtest_tags adapter_tags %}
-<td>{{ report.difficulty|difficulty }}</td><td>{{ report.first_action|action }}</td><td>{{ report.outcome|outcome }}{% if report.telemetry_v3 %}<small>{{ report.reason|reason_label }}</small>{% endif %}</td>
+<td>{{ report.difficulty|apps__playtests__adapters__awakening_tags__difficulty }}</td><td>{{ report.first_action|apps__playtests__adapters__awakening_tags__action }}</td><td>{{ report.outcome|apps__playtests__adapters__awakening_tags__outcome }}{% if report.telemetry_v3 %}<small>{{ report.reason|apps__playtests__adapters__awakening_tags__reason_label }}</small>{% endif %}</td>

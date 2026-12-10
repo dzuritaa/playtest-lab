@@ -1,9 +1,12 @@
 import json
+import logging
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.translation import gettext as _
 
 from apps.playtests.retention import purge
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -36,7 +39,8 @@ class Command(BaseCommand):
             )
         except ValueError as exc:
             raise CommandError(str(exc)) from None
-        except Exception:
+        except Exception as exc:
+            logger.error("playtest_purge_unavailable type=%s", type(exc).__name__)
             raise CommandError(
                 _("playtest_purge_unavailable; check the database and migrations, then run dry-run again.")
             ) from None

@@ -8,8 +8,13 @@ This directory holds the JSON Schema 2020-12 wire contracts, shared limits, adap
 - [v1/limits.json](v1/limits.json) — payload, batch, rate, quota, round-window, and retention constants shared by the validator, receiver, and models.
 - [registry.json](registry.json) — adapter catalog mapping adapter IDs to schemas, fixtures, rulesets, lifecycle statuses, review templates, and filters.
 - [v1/](v1/), [awakening-2/](awakening-2/) through [awakening-6/](awakening-6/), [laneheroes-1/](laneheroes-1/) — per-adapter schemas referencing the shared envelope and their fixture corpora.
+- [starter/](starter/) — executable ping schema, batch and manifest for new adapters; not registered in production.
 - [validate.py](validate.py) — zero-Django offline validator sharing runtime validation logic from `apps/playtests/contract.py`.
 - [evidence/](evidence/README.md) — historical validation evidence produced inside `gtc-web` (excluded from Docker images).
+
+`v1/` has two historical roles: shared envelope/limits and the original `awakening-1` schema/fixtures. Later game versions live in their own adapter directories; a future envelope major can separate the original schema without moving published resources.
+
+External registries extend the catalog without repository edits; see [adding an adapter](../../docs/adding-an-adapter.md#external-registries).
 
 ## Offline validation
 

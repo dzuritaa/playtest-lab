@@ -1696,3 +1696,99 @@ msgstr "Awakening 5"
 
 msgid "Awakening 6"
 msgstr "Awakening 6"
+
+msgid "Also retry runs marked as failed; a successful rebuild clears the mark."
+msgstr "Reintentar también las partidas marcadas como fallidas; una reconstrucción correcta elimina la marca."
+
+msgid "Continue a scan: pass the previous next_after until it is null."
+msgstr "Continuar un recorrido: pasar el next_after anterior hasta que sea null."
+
+msgid "Delete one round's, run's or tester's telemetry before it expires, with an audit record. Dry-run by default."
+msgstr "Eliminar la telemetría de una ronda, partida o participante antes de su vencimiento, con un registro de auditoría. Simulación por defecto."
+
+msgid "Delete the data and write the audit record."
+msgstr "Eliminar los datos y guardar el registro de auditoría."
+
+msgid "Fabricated or test data"
+msgstr "Datos inventados o de prueba"
+
+msgid "Operator configuration error"
+msgstr "Error de configuración del operador"
+
+msgid "Output format: json (default) or prometheus."
+msgstr "Formato de salida: json (por defecto) o prometheus."
+
+msgid "Player deletion request"
+msgstr "Solicitud de eliminación del jugador"
+
+msgid "Quota flooding"
+msgstr "Saturación de la cuota"
+
+msgid "Reason code recorded in the audit."
+msgstr "Código del motivo que se guarda en la auditoría."
+
+msgid "Report what would be deleted (default)."
+msgstr "Mostrar lo que se eliminaría (por defecto)."
+
+msgid "Round"
+msgstr "Ronda"
+
+msgid "Round UUID; its upload window must be closed or revoked."
+msgstr "UUID de la ronda; su ventana de envío debe estar cerrada o revocada."
+
+msgid "Run"
+msgstr "Partida"
+
+msgid "Run number as shown in the review screens and export file name."
+msgstr "Número de partida que aparece en las pantallas de revisión y en el nombre del archivo exportado."
+
+msgid "Runs per transaction (1-100)."
+msgstr "Partidas por transacción (1-100)."
+
+msgid "Tester"
+msgstr "Participante"
+
+msgid "Tester UUID from a player's deletion request."
+msgstr "UUID del participante indicado en la solicitud de eliminación del jugador."
+
+msgid "Username of the operator account performing the purge."
+msgstr "Nombre de usuario de la cuenta del operador que realiza la purga."
+
+msgid "completed at"
+msgstr "fecha de finalización"
+
+msgid "deleted comments"
+msgstr "comentarios eliminados"
+
+msgid "deleted events"
+msgstr "eventos eliminados"
+
+msgid "deleted runs"
+msgstr "partidas eliminadas"
+
+msgid "operator"
+msgstr "operador"
+
+msgid "operator purge"
+msgstr "purga del operador"
+
+msgid "operator purges"
+msgstr "purgas del operador"
+
+msgid "operator username"
+msgstr "nombre de usuario del operador"
+
+msgid "playtest_operator_purge_refused: %(code)s; nothing more was deleted."
+msgstr "playtest_operator_purge_refused: %(code)s; no se eliminó nada más."
+
+msgid "playtest_operator_purge_unavailable; check the database and migrations."
+msgstr "playtest_operator_purge_unavailable; revisa la base de datos y las migraciones."
+
+msgid "reason"
+msgstr "motivo"
+
+msgid "released bytes"
+msgstr "bytes liberados"
+
+msgid "scope"
+msgstr "alcance"

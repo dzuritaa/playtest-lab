@@ -38,7 +38,10 @@
     "negative-bury-uses.json",
     "nonannual-snapshot.json",
     "unknown-action.json",
-    "offering-with-losses.json"
+    "offering-with-losses.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ],
   "synthetic_stream": [
     "batch-01.json",

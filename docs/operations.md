@@ -12,7 +12,7 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DJANGO_ENV` | `""` (`production` in Docker) | Set `development` locally so `config/settings.py` reads `.env`. When `production`, `.env` on disk is ignored. |
+| `DJANGO_ENV` | `""` (`production` in Docker) | Export `DJANGO_ENV=development` in your shell so `config/settings.py` reads `.env` (setting it only inside `.env` does not trigger loading `.env`). When `production`, `.env` on disk is ignored. |
 | `DJANGO_SECRET_KEY` | Required when `DJANGO_DEBUG=false` | Startup fails (`ImproperlyConfigured`) if empty, `< 32` chars, `< 5` unique chars, prefixed with `dev-`, or containing `insecure`, `change-me`, `changeme`, or `replace-with`. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
 | `DJANGO_DEBUG` | `false` | Fail-closed. Enable only in local development. |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` in debug/test; empty in prod | Comma-separated hostnames. Required in production. |
@@ -53,7 +53,8 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `PLAYTESTS_COLLECTION_ENABLED` | `false` | Global ingestion kill switch. Keep `false` until TLS, proxy limits, and purge scheduling are verified. |
 | `PLAYTESTS_ALLOWED_ORIGINS` | `""` | Comma-separated exact HTTPS origins permitted to POST batches (no paths, trailing slashes, or wildcards), e.g. `https://html-classic.itch.zone`. Validated at WSGI startup (`config/wsgi.py`) and by `manage.py check` (`apps/playtests/checks.py`, `playtests.E001`). |
 | `PLAYTESTS_OPERATOR_NAME` | `Playtest Lab operator` | Display name shown in review pages and permission messages. |
-| `PLAYTESTS_INGESTION_LIMITS` | `{}` | Optional JSON object tightening contract/policy limits (for example `{"max_project_events_per_day": 10000}`). Must be a valid JSON object; validated at WSGI startup (`config/wsgi.py`) and `manage.py check` (`apps/playtests/policy.py`, `playtests.E010`) so entries only tighten ceilings in `contracts/playtests/v1/limits.json` and keep `requests_global_per_minute > requests_per_project_per_minute`. |
+| `PLAYTESTS_INGESTION_LIMITS` | `{}` | Optional JSON object tightening contract/policy limits (for example `{"max_project_events_per_day": 10000}`). Contract defaults are `120/min` per project and `1200/min` global (sized 10× above the reference `2 req/s` per-IP Nginx limit). Must be a valid JSON object; validated at WSGI startup (`config/wsgi.py`) and `manage.py check` (`apps/playtests/policy.py`, `playtests.E010`) so entries only tighten ceilings in `contracts/playtests/v1/limits.json` and keep `requests_global_per_minute > requests_per_project_per_minute`. |
+| `PLAYTESTS_ADAPTER_REGISTRIES` | `[]` | Optional JSON list or comma-separated list of external adapter registry JSON file paths or Python module paths exposing `REGISTRY_PATH` (for example `["/etc/playtest-lab/custom/registry.json"]` or `my_studio.adapters`). Validated at WSGI startup (`config/wsgi.py`) and `manage.py check` (`apps/playtests/checks.py`, `playtests.E011`); duplicate adapter IDs and invalid files fail fast. |
 | `MAINTENANCE_MAX_AGE_MINUTES` | `1500` | Max age (minutes) of the `purge_playtests` heartbeat and of expired runs before `/readyz/` returns `503 degraded` and `playtest_status --check` fails. Applies whenever collection is enabled **or** stored runs/testers exist; set `0` explicitly only to disable readiness retention checks. |
 | `MAINTENANCE_INTERVAL_SECONDS` | `3600` | Interval (seconds) between purge cycles in the Compose `maintenance` service. |
 | `PURGE_LIMIT` | `25` | Runs per `purge_playtests --apply` pass in the Compose `maintenance` service (`1`–`1000`). |
@@ -69,7 +70,7 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 1. `db` — PostgreSQL 16 (`postgres:16-alpine`) with a `pg_isready` healthcheck and persistent `pgdata` volume.
 2. `migrate` — builds the shared `playtest-lab:local` image once and runs `python manage.py migrate --noinput` once `db` is healthy.
 3. `web` — reuses `playtest-lab:local` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*` and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck.
-4. `maintenance` — reuses `playtest-lab:local` in an hourly loop running `purge_playtests --apply` (default `PURGE_LIMIT=25` runs/pass × `PURGE_MAX_PASSES=20` passes/cycle = up to 500 runs/hour, with a 2 s retry backoff and clean `SIGTERM` handling) followed by bounded `rebuild_playtest_summaries --apply --limit 100 --time-budget 15` passes and `playtest_status --check` (logging a warning on failure while `/readyz/` reports `503 degraded`).
+4. `maintenance` — reuses `playtest-lab:local` in an hourly loop running `purge_playtests --apply` (default `PURGE_LIMIT=25` runs/pass × `PURGE_MAX_PASSES=20` passes/cycle = up to 500 runs/hour, with a 2 s retry backoff and clean `SIGTERM` handling), followed by bounded cursor passes of `rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$after"` (carrying `next_after` between passes and stopping as soon as `next_after` is `null` or `complete` is `true`), and `playtest_status --check`. Any non-zero exit code from a maintenance command is logged to stderr with command name and exit code while `/readyz/` reports `503 degraded` for retention problems.
 
 Start the stack:
 
@@ -86,7 +87,7 @@ Create an initial superuser (operators need `is_staff=True` and `playtests.manag
 docker compose exec web python manage.py createsuperuser
 ```
 
-Place a TLS-terminating reverse proxy in front of `127.0.0.1:8000`. Use [deploy/nginx.conf](../deploy/nginx.conf) as the baseline for per-IP rate limits (`4 req/s` on ingestion, `5 req/m` on login), `64k` body cap, timeouts, `Referrer-Policy: no-referrer`, and privacy-safe logging (`log_format playtest_safe` without query strings or `$http_referer`, disabled access logs on `/playtests/`, `/api/playtests/`, and `/admin/playtests/`, and `crit` error logging). When host Nginx proxies into Docker Compose's `web` container, set `GUNICORN_FORWARDED_ALLOW_IPS` to the Docker bridge gateway IP/subnet (see [deploy/README.md](../deploy/README.md)).
+Place a TLS-terminating reverse proxy in front of `127.0.0.1:8000`. Use [deploy/nginx.conf](../deploy/nginx.conf) as the baseline for per-IP rate limits (`2 req/s` `burst=16` on ingestion, `5 req/m` on login), `64k` body cap, timeouts, exact-origin CORS on Nginx-generated ingestion errors (`413`, `429`, `502`, `503`, `504`—keep `$playtest_cors_origin` in sync with `PLAYTESTS_ALLOWED_ORIGINS` so browser clients can read `413` and split oversized batches), strict `Content-Security-Policy`, `Referrer-Policy: no-referrer`, and privacy-safe logging (`log_format playtest_safe` without query strings or `$http_referer`, disabled access logs on `/playtests/`, `/api/playtests/`, and `/admin/playtests/`, and `crit` error logging). When host Nginx proxies into Docker Compose's `web` container, set `GUNICORN_FORWARDED_ALLOW_IPS` to the Docker bridge gateway IP/subnet (see [deploy/README.md](../deploy/README.md)).
 
 ### Local HTTP testing with Compose
 
@@ -144,6 +145,7 @@ Deletes runs whose `expires_at <= now` (only when their round's upload window ha
 - `--batch-size`: 1–10 runs per transaction (default `1`).
 - `--time-budget`: > 0 up to 120 seconds before stopping new groups (default `15`).
 - Exit code `0` when `complete=true`; exit code `1` if `--apply` finishes with remaining expired runs, blocked runs, or failures (repeat until `0`).
+- **Early operator purge:** For fabricated telemetry, quota flooding before the 6-month expiry, or player deletion requests by `tester_id`, the audited `purge_playtest_telemetry` command (below) deletes a targeted round, run, or tester's telemetry early, releases retained quota under the project lock, preserves anonymized `PlaytestDecision` records, and logs operator audit metadata without player data (see [docs/threat-model.md](threat-model.md)).
 
 #### Purge throughput and how to raise it
 
@@ -172,18 +174,36 @@ Recalculates `PlaytestBudget.retained_events` and `retained_bytes` for one `Play
 .venv/bin/python manage.py reconcile_playtest_budget --project <PLAYTEST_PROJECT_UUID> --apply
 ```
 
+### `purge_playtest_telemetry`
+
+Deletes one round's, run's or tester's telemetry before its 6-month expiry: fabricated data, quota flooding, a player's deletion request (by the `tester_id` in their local export) or operator error. It cascades exactly like `purge_playtests`, releases retained quota under the project lock, sets `PlaytestDecision.evidence_run` to `NULL`, removes orphan testers, and leaves the scheduled-purge heartbeat untouched. Each project touched gets a `PlaytestOperatorPurge` audit row (operator, reason, scope, project/round, counts); the audit stores no tester or player IDs.
+
+```bash
+.venv/bin/python manage.py purge_playtest_telemetry --tester <TESTER_UUID> --reason player_request
+.venv/bin/python manage.py purge_playtest_telemetry --tester <TESTER_UUID> --reason player_request \
+  --operator <USERNAME> --apply
+```
+
+- Exactly one scope: `--round <ROUND_UUID>`, `--run <RUN_NUMBER>` or `--tester <TESTER_UUID>`.
+- `--reason` is one of `fabricated_data`, `quota_flooding`, `player_request`, `operator_error`.
+- Dry-run is the default and reports `selected_runs`, `would_delete_runs`, `would_release_bytes` and `rounds_still_collecting`. `--apply` requires `--operator`, an active staff user with `playtests.manage_playtests`; `--batch-size` (1–100, default 10) sets runs per transaction.
+- `--round` is refused (`round_still_collecting`) until the round's upload window has closed or been revoked, because clients may still re-send queued batches. `--run` and `--tester` are allowed on open rounds; check `rounds_still_collecting` and close or revoke the round first if the data must stay gone.
+- On failure the command prints the partial JSON, exits non-zero with `playtest_operator_purge_refused: <code>` and logs `playtest_operator_purge_failed type=<ExceptionType>`. Committed batches stay deleted and counted in the audit row; rerun the same command to finish.
+
 ### `rebuild_playtest_summaries`
 
-Compose maintenance and the documented host cron run bounded rebuild passes hourly. `playtest_status` reports `summaries_pending_rebuild` and a warning; Prometheus exposes `playtest_summaries_pending_rebuild`. Pending summaries do not fail `/readyz/` or `playtest_status --check`.
+Compose maintenance and the documented host cron run bounded cursor passes hourly, carrying `next_after` between passes and stopping when `next_after` is `null` (so permanently failing runs cannot starve later runs). `playtest_status` reports pending and failed summary counts as warnings; Prometheus exposes summary rebuild gauges. Pending or failed summaries do not fail `/readyz/` or `playtest_status --check`.
 
 Recomputes stale (or `--force` all) unexpired `PlaytestRun.summary` JSON payloads in bounded batches without opening collection.
 
 ```bash
 .venv/bin/python manage.py rebuild_playtest_summaries --dry-run
-.venv/bin/python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15
+.venv/bin/python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after 0
 ```
 
-When using `--force` across multiple batches, pass `--after <next_after>` from the previous JSON output until `remaining == 0`.
+Pass `--after <next_after>` from the previous JSON output between batches and stop when `next_after` is `null`.
+
+The JSON reports `selected`, `rebuilt`, `changed`, `failed` (internal run IDs), `marked_failed`, `remaining`, `pending_total`, `failed_total`, `next_after` and `complete`. A run whose replay raises a non-database error is marked with `rebuild_failed_at` and a `rebuild_error` code, logged as `playtest_summary_rebuild_failed type=<ExceptionType>`, and skipped by later scheduled passes; database errors are treated as transient and stay eligible. Replay runs without holding locks; the result is stored under the project lock only if the run did not change meanwhile. After fixing the cause, run `rebuild_playtest_summaries --apply --retry-failed --after 0` and carry `next_after`; a successful rebuild clears the mark. `playtest_status` reports the counts as `summaries_pending_rebuild` and `summaries_failed_rebuild`.
 
 ## Health, readiness, observability, and alerting
 
@@ -220,6 +240,7 @@ External JSON monitors can also poll `manage.py playtest_status` (or operator-au
 | Ingestion server errors | `playtest_traffic_24h_server_errors > 0` (or delta > 0 over 5 min) | High | Inspect sanitized Gunicorn error logs and PostgreSQL lock/disk health. |
 | Elevated throttling | `playtest_traffic_24h_throttled / playtest_traffic_24h_requests > 0.1` (with `requests > 50`) | Medium | Check for quota flooding or misconfigured client retry loops; inspect paused/revoked rounds and Nginx `limit_req`. |
 | Summary rebuild pending | `playtest_summaries_pending_rebuild > 0` | Warning | Check maintenance rebuild logs; repeated failures require a manual bounded rebuild. Readiness stays healthy. |
+| Summary rebuild failed | `playtest_summaries_failed_rebuild > 0` | Warning | Check `playtest_summary_rebuild_failed` log lines for the exception type, fix the cause, then run `rebuild_playtest_summaries --apply --retry-failed`. Readiness stays healthy. |
 | Latency degradation | `playtest_traffic_24h_p95_bucket_upper_ms >= 1000` | Medium | Check PostgreSQL CPU/locks, `rebuild_playtest_summaries` contention, or large gap-fill replays. |
 | Database growth | `playtest_postgres_relations_bytes` approaching disk threshold | Medium | Verify retention purge is draining, tighten `PLAYTESTS_INGESTION_LIMITS` retained caps, or expand storage. |
 
@@ -236,7 +257,7 @@ See [deploy/README.md](../deploy/README.md#3-postgresql-backup-and-restore) for 
 3. Pull the new code and rebuild (`docker compose build` or `uv sync --frozen --no-dev`).
 4. Run `manage.py check --deploy --fail-level WARNING` and `manage.py migrate --noinput`.
 5. Rebuild static files (`manage.py collectstatic --noinput`; automatic in Docker image builds).
-6. If any adapter bumped `SUMMARY_VERSION`, run `manage.py rebuild_playtest_summaries --apply` in bounded batches until `remaining == 0`.
+6. If any adapter bumped `SUMMARY_VERSION`, run `manage.py rebuild_playtest_summaries --apply --after <next_after>` in bounded batches, starting at `--after 0` and carrying `next_after` until it is `null`.
 7. Confirm `/readyz/` returns `200 OK` and `manage.py playtest_status --check` succeeds.
 
 If you are migrating an existing deployment or live game client from `gtc-web`, follow [docs/upgrading-from-gtc-web.md](upgrading-from-gtc-web.md) instead of running `migrate` against a `gtc-web` dump.
@@ -249,9 +270,10 @@ If you are migrating an existing deployment or live game client from `gtc-web`, 
 | `/readyz/` returns `503` with `playtest_purge_stale` | Collection is enabled **or** stored runs/testers exist, and `purge_playtests --apply` has not completed within `MAINTENANCE_MAX_AGE_MINUTES` (default `1500`). | Check the `maintenance` container logs or host cron, then run `manage.py purge_playtests --apply` until `complete=true`. |
 | WSGI startup or `manage.py check` fails with `playtests.E001` | An entry in `PLAYTESTS_ALLOWED_ORIGINS` is not an exact `https://host[:port]` origin (for example, trailing slash, path, `http://`, or wildcard). | Fix `PLAYTESTS_ALLOWED_ORIGINS` to contain only exact HTTPS origins such as `https://html-classic.itch.zone`. |
 | WSGI startup or `manage.py check` fails with `playtests.E010` | `PLAYTESTS_INGESTION_LIMITS` contains an unknown key, non-integer/non-positive value, exceeds `contracts/playtests/v1/limits.json`, or sets `requests_global_per_minute <= requests_per_project_per_minute`. | Fix `PLAYTESTS_INGESTION_LIMITS` so every override is a positive integer `<=` the contract limit and the global rate strictly exceeds the per-project rate. |
+| WSGI startup or `manage.py check` fails with `playtests.E011` | `PLAYTESTS_ADAPTER_REGISTRIES` references a missing file/module, unsupported envelope version, or duplicate adapter ID. | Fix `PLAYTESTS_ADAPTER_REGISTRIES` to list valid registry JSON paths or Python module paths with unique adapter IDs and matching `envelope_version`. |
 | `purge_playtests` reports `accounting_mismatch` | `PlaytestBudget` retained counters drifted below the runs being purged. | Run `manage.py reconcile_playtest_budget --project <uuid> --dry-run`, inspect, back up, then `--apply`, and re-run `purge_playtests --apply`. |
 | `purge_playtests` reports `blocked_runs > 0` | A run expired while its round's upload window has not ended or been revoked. | Inspect the round dates in `/admin/` and close or revoke the round before retrying purge. |
 | Ingestion returns `503 collection_paused` | `PLAYTESTS_COLLECTION_ENABLED=false`, project disabled/archived, round is draft/paused, or current time is before `opened_at`. | Enable the global flag, enable the project, open the round, and uncheck `collection_paused`. |
-| Ingestion returns `403 origin_denied` | Request `Origin` is missing from `PLAYTESTS_ALLOWED_ORIGINS` or does not exactly match `PlaytestRound.browser_origin` (must be `https://host[:port]` with no path or trailing slash). | Add the exact origin to `PLAYTESTS_ALLOWED_ORIGINS` and create/configure a round with that exact `browser_origin`. |
+| Ingestion returns `403 origin_denied` | Request `Origin` is missing from `PLAYTESTS_ALLOWED_ORIGINS` or does not exactly match `PlaytestRound.browser_origin` (must be `https://host[:port]` with no path or trailing slash). | Add the exact origin to `PLAYTESTS_ALLOWED_ORIGINS` (and `$playtest_cors_origin` in `deploy/nginx.conf`) and create/configure a round with that exact `browser_origin`. |
 | Ingestion returns `404 collection_unavailable` | Unknown `collection_id`, or `build_id` / `round_id` / `adapter` in the payload does not match the configured round. | A ruleset mismatch instead returns `422 unsupported_version`. Verify the client's embedded UUIDs and adapter against the round configuration in `/playtests/projects/<id>/rounds/<id>/`. |
-| Review page warns that runs need their summary rebuilt | Stored `run.summary_version` differs from the adapter's current `SUMMARY_VERSION` (GET requests never replay events on the fly). | Run `manage.py rebuild_playtest_summaries --apply` until `remaining == 0`. |
+| Review page warns that runs need their summary rebuilt | Stored `run.summary_version` differs from the adapter's current `SUMMARY_VERSION` (GET requests never replay events on the fly). | Run `manage.py rebuild_playtest_summaries --apply --after <next_after>` from `--after 0` until `next_after` is `null` (inspect any permanently failed runs reported by `playtest_status`). |

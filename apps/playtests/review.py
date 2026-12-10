@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 
 from django.conf import settings
 from django.core.cache import cache
@@ -24,6 +25,8 @@ from .privacy import private
 from .queries import lab_rounds, project_for
 from .reporting import cohort_for
 from .summaries import observed_summary
+
+logger = logging.getLogger(__name__)
 
 
 def page_of(items, value, size=None):
@@ -369,5 +372,7 @@ def operations(request):
 
     try:
         return JsonResponse(snapshot())
-    except Exception:
+    except Exception as exc:
+        # Exception text can hold SQL or values; the type is enough to diagnose.
+        logger.error("playtest_status_unavailable type=%s", type(exc).__name__)
         return JsonResponse({"error": "playtest_status_unavailable"}, status=503)

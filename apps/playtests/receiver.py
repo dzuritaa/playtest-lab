@@ -2,7 +2,6 @@
 
 import logging
 from time import perf_counter
-from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import DatabaseError
@@ -12,31 +11,13 @@ from django.utils.cache import patch_vary_headers
 from django.views.decorators.csrf import csrf_exempt
 
 from .errors import ContractViolation, IngestionError
-from .ingestion import check_collection, check_identity, limits, load_batch, receive_batch
+from .ingestion import check_budget, check_collection, check_identity, limits, load_batch, receive_batch
 from .models import PlaytestRound
 from .operations import observe
+from .origins import valid_origin
 from .rates import cleanup_rate_windows, consume_rate
 
 logger = logging.getLogger(__name__)
-
-
-def valid_origin(origin):
-    try:
-        parsed = urlsplit(origin)
-        parsed.port  # Reject invalid/out-of-range ports without reflecting them.
-        return bool(
-            len(origin) <= 200
-            and parsed.scheme == "https"
-            and parsed.hostname
-            and origin == f"{parsed.scheme}://{parsed.netloc}"
-            and not parsed.username
-            and not parsed.password
-            and not parsed.path
-            and not parsed.query
-            and not parsed.fragment
-        )
-    except (TypeError, ValueError):
-        return False
 
 
 def allowed_origin(origin):
@@ -118,6 +99,7 @@ def batches(request):
         # charging any tenant or shared window. receive_batch rechecks under lock.
         check_collection(round_, round_.build.project, timezone.now(), origin)
         check_identity(round_, batch)
+        check_budget(round_.build.project_id, configured, timezone.now())
         project_id = round_.build.project_id
         admitted = True
         consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])

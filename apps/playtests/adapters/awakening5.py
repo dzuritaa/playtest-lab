@@ -7,6 +7,7 @@ from ..errors import ContractViolation
 from . import awakening4
 
 TEMPLATE_LIBRARY = awakening4.TEMPLATE_LIBRARY
+ruleset_of = awakening4.ruleset_of
 
 SUMMARY_VERSION = "awakening-5:5"
 MAX_TALENTS = 6

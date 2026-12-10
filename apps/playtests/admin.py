@@ -4,7 +4,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from .forms import BuildForm
-from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
+from .models import PlaytestBuild, PlaytestMembership, PlaytestOperatorPurge, PlaytestProject, PlaytestRound
 from .permissions import is_operator
 
 
@@ -112,3 +112,42 @@ class PlaytestRoundAdmin(OperatorAdmin):
     @admin.action(description=gettext_lazy("Revoke collection for selected rounds"), permissions=["change"])
     def revoke_collections(self, request, queryset):
         self._transition(request, queryset, "revoke")
+
+
+@admin.register(PlaytestOperatorPurge)
+class PlaytestOperatorPurgeAdmin(OperatorAdmin):
+    """Read-only audit trail; records are written by `purge_playtest_telemetry --apply`."""
+
+    list_display = (
+        "created_at",
+        "operator_username",
+        "reason",
+        "scope",
+        "project",
+        "round",
+        "deleted_runs",
+        "released_bytes",
+        "completed_at",
+    )
+    list_filter = ("reason", "scope")
+    list_select_related = ("project__project__studio", "round__build__project__project__studio")
+    readonly_fields = (
+        "created_at",
+        "completed_at",
+        "operator",
+        "operator_username",
+        "reason",
+        "scope",
+        "project",
+        "round",
+        "deleted_runs",
+        "deleted_events",
+        "deleted_comments",
+        "released_bytes",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

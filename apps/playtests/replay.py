@@ -85,7 +85,16 @@ def replay_run(run, adapter, items):
     """
     adapter = descriptor(adapter)
     items = by_sequence(items)
-    has_gaps, summary, state = replay(adapter.name, items, run.coverage)
+    return store_replay(run, adapter, items, replay(adapter.name, items, run.coverage))
+
+
+def store_replay(run, adapter, items, outcome):
+    """Persist the ``replay()`` outcome of ``items`` (sorted by sequence); no validation here.
+
+    ``adapter`` is a descriptor. Callers hold the project lock; ``summaries.rebuild``
+    replays first and locks only to store.
+    """
+    has_gaps, summary, state = outcome
     PlaytestRun.objects.filter(pk=run.pk).update(
         summary=summary, summary_version=adapter.summary_version, has_gaps=has_gaps
     )

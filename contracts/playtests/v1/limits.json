@@ -14,7 +14,7 @@
   "queue_ttl_days": 7,
   "max_session_count": 64,
   "requests_per_project_per_minute": 120,
-  "requests_global_per_minute": 240,
+  "requests_global_per_minute": 1200,
   "max_project_events_per_day": 50000,
   "max_project_payload_bytes_per_day": 134217728,
   "max_project_retained_events": 500000,

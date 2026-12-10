@@ -1,10 +1,13 @@
 import json
+import logging
 
 from django.core.management.base import BaseCommand, CommandError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.translation import gettext as _
 
 from apps.playtests.operations import format_prometheus, snapshot
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -20,13 +23,14 @@ class Command(BaseCommand):
             "--format",
             choices=("json", "prometheus"),
             default="json",
-            help="Output format: json (default) or prometheus.",
+            help=_("Output format: json (default) or prometheus."),
         )
 
     def handle(self, *args, **options):
         try:
             result = snapshot()
-        except Exception:
+        except Exception as exc:
+            logger.error("playtest_status_unavailable type=%s", type(exc).__name__)
             raise CommandError(_("playtest_status_unavailable; check the database and migrations.")) from None
         if options["format"] == "prometheus":
             self.stdout.write(format_prometheus(result), ending="")

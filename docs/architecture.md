@@ -8,15 +8,17 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 
 | Path | Responsibility |
 |---|---|
-| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, `SECURE_REFERRER_POLICY = "no-referrer"`, JSON `PLAYTESTS_INGESTION_LIMITS` parsing, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
+| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, `SECURE_REFERRER_POLICY = "no-referrer"`, strict `CONTENT_SECURITY_POLICY`, `PLAYTESTS_INGESTION_LIMITS` and `PLAYTESTS_ADAPTER_REGISTRIES` parsing, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
 | `config/urls.py` | Root redirect (`/` -> `/playtests/`), `/healthz/`, `/readyz/`, `/admin/`, `/accounts/{login,logout,password_change}/`, `/api/playtests/v1/`, `/playtests/`. Unconfigured password-reset routes are omitted. |
-| `config/wsgi.py` | WSGI entry point; calls `validate_startup_config()` eagerly so Gunicorn fails fast on invalid `PLAYTESTS_ALLOWED_ORIGINS` (`playtests.E001`) or `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`). |
+| `config/wsgi.py` | WSGI entry point; calls `validate_startup_config()` eagerly so Gunicorn fails fast on invalid `PLAYTESTS_ALLOWED_ORIGINS` (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), or `PLAYTESTS_ADAPTER_REGISTRIES` (`playtests.E011`). |
 | `config/gunicorn.conf.py` | Gunicorn worker timeouts, `forwarded_allow_ips`, and privacy-filtered access/error logging. |
-| `apps/core/` | Shared `TimeStampedModel` base and `MaintenanceHeartbeat` model. Never imports `apps.playtests`. |
+| `apps/core/` | Shared `TimeStampedModel` base, `MaintenanceHeartbeat` model, and `ContentSecurityPolicyMiddleware` (`middleware.py`). Never imports `apps.playtests`. |
 | `apps/alumni/` | Migrations-only history app preserving the published `v0.9.0-beta` migration chain before moving tables and rows into `apps.registry` with all IDs intact. |
-| `apps/registry/` | Minimal `Studio` and `Project` catalog linked 1:1 to `PlaytestProject`. Studio membership never grants Lab access. |
+| `apps/registry/` | Minimal `Studio` and `Project` catalog linked 1:1 to `PlaytestProject`. Studio rows carry no access-control membership fields. |
 | `apps/playtests/contract.py` | Pure-Python JSON Schema 2020-12 and strict-JSON validation shared by the HTTP receiver and the offline CLI validator (no Django/DB imports). |
-| `apps/playtests/adapters/` | Explicit typed adapter registry (`__init__.py`) and game-specific validation/summary modules (`awakening*.py`, `laneheroes.py`). |
+| `apps/playtests/contract_limits.py` | Zero-Django loader for the published ceilings in `contracts/playtests/v1/limits.json`. |
+| `apps/playtests/origins.py` | Canonical exact HTTPS origin validator (`valid_origin()`) shared by `models.py`, `receiver.py`, and `checks.py`. |
+| `apps/playtests/adapters/` | Explicit typed adapter registry (`__init__.py`, supporting built-in and `PLAYTESTS_ADAPTER_REGISTRIES` out-of-tree catalogs) and game-specific validation/summary modules (`awakening*.py`, `laneheroes.py`, `starter.py`). |
 | `apps/playtests/templatetags/adapter_tags.py` | Generic `{% load adapter_tags %}` entry point combining adapter-owned template libraries; rejects duplicate filter names. |
 | `apps/playtests/adapters/*_tags.py` | Game-specific template filters registered through each adapter's `TEMPLATE_LIBRARY`. |
 | `apps/playtests/errors.py` | Domain `ContractViolation(code, kind)` (no HTTP status codes) and transport `IngestionError(code, status, retry_after)`. |
@@ -37,7 +39,7 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
 | `apps/playtests/retention.py` | Bounded physical purge (`purge()`) and retained-budget reconciliation (`reconcile()`). |
 | `apps/playtests/operations.py` | Aggregate hourly traffic recording (`observe()`), readiness checks (`retention_problems()`, `retention_warnings()`), operator `snapshot()`, and Prometheus exposition formatting (`format_prometheus()`). |
-| `apps/playtests/checks.py` | Django system checks and WSGI startup validator (`validate_startup_config()`) validating `PLAYTESTS_ALLOWED_ORIGINS` exact HTTPS origins (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), and warning on active rounds missing from the allowlist (`playtests.W001`). |
+| `apps/playtests/checks.py` | Django system checks and WSGI startup validator (`validate_startup_config()`) validating `PLAYTESTS_ALLOWED_ORIGINS` exact HTTPS origins (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), `PLAYTESTS_ADAPTER_REGISTRIES` (`playtests.E011`), and warning on active rounds missing from the allowlist (`playtests.W001`). |
 | `apps/playtests/policy.py` | Runtime enforcement and system check ensuring `PLAYTESTS_INGESTION_LIMITS` overrides can only tighten contract ceilings and keep `requests_global_per_minute > requests_per_project_per_minute`. |
 | `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
 | `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private `/playtests/`, `/api/playtests/`, and `/admin/playtests/` paths, query strings, referrers, and exception details from HTTP logs. |
@@ -53,30 +55,32 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 
 ```text
 Game client (HTTPS, no cookies, exact Origin if browser)
-  └─> Reverse proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
+  └─> Reverse proxy (deploy/nginx.conf: TLS, 2 req/s burst 16 per-IP limit, 64 KB cap,
+      exact-origin CORS on Nginx-generated 413/429/502/503/504 errors)
         └─> receiver.batches()
               1. Method check (POST / OPTIONS only -> 405)
               2. Global switch PLAYTESTS_COLLECTION_ENABLED (off -> 503 Retry-After: 120)
               3. Exact HTTPS Origin check against PLAYTESTS_ALLOWED_ORIGINS (bad -> 403)
               4. OPTIONS preflight handling (204 with exact ACAO, Content-Type only)
               5. Content-Type == application/json and Content-Encoding == identity (else -> 415)
-              6. Bounded read: max_body_bytes + 1 (64 KiB cap)
+              6. Bounded read: max_body_bytes + 1 (64 KiB cap; 413 tells clients to split the batch)
               7. contract.validate_bytes(): strict UTF-8 JSON (no duplicate keys, no NaN/Inf,
                  depth <= 12), envelope 1.0 + adapter JSON Schema 2020-12 + batch invariants
                  (errors -> 400 / 413 / 422 before touching rate tables)
               8. PlaytestRound lookup by collection_id (unknown -> 404 before rate buckets)
-              9. ingestion.check_collection() + ingestion.check_identity(): project enabled,
-                 round open/late window, exact round.browser_origin match (paused -> 503,
-                 closed/revoked -> 410, origin mismatch -> 403, ID mismatch -> 404)
+              9. ingestion.check_collection() + ingestion.check_identity() + budget exhaustion pre-check:
+                 project enabled, round open/late window, exact round.browser_origin match, and
+                 non-exhausted daily/retained project budget (paused -> 503, closed/revoked -> 410,
+                 origin mismatch -> 403, ID mismatch -> 404, exhausted budget -> 429 before shared windows)
              10. Per-project rate window (120/min)
-             11. Global circuit-breaker rate window (240/min, strictly > project ceiling) + expired window cleanup
+             11. Global circuit-breaker rate window (1200/min, 10x project and 2 req/s IP ceilings) + expired window cleanup
              12. Per-run rate window (12/min, burst 6)
              13. ingestion.receive_batch(): transactional persist, dedup, comment redaction,
                  conflict detection (409), budget update, summary update -> 201 or 200 receipt
              14. operations.observe(): aggregate hourly counters (never fails the receipt)
 ```
 
-Adapters raise `ContractViolation(code, kind)` where `kind` is `"invalid"`, `"conflict"`, or `"too_large"`. The receiver maps those kinds to HTTP `422`, `409`, and `413` so adapters stay independent of HTTP transport.
+Adapters raise `ContractViolation(code, kind)` where `kind` is `"invalid"`, `"conflict"`, or `"too_large"`. The receiver maps those kinds to HTTP `422`, `409`, and `413` so adapters stay independent of HTTP transport. When a browser or native client receives `413 payload_too_large` (from either Nginx's `client_max_body_size 64k` or the application), it recovers by splitting the queued batch into smaller event chunks (for example halving it) and retrying; if a single event still exceeds the limit, the client drops or quarantines that event so the queue does not stall.
 
 Inside step 13, PostgreSQL locks follow `PlaytestProject FOR SHARE` → `PlaytestRound FOR SHARE` → `PlaytestRun FOR UPDATE` → a conditional `PlaytestBudget UPDATE` immediately before commit. Different runs can progress in parallel until the short budget update; batches for one run serialize. Purge, rebuild, reconcile and run import take the project `FOR UPDATE` to exclude ingestion while they work. SQLite serializes writers and does not provide these row-lock guarantees.
 
@@ -106,7 +110,7 @@ Browser (authenticated session cookie)
 
 ## Adapter registry and contract layout
 
-All adapter metadata lives in `contracts/playtests/registry.json` and is loaded at startup into `apps.playtests.adapters.ADAPTERS` as immutable `Adapter` and `FilterField` dataclasses:
+All built-in adapter metadata lives in `contracts/playtests/registry.json`, and operators can register out-of-tree adapter catalogs via `PLAYTESTS_ADAPTER_REGISTRIES` (a JSON list or comma-separated list of registry JSON paths or Python module paths exposing `REGISTRY_PATH`). Startup loads the merged catalog into `apps.playtests.adapters.ADAPTERS` as immutable `Adapter` and `FilterField` dataclasses (rejecting duplicate adapter IDs or invalid entries via `playtests.E011`):
 
 - **Wire safety:** An incoming `adapter` string is looked up in `ADAPTERS` after checking `isinstance(name, str)`. Wire values never construct module import paths or file paths.
 - **No schema migrations for new games:** `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` do not set database `choices`. Validation runs in `PlaytestBuild.clean()` against `ADAPTERS`, and admin dropdowns are populated dynamically in `BuildForm`.
@@ -134,9 +138,12 @@ registry.Studio ──< registry.Project ──1:1 (PROTECT)── PlaytestProje
                                                                               └──< PlaytestReceipt (CASCADE)
 ```
 
-Separate operational tables with no player or project identifiers:
+Short-lived rate-limit state:
 
-- `PlaytestRateWindow`: short-lived rate keys cleaned on ingestion and purged when expired.
+- `PlaytestRateWindow`: transient rate-window rows (2-minute expiry, cleaned on ingestion and purged when expired) keyed by `global`, `project:<project_id>`, and `run:<project_id>:<run_id>`. Never stores `tester_id`, IP addresses, or event payloads.
+
+Separate aggregate operational tables with no player or project identifiers:
+
 - `PlaytestTrafficHour`: UTC hourly aggregate counters purged after 14 days.
 - `apps.core.MaintenanceHeartbeat`: records `last_run_at`, `last_success_at`, and `last_failures` for `purge_playtests`.
 
@@ -150,7 +157,7 @@ Separate operational tables with no player or project identifiers:
 - **No identity fields requested:** Closed schemas reject arbitrary keys (such as `email` or `username`). `tester_id` is a client-generated random UUIDv4 scoped to one round; it is not linked across rounds or devices.
 - **Optional free-text comments:** `apps/playtests/comments.py` runs `redact()` before storage, replacing emails, phone numbers, URLs, and UUIDs with `[redacted]`, truncating to `max_comment_characters` (1000), and setting `PlaytestComment.redacted = True`. Operators can disable comments per round via `PlaytestRound.comments_enabled = False` (batches with comments still have their events accepted without triggering client retries, and no comment is stored). Comments expire and are deleted with their run.
 - **Durable decisions:** `PlaytestDecision` validates free text with `validate_general_observation()` to reject UUIDs, email addresses, and raw telemetry JSON keys. When an attached `evidence_run` expires or is purged, the foreign key becomes `NULL` (`SET_NULL`) and the UI shows "Evidence expired or removed".
-- **Private response headers and client cache hygiene:** All private HTML and JSON routes carry `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, and `Vary: Cookie, HX-Request, HX-Target` (`config/settings.py` also defaults `SECURE_REFERRER_POLICY = "no-referrer"` globally). Review pages set `hx-history="false"`, load no third-party scripts (HTMX 2.0.4 is vendored in `static/js/htmx.min.js` with a checked SHA-256 hash), and omit analytics.
+- **Private response headers, CSP, and client cache hygiene:** All private HTML and JSON routes carry `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, and `Vary: Cookie, HX-Request, HX-Target` (`config/settings.py` also defaults `SECURE_REFERRER_POLICY = "no-referrer"` globally). Every response carries a strict `Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'` from `apps.core.middleware.ContentSecurityPolicyMiddleware` (and defense-in-depth in `deploy/nginx.conf`). Review pages set `hx-history="false"`, load no third-party scripts (HTMX 2.0.4 is vendored in `static/js/htmx.min.js` with a checked SHA-256 hash), and omit analytics.
 - **Private HTTP and proxy logging:** `PlaytestPrivacyFilter` is attached to `django.request`, `django.server`, `django.security`, `gunicorn.error`, and `gunicorn.access` in `config/settings.py` and `config/gunicorn.conf.py`. Any log record touching `/playtests/`, `/api/playtests/`, or `/admin/playtests/` (including via `Referer`) is rewritten to `playtest_http_response status=<code>` with exception tracebacks cleared. `deploy/nginx.conf` defines `log_format playtest_safe` (no query strings or `$http_referer`), suppresses access logs on private prefixes (including `/admin/playtests/`) via `map $uri $playtest_loggable`, sets `log_not_found off`, and limits `error_log` to `crit` (so Nginx cannot append raw client `Referer` headers to upstream/file error lines).
 
 ## Security model

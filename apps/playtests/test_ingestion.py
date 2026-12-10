@@ -423,12 +423,9 @@ class RateAndExpiryTests(TestCase):
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
 class ReceiverConcurrencyTests(TransactionTestCase):
     def setUp(self):
-        from django.contrib.auth import get_user_model
-
         from apps.registry.models import Project, Studio
 
-        owner = get_user_model().objects.create_user("concurrency", "concurrency@example.invalid")
-        studio = Studio.objects.create(name="Synthetic", slug="synthetic", owner=owner)
+        studio = Studio.objects.create(name="Synthetic", slug="synthetic")
         project = Project.objects.create(studio=studio, title="Synthetic", slug="synthetic")
         self.lab = PlaytestProject.objects.create(project=project, is_enabled=True)
         self.build = create_build(project=self.lab, label="Synthetic", source_revision="fixture")

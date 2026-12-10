@@ -17,12 +17,14 @@ Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); 
 
 - **Closed schemas:** Every envelope and adapter schema sets `unevaluatedProperties: false` (or `additionalProperties: false`). Unknown fields are rejected with `422 schema_invalid`, never silently ignored.
 - **Strict JSON:** Duplicate keys, non-finite numbers (`NaN`, `Infinity`), invalid UTF-8 and lone surrogate strings (including object keys), bodies above `64 KiB`, and JSON depth above `12` are rejected before persistence.
-- **Build/adapter/ruleset pinning:** Each `PlaytestBuild` immutably binds one `adapter` and one `ruleset` permitted by that adapter in `contracts/playtests/registry.json`. A batch targeting a round whose build uses a different adapter is rejected with `404 collection_unavailable`; a `run_started`/`capture_started` event with a mismatched `ruleset` is rejected with `422 unsupported_version`.
+- **Build/adapter/ruleset pinning:** Each `PlaytestBuild` immutably binds one `adapter` and one `ruleset` permitted by that adapter in `contracts/playtests/registry.json`. A batch targeting a round whose build uses a different adapter is rejected with `404 collection_unavailable`; the adapter may expose `ruleset_of(event) -> str | None` to pin observed rulesets to the build. A mismatched returned ruleset is rejected with `422 unsupported_version`. The default (no hook, as in the starter) is no event-level ruleset pinning; build adapter and declared ruleset validation always apply. Awakening and Lane Heroes implement the hook for `run_started`/`capture_started`.
 - **Wire compatibility:** Existing valid fixtures for every registered adapter must remain valid and retain their semantics. Removing an adapter is only permitted after all rounds using it have closed, their 7-day late upload windows have elapsed, and their 6-month retained runs have been purged.
+
+The built-in catalog can be extended with trusted operator-supplied registry paths or modules in `PLAYTESTS_ADAPTER_REGISTRIES`; duplicate adapter IDs fail startup. See [external registries](adding-an-adapter.md#external-registries). Registry additions do not change the wire envelope or its limits.
 
 ## Registry statuses and deprecation policy
 
-`contracts/playtests/registry.json` publishes the lifecycle status of every adapter. Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; upload validation and ingestion independently reject retired adapters. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly. The import command uses the model's explicit `save(importing=True)` path to reconstruct historical builds:
+`contracts/playtests/registry.json` publishes the lifecycle status of every adapter. Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; live upload validation rejects retired adapters. Offline `validate_bytes(..., allow_retired=True)` is reserved for historical fixtures; `validate.py --self-test` uses this path for every historical batch and stream, so retirement preserves contract evidence. Ordinary CLI file validation and ingestion keep the rejecting default. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly. The import command uses the model's explicit `save(importing=True)` path to reconstruct historical builds:
 
 | Status | Meaning | New builds / rounds | Existing rounds & queued batches |
 |---|---|---|---|
@@ -93,14 +95,20 @@ keys. No rows are copied and no primary keys are reassigned. Existing content-ty
 IDs are relabeled to `registry`, preserving permission grants and admin log
 references. The remaining migrations add comment policy/redaction fields, indexes,
 incremental state and origin policy, and initialize each run's `last_received_at`
-from its latest receipt or its original reception time. Raw events, comments,
-receipts, decisions, retention deadlines and budget counters remain intact.
+from its latest receipt or its original reception time. `0005` adds the summary
+rebuild failure fields and the `PlaytestOperatorPurge` audit table. `0006` redacts
+comments stored by v0.9.0-beta with the current rules (emails, phone numbers, URLs
+and UUIDs) and keeps each receipt's original payload hash, so a queued retry from an
+existing client still receives its original receipt and is not charged twice.
+`registry.0003` drops the unused `Studio.owner` and `Studio.members` fields and the
+member through table; they never granted access. Raw events, receipts, decisions,
+retention deadlines and budget counters remain intact.
 
 Both a fresh install and a populated v0.9.0-beta database use this same graph. The
 upgrade regression in `apps/playtests/test_upgrade.py` constructs data through
 historical models, migrates to head, checks all original field values and
 relationships, and extends an old run through the HTTP batch endpoint on SQLite
-and PostgreSQL. Unpublished `arch/round-1` development databases that applied the
+and PostgreSQL. Unpublished pre-release development databases that applied the
 rewritten initial migrations are outside this release path: recreate a disposable
 development database, or restore its published-release backup before upgrading.
 

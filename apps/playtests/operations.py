@@ -120,6 +120,7 @@ def snapshot(now=None):
         orphan_testers=orphan_testers,
     )
     pending_summaries = summaries.pending_rebuild(now)
+    failed_summaries = summaries.failed_rebuilds(now)
     traffic_fields = [field.name for field in PlaytestTrafficHour._meta.fields if field.name not in ("hour", "max_ms")]
     hours = PlaytestTrafficHour.objects.filter(hour__gte=now - timedelta(hours=24), hour__lte=now)
     totals = {
@@ -151,7 +152,16 @@ def snapshot(now=None):
         "generated_at": now.isoformat(),
         "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
         "summaries_pending_rebuild": pending_summaries,
-        "warnings": ["summaries_pending_rebuild"] if pending_summaries else [],
+        "summaries_failed_rebuild": failed_summaries,
+        # Warnings only: summaries are derived data and never fail readiness.
+        "warnings": [
+            name
+            for name, count in (
+                ("summaries_pending_rebuild", pending_summaries),
+                ("summaries_failed_rebuild", failed_summaries),
+            )
+            if count
+        ],
         "projects": PlaytestProject.objects.count(),
         "enabled_projects": PlaytestProject.objects.filter(is_enabled=True, is_archived=False).count(),
         "rounds": PlaytestRound.objects.count(),
@@ -203,6 +213,11 @@ def format_prometheus(data):
             "playtest_summaries_pending_rebuild",
             "Unexpired runs awaiting summary rebuild (warning only).",
             data["summaries_pending_rebuild"],
+        ),
+        (
+            "playtest_summaries_failed_rebuild",
+            "Unexpired runs whose summary rebuild failed permanently; retry with --retry-failed (warning only).",
+            data["summaries_failed_rebuild"],
         ),
         ("playtest_projects_total", "Total Playtest Lab projects.", data["projects"]),
         ("playtest_projects_enabled", "Enabled non-archived Playtest Lab projects.", data["enabled_projects"]),

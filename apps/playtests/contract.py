@@ -50,7 +50,7 @@ def depth(value):
     return 1 + max((depth(child) for child in children), default=0)
 
 
-def validate_bytes(raw):
+def validate_bytes(raw, *, allow_retired=False):
     """Check raw-byte limits, strict JSON, shape and within-batch invariants only."""
     if len(raw) > LIMITS["max_body_bytes"]:
         raise ValueError("body_too_large")
@@ -72,7 +72,7 @@ def validate_bytes(raw):
     if isinstance(value, dict):
         value.setdefault("adapter", LEGACY_DEFAULT)
     adapter = descriptor(value.get("adapter", LEGACY_DEFAULT) if isinstance(value, dict) else LEGACY_DEFAULT)
-    if adapter.status == "retired":
+    if adapter.status == "retired" and not allow_retired:
         raise ValueError("unsupported_version")
     validator = validator_for(adapter.schema_path)
     error = next(validator.iter_errors(value), None)

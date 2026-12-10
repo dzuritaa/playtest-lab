@@ -15,6 +15,7 @@ import polib
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCALE_DIR = REPO_ROOT / "locale"
+sys.path.insert(0, str(REPO_ROOT))
 SCAN_DIRS = ("apps", "config", "templates")
 GETTEXT_NAMES = {
     "_",
@@ -27,6 +28,7 @@ GETTEXT_NAMES = {
 }
 NGETTEXT_NAMES = {"ngettext", "ngettext_lazy"}
 PGETTEXT_NAMES = {"pgettext", "pgettext_lazy"}
+_registries: list[str] | None = None
 SKIP_PARTS = {"migrations", "__pycache__", ".venv"}
 
 
@@ -98,13 +100,24 @@ def extract_messages() -> set[tuple[str | None, str]]:
             found.update(_extract_from_python(text, str(path)))
         else:
             found.update(_extract_from_template(text, str(path)))
-    catalog = json.loads((REPO_ROOT / "contracts/playtests/registry.json").read_text())
-    for entry in catalog["adapters"].values():
-        found.add((None, entry["label"]))
-        found.update((None, label) for label in entry.get("labels", []))
-        for field in entry.get("filters", []):
-            found.add((None, field["label"]))
-            found.update((None, label) for _, label in field["choices"])
+    from apps.playtests.adapters import ADAPTERS, configured_registries, registry_documents
+
+    for adapter in ADAPTERS.values():
+        found.add((None, adapter.label))
+        found.update((None, label) for label in adapter.labels)
+        for field in adapter.filter_fields:
+            found.add((None, field.label))
+            found.update((None, label) for _, label in field.choices)
+    for root, _catalog in registry_documents(_registries if _registries is not None else configured_registries()):
+        if root == REPO_ROOT / "contracts/playtests":
+            continue
+        for path in root.rglob("*"):
+            if not path.is_file() or any(part in SKIP_PARTS for part in path.parts):
+                continue
+            if path.suffix == ".py":
+                found.update(_extract_from_python(path.read_text(encoding="utf-8"), str(path)))
+            elif path.suffix == ".html":
+                found.update(_extract_from_template(path.read_text(encoding="utf-8"), str(path)))
     return found
 
 
@@ -228,6 +241,9 @@ def _check_with_makemessages() -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--registry", action="append", default=None, help="Additional registry path or module (repeatable)"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("extract", help="Print extracted translatable strings as JSON.")
     sub.add_parser("compile", help="Compile all .po catalogs to .mo using polib.")
@@ -238,6 +254,12 @@ def main() -> int:
         help="Also run Django makemessages and fail if it would add new strings.",
     )
     args = parser.parse_args()
+    global _registries
+    _registries = args.registry
+    if _registries is not None:
+        from apps.playtests.adapters import configure_registries
+
+        configure_registries(_registries)
     if args.command == "extract":
         strings = sorted(msg for _, msg in extract_messages())
         print(json.dumps(strings, ensure_ascii=False, indent=2))

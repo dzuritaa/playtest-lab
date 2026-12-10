@@ -12,10 +12,11 @@ cd playtest-lab
 uv sync --frozen
 ```
 
-Optional local `.env` for interactive development (`DJANGO_ENV=development` enables reading `.env`; `.env.example` keeps `DJANGO_DEBUG=false`, so set `DJANGO_DEBUG=true` only when running bare-metal local `manage.py runserver`, never in Docker Compose):
+Optional local `.env` for interactive development (`config/settings.py` reads `.env` only when `DJANGO_ENV=development` or `DJANGO_DEBUG=true` is exported in your shell environment—putting `DJANGO_ENV=development` only inside `.env` does not trigger loading it; `.env.example` keeps `DJANGO_DEBUG=false`, so set `DJANGO_DEBUG=true` only when running bare-metal local `manage.py runserver`, never in Docker Compose):
 
 ```bash
 cp .env.example .env
+export DJANGO_ENV=development
 ```
 
 Never commit `.env` or local SQLite databases.

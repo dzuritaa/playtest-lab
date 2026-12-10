@@ -95,6 +95,28 @@ def parse_ingestion_limits(raw_value):
     return parsed
 
 
+def parse_adapter_registries(raw_value):
+    cleaned = "" if raw_value is None else str(raw_value).strip()
+    if not cleaned:
+        return []
+    if cleaned.startswith(("[", "{")):
+        try:
+            parsed = json.loads(cleaned)
+        except json.JSONDecodeError as exc:
+            raise ImproperlyConfigured(
+                "PLAYTESTS_ADAPTER_REGISTRIES must be a JSON list or comma-separated list."
+            ) from exc
+        if not isinstance(parsed, list):
+            raise ImproperlyConfigured("PLAYTESTS_ADAPTER_REGISTRIES JSON value must be a list of paths or modules.")
+        items = []
+        for entry in parsed:
+            if not isinstance(entry, str) or not entry.strip():
+                raise ImproperlyConfigured("PLAYTESTS_ADAPTER_REGISTRIES entries must be non-empty strings.")
+            items.append(entry.strip())
+        return items
+    return [part.strip() for part in cleaned.split(",") if part.strip()]
+
+
 _IS_TEST_COMMAND = len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and sys.argv[1] == "test"
 
 env = environ.Env(
@@ -132,6 +154,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
@@ -224,6 +247,9 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "no-referrer"
 X_FRAME_OPTIONS = "DENY"
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+)
 SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=31536000 if _HARDENED else 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
     "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS",
@@ -246,6 +272,7 @@ PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
+PLAYTESTS_ADAPTER_REGISTRIES = parse_adapter_registries(env.str("PLAYTESTS_ADAPTER_REGISTRIES", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(
     env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""),
     collection_enabled=PLAYTESTS_COLLECTION_ENABLED,

@@ -16,8 +16,10 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from config.settings import (
+    CONTENT_SECURITY_POLICY,
     DEFAULT_MAINTENANCE_MAX_AGE_MINUTES,
     default_csrf_trusted_origins,
+    parse_adapter_registries,
     parse_ingestion_limits,
     parse_proxy_ssl_header,
     resolve_csrf_trusted_origins,
@@ -105,6 +107,23 @@ class PlatformSettingsTests(SimpleTestCase):
             with self.subTest(bad_json=bad_json), self.assertRaises(ImproperlyConfigured):
                 parse_ingestion_limits(bad_json)
 
+    def test_adapter_registries_parsing(self):
+        self.assertEqual(parse_adapter_registries(""), [])
+        self.assertEqual(parse_adapter_registries("   "), [])
+        self.assertEqual(parse_adapter_registries(None), [])
+        self.assertEqual(
+            parse_adapter_registries("/srv/a/registry.json, my_studio.adapters , "),
+            ["/srv/a/registry.json", "my_studio.adapters"],
+        )
+        self.assertEqual(
+            parse_adapter_registries('["/srv/a/registry.json", "my_studio.adapters"]'),
+            ["/srv/a/registry.json", "my_studio.adapters"],
+        )
+        self.assertEqual(parse_adapter_registries("[]"), [])
+        for bad in ("[bad", "{}", '{"a": 1}', "[123]", '[""]', '["  "]'):
+            with self.subTest(bad=bad), self.assertRaises(ImproperlyConfigured):
+                parse_adapter_registries(bad)
+
     def test_empty_string_env_overrides_and_limits_in_clean_process(self):
         probe = (
             "import json, django; django.setup(); from django.conf import settings; "
@@ -114,33 +133,41 @@ class PlatformSettingsTests(SimpleTestCase):
             "'referrer_policy': settings.SECURE_REFERRER_POLICY, "
             "'maintenance_max_age': settings.MAINTENANCE_MAX_AGE_MINUTES, "
             "'ingestion_limits': settings.PLAYTESTS_INGESTION_LIMITS, "
+            "'adapter_registries': settings.PLAYTESTS_ADAPTER_REGISTRIES, "
+            "'csp': settings.CONTENT_SECURITY_POLICY, "
             "}))"
         )
-        prod_env = _clean_env(
-            DJANGO_ENV="production",
-            DJANGO_SECRET_KEY=STRONG_TEST_KEY,
-            DJANGO_ALLOWED_HOSTS="playtests.example.com",
-            PUBLIC_BASE_URL="https://playtests.example.com",
-            DJANGO_CSRF_TRUSTED_ORIGINS="",
-            DJANGO_SECURE_PROXY_SSL_HEADER="",
-            PLAYTESTS_COLLECTION_ENABLED="false",
-            MAINTENANCE_MAX_AGE_MINUTES="",
-            PLAYTESTS_INGESTION_LIMITS='{"requests_per_project_per_minute": 30}',
-        )
-        result = subprocess.run(
-            [sys.executable, "-c", probe],
-            cwd=REPO_ROOT,
-            env=prod_env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        with TemporaryDirectory() as folder:
+            reg_path = Path(folder) / "registry.json"
+            reg_path.write_text(json.dumps({"envelope_version": "1.0", "adapters": {}}))
+            prod_env = _clean_env(
+                DJANGO_ENV="production",
+                DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+                DJANGO_ALLOWED_HOSTS="playtests.example.com",
+                PUBLIC_BASE_URL="https://playtests.example.com",
+                DJANGO_CSRF_TRUSTED_ORIGINS="",
+                DJANGO_SECURE_PROXY_SSL_HEADER="",
+                PLAYTESTS_COLLECTION_ENABLED="false",
+                MAINTENANCE_MAX_AGE_MINUTES="",
+                PLAYTESTS_INGESTION_LIMITS='{"requests_per_project_per_minute": 30}',
+                PLAYTESTS_ADAPTER_REGISTRIES=f"{reg_path}, ",
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", probe],
+                cwd=REPO_ROOT,
+                env=prod_env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
         data = json.loads(result.stdout)
         self.assertIsNone(data["proxy_header"])
         self.assertEqual(data["csrf_origins"], ["https://playtests.example.com"])
         self.assertEqual(data["referrer_policy"], "no-referrer")
         self.assertEqual(data["maintenance_max_age"], DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
         self.assertEqual(data["ingestion_limits"], {"requests_per_project_per_minute": 30})
+        self.assertEqual(data["adapter_registries"], [str(reg_path)])
+        self.assertEqual(data["csp"], CONTENT_SECURITY_POLICY)
 
     def test_production_defaults_and_deploy_check_pass_in_clean_process(self):
         probe = (
@@ -158,6 +185,7 @@ class PlatformSettingsTests(SimpleTestCase):
             "'static_backend': settings.STORAGES['staticfiles']['BACKEND'], "
             "'operator_name': settings.PLAYTESTS_OPERATOR_NAME, "
             "'maintenance_max_age': settings.MAINTENANCE_MAX_AGE_MINUTES, "
+            "'adapter_registries': settings.PLAYTESTS_ADAPTER_REGISTRIES, "
             "}))"
         )
         prod_env = _clean_env(
@@ -188,6 +216,7 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertEqual(data["static_backend"], "whitenoise.storage.CompressedManifestStaticFilesStorage")
         self.assertEqual(data["operator_name"], "Playtest Lab operator")
         self.assertEqual(data["maintenance_max_age"], DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
+        self.assertEqual(data["adapter_registries"], [])
 
         deploy_check = subprocess.run(
             [sys.executable, "manage.py", "check", "--deploy", "--fail-level", "WARNING"],
@@ -340,6 +369,15 @@ class PlatformSettingsTests(SimpleTestCase):
                 self.assertIn("ImproperlyConfigured", combined)
                 self.assertIn(expected_id, combined)
 
+        bad_registry = subprocess.run(
+            [sys.executable, "-c", "import config.wsgi"],
+            cwd=REPO_ROOT,
+            env={**base_env, "PLAYTESTS_ADAPTER_REGISTRIES": '["nonexistent.registry.module"]'},
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(bad_registry.returncode, 0)
+
     def test_validate_startup_config_helper_enforces_origins_and_policy(self):
         from apps.playtests.checks import validate_startup_config
 
@@ -361,16 +399,47 @@ class PlatformSettingsTests(SimpleTestCase):
             self.assertRaisesRegex(ImproperlyConfigured, "playtests.E010"),
         ):
             validate_startup_config()
+        with (
+            override_settings(
+                PLAYTESTS_ALLOWED_ORIGINS=[],
+                PLAYTESTS_INGESTION_LIMITS={},
+                PLAYTESTS_ADAPTER_REGISTRIES=["nonexistent.registry.module"],
+            ),
+            self.assertRaisesRegex(ImproperlyConfigured, "playtests.E011"),
+        ):
+            validate_startup_config()
 
     def test_env_example_and_compose_quickstart_fail_closed_on_debug(self):
         env_example = (REPO_ROOT / ".env.example").read_text()
         self.assertIn("\nDJANGO_DEBUG=false\n", env_example)
         self.assertNotIn("\nDJANGO_DEBUG=true\n", env_example)
+        self.assertNotIn("\nDJANGO_ENV=development\n", env_example)
+        self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES", env_example)
         compose_yml = (REPO_ROOT / "docker-compose.yml").read_text()
-        self.assertIn("; sys.exit(1)", compose_yml)
+        self.assertIn("exit 1", compose_yml)
         self.assertIn("trap 'exit 0' TERM INT", compose_yml)
+        self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES:", compose_yml)
         deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
-        self.assertIn("; sys.exit(1)", deploy_readme)
+        self.assertIn("exit 1", deploy_readme)
+        self.assertIn("--after", deploy_readme)
+
+    def test_strict_content_security_policy_header_on_responses(self):
+        for path, expected_status in (
+            (reverse("login"), 200),
+            (reverse("healthz"), 200),
+            (reverse("playtests:index"), 302),
+            ("/accounts/password_reset/", 404),
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, expected_status)
+                csp = response["Content-Security-Policy"]
+                self.assertEqual(csp, CONTENT_SECURITY_POLICY)
+                self.assertIn("default-src 'self'", csp)
+                self.assertIn("frame-ancestors 'none'", csp)
+                self.assertIn("form-action 'self'", csp)
+                self.assertNotIn("unsafe-inline", csp)
+                self.assertNotIn("unsafe-eval", csp)
 
     def test_unconfigured_password_reset_routes_are_not_exposed(self):
         for name in ("login", "logout", "password_change", "password_change_done"):
@@ -382,8 +451,21 @@ class PlatformSettingsTests(SimpleTestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
-    def test_nginx_sample_enforces_privacy_safe_logging_and_no_referrer(self):
+    def test_nginx_sample_enforces_privacy_safe_logging_csp_edge_sizing_and_error_cors(self):
         nginx_conf = (REPO_ROOT / "deploy" / "nginx.conf").read_text()
+        self.assertIn("zone=playtest_ingest:10m rate=2r/s;", nginx_conf)
+        self.assertIn("limit_req zone=playtest_ingest burst=16 nodelay;", nginx_conf)
+        self.assertIn("map $http_origin $playtest_cors_origin", nginx_conf)
+        self.assertNotIn('Access-Control-Allow-Origin "*"', nginx_conf)
+        self.assertIn("proxy_intercept_errors off;", nginx_conf)
+        for code in (413, 429, 502, 503, 504):
+            self.assertIn(f"error_page {code} = @playtest_ingest_{code};", nginx_conf)
+            self.assertIn(f"location @playtest_ingest_{code}", nginx_conf)
+        self.assertIn("add_header Access-Control-Allow-Origin $playtest_cors_origin always;", nginx_conf)
+        self.assertIn("add_header Access-Control-Expose-Headers $playtest_cors_expose_headers always;", nginx_conf)
+        self.assertIn('add_header Vary "Origin" always;', nginx_conf)
+        self.assertIn("proxy_hide_header Content-Security-Policy;", nginx_conf)
+        self.assertIn(f'add_header Content-Security-Policy "{CONTENT_SECURITY_POLICY}" always;', nginx_conf)
         self.assertIn("map $uri $playtest_loggable", nginx_conf)
         self.assertIn("~^/playtests/", nginx_conf)
         self.assertIn("~^/api/playtests/", nginx_conf)
@@ -544,6 +626,10 @@ class ImportLayeringContractTests(SimpleTestCase):
             [REPO_ROOT / "apps" / "playtests" / "review.py"],
             ("apps.playtests.views",),
         )
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / "checks.py"],
+            ("apps.playtests.receiver",),
+        )
 
     def test_core_template_libraries_are_game_independent(self):
         directory = REPO_ROOT / "apps" / "playtests" / "templatetags"
@@ -553,13 +639,23 @@ class ImportLayeringContractTests(SimpleTestCase):
 
 
 class MaintenanceLoopTests(SimpleTestCase):
-    def test_summary_rebuild_retries_until_complete_or_pass_limit_then_checks_status(self):
+    @staticmethod
+    def _compose_maintenance_script():
         compose = (REPO_ROOT / "docker-compose.yml").read_text()
         command = compose.split("        set -u\n", 1)[1].split("\nvolumes:", 1)[0]
         script = "set -u\n" + "\n".join(line[8:] for line in command.splitlines())
-        script = script.replace("$$", "$").replace("while true; do", "for cycle in 1; do")
-        for required, maximum, expected in ((2, 5, 2), (5, 2, 2)):
-            with self.subTest(required=required, maximum=maximum), TemporaryDirectory() as folder:
+        return script.replace("$$", "$").replace("while true; do", "for cycle in 1; do")
+
+    def test_summary_rebuild_carries_next_after_and_stops_on_null_or_pass_limit(self):
+        script = self._compose_maintenance_script()
+        cases = (
+            # (next_after sequence, complete sequence, max_passes, expected --after args)
+            ([100, None], [False, False], 5, ["0", "100"]),
+            ([100, 200, 300], [False, False, False], 2, ["0", "100"]),
+            ([0, None], [False, True], 5, ["0", "0"]),
+        )
+        for cursors, completes, maximum, expected_afters in cases:
+            with self.subTest(cursors=cursors, maximum=maximum), TemporaryDirectory() as folder:
                 root = Path(folder)
                 runner = root / "python"
                 runner.write_text(
@@ -567,17 +663,24 @@ class MaintenanceLoopTests(SimpleTestCase):
                     "import json, os, pathlib, sys\n"
                     "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
                     "log = pathlib.Path(os.environ['MAINTENANCE_TEST_LOG'])\n"
-                    "calls = log.read_text().splitlines() if log.exists() else []\n"
+                    "entries = json.loads(log.read_text()) if log.exists() else []\n"
                     "name = sys.argv[2]\n"
-                    "log.write_text(''.join(call + '\\n' for call in [*calls, name]))\n"
-                    "complete = name != 'rebuild_playtest_summaries' or calls.count(name) + 1 >= int(os.environ['REQUIRED_PASSES'])\n"
-                    "print(json.dumps({'complete': complete}))\n"
+                    "after = sys.argv[sys.argv.index('--after') + 1] if '--after' in sys.argv else None\n"
+                    "idx = sum(1 for item in entries if item['name'] == name)\n"
+                    "entries.append({'name': name, 'after': after})\n"
+                    "log.write_text(json.dumps(entries))\n"
+                    "if name == 'rebuild_playtest_summaries':\n"
+                    "    cursors = json.loads(os.environ['CURSORS'])\n"
+                    "    completes = json.loads(os.environ['COMPLETES'])\n"
+                    "    print(json.dumps({'next_after': cursors[idx], 'complete': completes[idx]}))\n"
+                    "else:\n"
+                    "    print(json.dumps({'complete': True}))\n"
                 )
                 runner.chmod(0o755)
                 sleeper = root / "sleep"
                 sleeper.write_text("#!/bin/sh\nexit 0\n")
                 sleeper.chmod(0o755)
-                log = root / "calls"
+                log = root / "calls.json"
                 result = subprocess.run(
                     ["sh", "-c", script],
                     capture_output=True,
@@ -587,12 +690,104 @@ class MaintenanceLoopTests(SimpleTestCase):
                         **os.environ,
                         "PATH": f"{root}:{os.environ['PATH']}",
                         "MAINTENANCE_TEST_LOG": str(log),
-                        "REQUIRED_PASSES": str(required),
+                        "CURSORS": json.dumps(cursors),
+                        "COMPLETES": json.dumps(completes),
                         "SUMMARY_MAX_PASSES": str(maximum),
                     },
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
+                entries = json.loads(log.read_text())
                 self.assertEqual(
-                    log.read_text().splitlines(),
-                    ["purge_playtests", *["rebuild_playtest_summaries"] * expected, "playtest_status"],
+                    [item["name"] for item in entries],
+                    ["purge_playtests", *["rebuild_playtest_summaries"] * len(expected_afters), "playtest_status"],
                 )
+                self.assertEqual(
+                    [item["after"] for item in entries if item["name"] == "rebuild_playtest_summaries"],
+                    expected_afters,
+                )
+
+    def test_maintenance_loop_logs_command_name_and_exit_code_on_failures(self):
+        script = self._compose_maintenance_script()
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            runner = root / "python"
+            runner.write_text(
+                f"#!{sys.executable}\n"
+                "import os, sys\n"
+                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+                "codes = {'purge_playtests': 3, 'rebuild_playtest_summaries': 4, 'playtest_status': 5}\n"
+                "sys.exit(codes[sys.argv[2]])\n"
+            )
+            runner.chmod(0o755)
+            sleeper = root / "sleep"
+            sleeper.write_text("#!/bin/sh\nexit 0\n")
+            sleeper.chmod(0o755)
+            result = subprocess.run(
+                ["sh", "-c", script],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={
+                    **os.environ,
+                    "PATH": f"{root}:{os.environ['PATH']}",
+                    "PURGE_MAX_PASSES": "1",
+                    "SUMMARY_MAX_PASSES": "1",
+                },
+            )
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("purge_playtests failed (exit=3", result.stderr)
+            self.assertIn("rebuild_playtest_summaries failed (exit=4", result.stderr)
+            self.assertIn("playtest_status --check failed (exit=5)", result.stderr)
+
+    def test_cron_rebuild_snippet_carries_next_after_and_logs_failures(self):
+        deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
+        cron_block = deploy_readme.split("```cron\n", 1)[1].split("\n```", 1)[0]
+        cron_lines = [line.strip() for line in cron_block.splitlines() if line.strip()]
+        self.assertEqual(len(cron_lines), 2)
+        for line in cron_lines:
+            self.assertNotIn("%", line, "Raw '%' in crontab lines breaks cron execution.")
+        rebuild_cmd = cron_lines[1].split("cd /srv/playtest-lab && ", 1)[1]
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            venv_bin = root / ".venv" / "bin"
+            venv_bin.mkdir(parents=True)
+            runner = venv_bin / "python"
+            runner.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os, pathlib, sys\n"
+                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+                "if os.environ.get('FORCE_EXIT'):\n"
+                "    sys.exit(int(os.environ['FORCE_EXIT']))\n"
+                "log = pathlib.Path(os.environ['CRON_TEST_LOG'])\n"
+                "seen = json.loads(log.read_text()) if log.exists() else []\n"
+                "after = sys.argv[sys.argv.index('--after') + 1]\n"
+                "cursors = json.loads(os.environ['CURSORS'])\n"
+                "idx = len(seen)\n"
+                "seen.append(after)\n"
+                "log.write_text(json.dumps(seen))\n"
+                "print(json.dumps({'next_after': cursors[idx], 'complete': False}))\n"
+            )
+            runner.chmod(0o755)
+            log = root / "seen.json"
+            ok = subprocess.run(
+                ["sh", "-c", rebuild_cmd],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={**os.environ, "CRON_TEST_LOG": str(log), "CURSORS": json.dumps([100, 200, None])},
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(json.loads(log.read_text()), ["0", "100", "200"])
+
+            failed = subprocess.run(
+                ["sh", "-c", rebuild_cmd],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={**os.environ, "FORCE_EXIT": "7"},
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("rebuild_playtest_summaries failed (exit=7", failed.stderr)

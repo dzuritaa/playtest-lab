@@ -28,12 +28,7 @@ from .test_ingestion_incremental import STREAMS, IncrementalTestCase, chunks, lo
 from .tests import LabFixture
 
 
-class LifecycleTests(LabFixture):
-    def test_studio_owner_deletion_clears_optional_registry_reference(self):
-        self.owner.delete()
-        self.studio.refresh_from_db()
-        self.assertIsNone(self.studio.owner_id)
-
+class AdapterLifecycleTests(LabFixture):
     def test_registry_rejects_unknown_status_at_descriptor_construction(self):
         with self.assertRaisesRegex(ValueError, "Invalid adapter status"):
             replace(descriptor("awakening-1"), status="retierd")
@@ -225,7 +220,7 @@ class ReplayRegressionTests(IncrementalTestCase):
             result = rebuild(apply=True, force=True)
         self.assertEqual(result["failed"], [runs[0].pk])
         self.assertEqual(result["rebuilt"], 1)
-        self.assertEqual(result["next_after"], runs[1].pk)
+        self.assertIsNone(result["next_after"])
         self.assertFalse(result["complete"])
 
 

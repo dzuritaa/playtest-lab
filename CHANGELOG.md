@@ -10,7 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Deployments must retain `apps.alumni` as a migrations-only installed app; runtime Studio and Project models now live in `apps.registry`.
 - Awakening 5/6 reject runs exceeding six unique capstones or known talents. Awakening 6 limits `madness_dread` to 1,000,000,000. All existing valid contract fixtures remain accepted.
 - Unpublished development databases that applied rewritten initial migrations must be recreated or restored from a published-release backup before upgrading.
-- Game template filters moved from core `awakening_tags` / `lane_tags` to adapter-owned libraries. Custom templates must use `{% load adapter_tags %}`.
+- Game template filters moved from core `awakening_tags` / `lane_tags` to adapter-owned libraries. Custom templates must use `{% load adapter_tags %}`; filter names are now prefixed per adapter.
+- Removed the unused `Studio.owner` and `Studio.members` fields (`registry.0003`); they never granted access.
+- Default ingestion limits are now 1200 requests/min global and 120/min per project; the reference nginx limit is 2 r/s per IP with burst 16. Deployments that override `PLAYTESTS_INGESTION_LIMITS` keep their values.
+- Private pages send a strict `Content-Security-Policy`; custom templates with inline scripts or styles must move them to static files.
 
 ### Added
 - **Pluggable adapter core:** Typed `Adapter` and `FilterField` registry driven by `contracts/playtests/registry.json`, shared `v1/envelope.schema.json` (`urn:playtest-lab:envelope:1.0`) composed via `$ref`, built-in generic templates, and a synthetic third-adapter boundary test proving zero core/template/migration edits.
@@ -25,6 +28,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Executable starter adapter** (`apps/playtests/adapters/starter.py`, `contracts/playtests/starter/`) walked through in `docs/adding-an-adapter.md`.
 - **`docs/threat-model.md`:** public `collection_id`, optional `Origin`, data-poisoning and quota-flooding mitigations.
 - **Observability:** `playtest_status --format prometheus` text exposition output, enriched retention timing/warning fields in `playtest_status` JSON, and alert recommendations in `docs/operations.md`.
+- **Operator purge:** `purge_playtest_telemetry` deletes one round's, run's or tester's telemetry before expiry (dry-run by default, active staff operator required, closed rounds only for `--round`), releases retained quota and writes a `PlaytestOperatorPurge` audit row without player IDs (migration `0005`).
+- **Summary rebuild failures:** permanently failing runs are marked (`rebuild_failed_at`, `rebuild_error`), skipped by scheduled passes and retried with `--retry-failed`; `playtest_status` and Prometheus report `summaries_failed_rebuild`.
+- **External adapter registries:** `PLAYTESTS_ADAPTER_REGISTRIES` accepts JSON paths or modules exporting `REGISTRY_PATH`, merged with the built-in registry; duplicates and invalid entries fail as `playtests.E011`. The offline validator and `scripts/i18n.py` accept repeatable `--registry`.
+- Adapters may implement `ruleset_of(event)` to pin a ruleset per event; the default is no event-level pinning.
 - **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, Dependabot config, and Ruff `PIE`/`RET` rules.
 
 ### Changed
@@ -46,8 +53,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Replaced Spanish color tokens (`--marfil`, `--azul`, `--coral`) in `static/css/playtests.css` with semantic English tokens and button modifiers.
 - Blank `DJANGO_CSRF_TRUSTED_ORIGINS` falls back to `PUBLIC_BASE_URL`; Compose accepts an empty `DJANGO_SECURE_PROXY_SSL_HEADER` and builds the image once.
 - Removed the unconfigured password-reset routes.
+- Exhausted daily or retained budgets are rejected before project and global rate windows, so a flooded project cannot consume shared capacity.
+- Summary replay runs without locks and stores its result under the project lock only if the run did not change; database errors stay retryable.
+- Scheduled purge isolates projects: a failing project is skipped for the rest of the pass and readiness still fails closed.
+- The reference nginx config returns exact-origin CORS headers on its own 413/429/502/503/504 responses, so browser clients can read the status and retry.
+- The Compose maintenance loop carries the rebuild cursor across passes and logs each failing command with its exit code.
+- Docker base images are pinned by digest and tracked by Dependabot.
+- Retired adapters keep their contract evidence: the self-test validates their fixtures explicitly while live ingestion rejects them.
 
 ### Fixed
+- Comments stored by v0.9.0-beta are redacted with the current rules by migration `0006`; original receipt hashes are kept so queued client retries still match.
+- Failure logs record only the exception type, never messages that could contain payload data.
 - Completed English-source model/admin localization with migration `0003_english_model_labels`, translated import-command messages, and locale-independent summaries using stable IDs with version bumps and bounded rebuilds.
 - Rejected newline-suffixed UUIDs and non-string adapter values with `422` instead of `500`.
 - Set `lock_timeout` and `statement_timeout` before acquiring row locks in `retention.reconcile()`.

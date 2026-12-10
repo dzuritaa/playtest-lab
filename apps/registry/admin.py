@@ -5,7 +5,7 @@ from .models import Project, Studio
 
 @admin.register(Studio)
 class StudioAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "owner", "created_at")
+    list_display = ("name", "slug", "created_at")
     prepopulated_fields = {"slug": ("name",)}
 
 

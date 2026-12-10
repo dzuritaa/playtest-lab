@@ -73,6 +73,9 @@
     "surrogate-comment.json",
     "surrogate-key.json",
     "surrogate-event.json",
-    "surrogate-nested-key.json"
+    "surrogate-nested-key.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ]
 }

@@ -2,7 +2,7 @@
 {% block title %}Playtest Lab{% endblock %}
 {% block description %}{% translate "Private review of gameplay decisions and playtest runs." %}{% endblock %}
 {% block meta_robots %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
-{% block head_extra %}<script src="{% static 'js/htmx.min.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block head_extra %}<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}' /><script src="{% static 'js/htmx.min.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
 {% block body %}
 <section class="lab-shell" hx-history="false">
   <div class="container">

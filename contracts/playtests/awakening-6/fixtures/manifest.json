@@ -88,7 +88,10 @@
     "nonfinite-madness-dread.json",
     "too-many-capstones.json",
     "oversized-madness-dread.json",
-    "huge-finite-madness-dread.json"
+    "huge-finite-madness-dread.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ],
   "synthetic_stream": [
     "batch-01.json",

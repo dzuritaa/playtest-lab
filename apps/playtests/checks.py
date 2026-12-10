@@ -6,18 +6,9 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError, ProgrammingError
 from django.utils import timezone
 
+from .adapters import load_adapters
+from .origins import valid_origin
 from .policy import ingestion_policy_check
-from .receiver import valid_origin
-
-
-def _is_valid_allowed_origin(origin):
-    return (
-        isinstance(origin, str)
-        and origin == origin.strip()
-        and "*" not in origin
-        and not any(ch.isspace() for ch in origin)
-        and valid_origin(origin)
-    )
 
 
 @register(Tags.security)
@@ -33,7 +24,7 @@ def check_allowed_origins(app_configs, **kwargs):
         ]
     errors = []
     for entry in origins:
-        if not _is_valid_allowed_origin(entry):
+        if not valid_origin(entry):
             errors.append(
                 Error(
                     f"Invalid PLAYTESTS_ALLOWED_ORIGINS entry: {entry!r}.",
@@ -91,9 +82,18 @@ def check_open_round_origins(app_configs, databases=None, **kwargs):
     return warnings
 
 
+@register()
+def check_adapter_registries(app_configs, **kwargs):
+    try:
+        load_adapters(getattr(settings, "PLAYTESTS_ADAPTER_REGISTRIES", []))
+    except (ValueError, TypeError, KeyError, OSError, ImportError, AttributeError) as exc:
+        return [Error(f"Invalid adapter registries: {exc}", id="playtests.E011")]
+    return []
+
+
 def validate_startup_config():
     """Enforce non-DB deployment checks during WSGI startup so Gunicorn fails fast."""
-    errors = [*check_allowed_origins(None), *ingestion_policy_check(None)]
+    errors = [*check_allowed_origins(None), *ingestion_policy_check(None), *check_adapter_registries(None)]
     if errors:
         detail = "; ".join(f"{item.id}: {item.msg}" for item in errors)
         raise ImproperlyConfigured(detail)

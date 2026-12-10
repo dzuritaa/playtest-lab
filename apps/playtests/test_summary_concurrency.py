@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from threading import Barrier
 from unittest import skipUnless
+from unittest.mock import patch
 import uuid
 
 from django.db import close_old_connections, connection, connections
@@ -47,3 +48,44 @@ class SummaryConcurrencyTests(TransactionTestCase):
         expected = summarize_for(run.round.build.adapter, run.events.values_list("session_id", "payload"), run.coverage)
         self.assertEqual(run.summary, expected)
         self.assertEqual(run.summary["last_sequence"], event["sequence"])
+
+    def test_ingestion_proceeds_while_rebuild_replays_and_rebuild_then_skips_the_changed_run(self):
+        from threading import Event
+
+        from . import replay as replay_lib
+
+        receive_batch(self.body)
+        PlaytestRun.objects.update(summary={}, summary_version="")
+        extra = deepcopy(self.body)
+        extra["batch_id"] = str(uuid.uuid4())
+        event = deepcopy(extra["events"][-1])
+        event.update(sequence=event["sequence"] + 1, event_id=str(uuid.uuid4()))
+        extra["events"] = [event]
+        replaying, release = Event(), Event()
+        original = replay_lib.replay
+
+        def slow_replay(adapter, items, coverage):
+            replaying.set()
+            release.wait(timeout=30)
+            return original(adapter, items, coverage)
+
+        def execute(fn):
+            close_old_connections()
+            try:
+                return fn()
+            finally:
+                connections.close_all()
+
+        with patch("apps.playtests.replay.replay", side_effect=slow_replay):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                rebuilding = pool.submit(execute, lambda: rebuild(apply=True))
+                self.assertTrue(replaying.wait(timeout=10))
+                # Ingestion takes the project row FOR SHARE: it must not wait for the replay.
+                ingested = pool.submit(execute, lambda: receive_batch(extra))
+                receipt, created = ingested.result(timeout=10)
+                release.set()
+                result = rebuilding.result(timeout=30)
+        self.assertTrue(created)
+        self.assertEqual((result["rebuilt"], result["changed"], result["failed"]), (0, 1, []))
+        run = PlaytestRun.objects.select_related("round__build").get()
+        self.assertEqual(run.events.count(), len(self.body["events"]) + 1)

@@ -8,8 +8,18 @@ from types import ModuleType
 
 from .state import STATE_FORMAT, RunState
 
+
+def registry_keys(pairs):
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise ValueError(f"Duplicate registry key: {key!r}.")
+        values[key] = value
+    return values
+
+
 ROOT = Path(__file__).resolve().parents[3] / "contracts/playtests"
-CATALOG = json.loads((ROOT / "registry.json").read_text())
+CATALOG = json.loads((ROOT / "registry.json").read_text(), object_pairs_hook=registry_keys)
 LEGACY_DEFAULT = CATALOG["legacy_default"]
 
 
@@ -55,9 +65,14 @@ class Adapter:
         """Dotted path of a ``template.Library`` module with this game's review filters.
 
         Declared as ``TEMPLATE_LIBRARY`` in the adapter module; ``{% load adapter_tags %}``
-        exposes the filters of every registered adapter's library.
+        exposes namespaced filters of every registered adapter's library.
         """
         return getattr(self.implementation, "TEMPLATE_LIBRARY", None)
+
+    def ruleset_of(self, event) -> str | None:
+        """Optional pinning hook; adapters without it do not pin event rulesets."""
+        hook = getattr(self.implementation, "ruleset_of", None)
+        return hook(event) if hook is not None else None
 
     @property
     def state_version(self) -> str | None:
@@ -81,23 +96,71 @@ class Adapter:
         return RunState.resume(self.implementation, coverage, stream, summary)
 
 
-ADAPTERS: dict[str, Adapter] = {}
-for name, entry in CATALOG["adapters"].items():
-    ADAPTERS[name] = Adapter(
-        name=name,
-        label=entry["label"],
-        module=entry["module"],
-        schema_path=ROOT / entry["schema"],
-        fixtures_path=ROOT / entry["fixtures"],
-        rulesets=tuple(entry["rulesets"]),
-        status=entry["status"],
-        **entry["templates"],
-        filter_fields=tuple(
-            FilterField(**{**field, "choices": tuple(tuple(choice) for choice in field["choices"])})
-            for field in entry["filters"]
-        ),
-        labels=tuple(entry["labels"]),
-    )
+def configured_registries():
+    # The standalone validator only depends on jsonschema, not Django.
+    try:
+        from django.conf import settings
+    except ImportError:
+        return []
+    return getattr(settings, "PLAYTESTS_ADAPTER_REGISTRIES", []) if settings.configured else []
+
+
+def registry_documents(sources):
+    if not isinstance(sources, (list, tuple)) or any(not isinstance(source, str) for source in sources):
+        raise ValueError("PLAYTESTS_ADAPTER_REGISTRIES must be a list of registry paths or modules.")
+    yield ROOT, CATALOG
+    for source in sources:
+        path = Path(source)
+        if not path.is_file():
+            module = import_module(source)
+            if not module.__file__:
+                raise ValueError(f"Registry module {source!r} has no resource directory.")
+            path = Path(module.__file__).resolve().parent / module.REGISTRY_PATH
+        path = path.resolve()
+        catalog = json.loads(path.read_text(), object_pairs_hook=registry_keys)
+        if catalog.get("envelope_version") != CATALOG["envelope_version"]:
+            raise ValueError(f"Unsupported registry envelope version in {path}.")
+        yield path.parent, catalog
+
+
+def load_adapters(sources):
+    adapters: dict[str, Adapter] = {}
+    for root, catalog in registry_documents(sources):
+        for name, entry in catalog["adapters"].items():
+            if name in adapters:
+                raise ValueError(f"Duplicate adapter id: {name!r}.")
+            adapters[name] = Adapter(
+                name=name,
+                label=entry["label"],
+                module=entry["module"],
+                schema_path=root / entry["schema"],
+                fixtures_path=root / entry["fixtures"],
+                rulesets=tuple(entry["rulesets"]),
+                status=entry["status"],
+                **entry.get("templates", {}),
+                filter_fields=tuple(
+                    FilterField(**{**field, "choices": tuple(tuple(choice) for choice in field["choices"])})
+                    for field in entry.get("filters", [])
+                ),
+                labels=tuple(entry.get("labels", ("Observation", "Detail"))),
+            )
+    return adapters
+
+
+# Keep Django importable so manage.py check can report playtests.E011 instead of
+# an import traceback. WSGI calls validate_startup_config before serving requests.
+ADAPTERS = load_adapters([])
+try:
+    ADAPTERS.update(load_adapters(configured_registries()))
+except (ValueError, TypeError, KeyError, OSError, ImportError, AttributeError):
+    pass
+
+
+def configure_registries(sources):
+    """Load trusted operator-supplied resources atomically (also used by offline tools)."""
+    adapters = load_adapters(sources)
+    ADAPTERS.clear()
+    ADAPTERS.update(adapters)
 
 
 def descriptor(name):

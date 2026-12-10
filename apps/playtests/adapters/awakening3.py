@@ -11,6 +11,7 @@ from .history import record
 
 SUMMARY_VERSION = "awakening-3:3"
 TEMPLATE_LIBRARY = awakening.TEMPLATE_LIBRARY
+ruleset_of = awakening.ruleset_of
 RESPONSES = ("counter", "scatter", "silence", "ignored")
 THREATS = ("investigation", "raid", "occult")
 

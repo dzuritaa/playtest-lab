@@ -10,6 +10,15 @@ SUMMARY_VERSION = "awakening-1:3"
 TEMPLATE_LIBRARY = "apps.playtests.adapters.awakening_tags"
 
 
+def ruleset_of(event):
+    if event.get("type") not in ("run_started", "capture_started"):
+        return None
+    data = event.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("ruleset"), str):
+        raise ContractViolation("missing_ruleset")
+    return data["ruleset"]
+
+
 def validate_batch(value):
     ids, sequences = set(), set()
     previous = None
@@ -199,7 +208,7 @@ def check_fixtures(manifest, folder, validate_file):
     case("comment-without-id", lambda x: x.update(comment={"text": "example"}))
     for name, raw in mutations:
         try:
-            validate_bytes(raw)
+            validate_bytes(raw, allow_retired=True)
         except (ValueError, RecursionError):
             continue
         raise AssertionError(f"Invalid input accepted: {name}")
