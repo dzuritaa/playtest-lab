@@ -3,7 +3,7 @@
 [![CI](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Status: Public Beta (v0.9.0-beta)** — Standalone, MIT-licensed telemetry contract and private review server extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg). Validated on two live games (*The Awakening of Cthulhu* and *Lane Heroes*). Engine SDK packages are out of scope for now — see [Roadmap](#roadmap).
+> **Status: Development (0.10.0.dev0)** — Standalone, MIT-licensed telemetry contract and private review server extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg). Validated on two live games (*The Awakening of Cthulhu* and *Lane Heroes*). Engine SDK packages are out of scope for now — see [Roadmap](#roadmap).
 
 **Playtest Lab** is a **consent-first, self-hostable game playtesting telemetry protocol and review server** built for independent studios, game-development schools, and community game jams.
 
@@ -22,8 +22,8 @@
 | **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`adapters_builtin/registry.json`), limits (`limits.json`), 97 valid batches and an executable rejection corpus across 7 adapters, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`) in the separate `adapters_builtin` package. |
-| **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
-| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
+| **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
+| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
 ## Quickstart
 

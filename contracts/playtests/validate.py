@@ -19,6 +19,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parents[1]))
 try:
+    from jsonschema import Draft202012Validator
+    from jsonschema.exceptions import SchemaError, ValidationError
+
     from apps.playtests.contract import LIMITS, compact, validate_bytes
 except ImportError:
     print("Run with: uv run --script contracts/playtests/validate.py --self-test", file=sys.stderr)
@@ -78,7 +81,38 @@ def check_stream(adapter, key, batches):
     return len(runs)
 
 
+def check_response_contract():
+    receipt = json.loads((ROOT / "v1/receipt.schema.json").read_text())
+    assert receipt["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    Draft202012Validator.check_schema(receipt)
+    assert receipt["properties"]["accepted_events"]["maximum"] == LIMITS["max_events_per_batch"]
+    errors = json.loads((ROOT / "v1/errors.json").read_text())
+    Draft202012Validator(
+        {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+            "additionalProperties": {
+                "type": "object",
+                "required": ["statuses", "action", "retry_after"],
+                "additionalProperties": False,
+                "properties": {
+                    "statuses": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": True,
+                        "items": {"type": "integer", "minimum": 400, "maximum": 599},
+                    },
+                    "action": {"enum": ["retry", "split", "stop"]},
+                    "retry_after": {"type": "boolean"},
+                },
+            },
+        }
+    ).validate(errors)
+
+
 def self_test():
+    check_response_contract()
     assert not any(
         key.startswith(("requests_", "max_project_")) or key in {"page_size", "max_page_size", "cohort_limit"}
         for key in LIMITS
@@ -164,7 +198,7 @@ def main():
     if args.self_test:
         try:
             results.append({"input": "self-test", "valid": True, **self_test()})
-        except (AssertionError, ValueError, OSError) as exc:
+        except (AssertionError, ValueError, OSError, SchemaError, ValidationError) as exc:
             results.append({"input": "self-test", "valid": False, "error": str(exc)})
     for path in args.paths:
         try:

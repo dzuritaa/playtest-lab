@@ -2,9 +2,8 @@
 # Place a reverse proxy (see deploy/nginx.conf) in front of 127.0.0.1:8000 for TLS,
 # per-client-IP rate limiting, and 64 KB ingestion body caps.
 #
-# Non-Docker hosts: schedule hourly retention purge, bounded cursor summary rebuilds and readiness checks:
-#   15 * * * * cd /srv/playtest-lab && p=0; while [ $p -lt 20 ]; do p=$((p+1)); rc=0; .venv/bin/python manage.py purge_playtests --apply || rc=$?; [ $rc -eq 0 ] && break; [ $rc -eq 3 ] && continue; echo "WARNING: purge_playtests failed (exit=$rc, pass=$p/20)" >&2; exit 1; done && .venv/bin/python manage.py playtest_status --check
-#   20 * * * * cd /srv/playtest-lab && a=0; p=0; while [ $p -lt 20 ]; do p=$((p+1)); out=$(.venv/bin/python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$a") || { rc=$?; echo "WARNING: rebuild_playtest_summaries failed (exit=$rc, pass=$p/20)" >&2; exit 1; }; a=$(OUT="$out" .venv/bin/python -c 'import json,os; d=json.loads(os.environ["OUT"]); na=d.get("next_after"); print("" if (na is None or d.get("complete") is True) else na)') || { rc=$?; echo "WARNING: rebuild_playtest_summaries output parse failed (exit=$rc, pass=$p/20)" >&2; exit 1; }; [ -z "$a" ] && exit 0; done; echo "WARNING: rebuild_playtest_summaries incomplete after 20 passes (next_after=$a)" >&2; exit 1
+# Non-Docker hosts: schedule hourly bounded maintenance and readiness checks:
+#   15 * * * * cd /srv/playtest-lab && .venv/bin/python manage.py playtest_maintenance --once
 
 x-app-env: &app-env
   DJANGO_ENV: production
@@ -17,8 +16,8 @@ x-app-env: &app-env
   DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-true}
   DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-true}
   DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-31536000}
-  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-true}
-  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-true}
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-false}
+  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-false}
   DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER-HTTP_X_FORWARDED_PROTO,https}
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
   DATABASE_URL: postgres://${POSTGRES_USER:-playtest}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}@db:5432/${POSTGRES_DB:-playtest_lab}
@@ -54,7 +53,7 @@ services:
       retries: 10
 
   migrate:
-    image: playtest-lab:local
+    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
     build: .
     restart: "no"
     depends_on:
@@ -70,7 +69,7 @@ services:
     command: ["python", "manage.py", "migrate", "--noinput"]
 
   web:
-    image: playtest-lab:local
+    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -96,7 +95,7 @@ services:
       retries: 3
 
   maintenance:
-    image: playtest-lab:local
+    image: playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -112,6 +111,8 @@ services:
       PURGE_BATCH_SIZE: ${PURGE_BATCH_SIZE:-1}
       PURGE_TIME_BUDGET: ${PURGE_TIME_BUDGET:-15}
       PURGE_MAX_PASSES: ${PURGE_MAX_PASSES:-20}
+      SUMMARY_LIMIT: ${SUMMARY_LIMIT:-100}
+      SUMMARY_TIME_BUDGET: ${SUMMARY_TIME_BUDGET:-15}
       SUMMARY_MAX_PASSES: ${SUMMARY_MAX_PASSES:-20}
     healthcheck:
       test: ["CMD", "python", "manage.py", "playtest_status", "--check"]
@@ -119,66 +120,7 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 3
-    command:
-      - sh
-      - -c
-      - |
-        set -u
-        trap 'exit 0' TERM INT
-        interval="$${MAINTENANCE_INTERVAL_SECONDS:-3600}"
-        max_passes="$${PURGE_MAX_PASSES:-20}"
-        summary_max_passes="$${SUMMARY_MAX_PASSES:-20}"
-        while true; do
-          attempt=0
-          while [ "$$attempt" -lt "$$max_passes" ]; do
-            attempt=$$((attempt + 1))
-            rc=0
-            python manage.py purge_playtests --apply \
-              --limit "$${PURGE_LIMIT:-25}" \
-              --batch-size "$${PURGE_BATCH_SIZE:-1}" \
-              --time-budget "$${PURGE_TIME_BUDGET:-15}" || rc=$$?
-            if [ "$$rc" -eq 0 ]; then
-              break
-            elif [ "$$rc" -eq 3 ]; then
-              sleep 1 &
-              wait "$$!"
-              continue
-            fi
-            echo "WARNING: purge_playtests failed (exit=$$rc, pass=$$attempt/$$max_passes)" >&2
-            sleep 2 &
-            wait "$$!"
-          done
-          after=0
-          attempt=0
-          while [ "$$attempt" -lt "$$summary_max_passes" ]; do
-            attempt=$$((attempt + 1))
-            rc=0
-            result=$$(python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$$after") || rc=$$?
-            if [ "$$rc" -eq 0 ]; then
-              echo "$$result"
-              parse_rc=0
-              next_after=$$(OUT="$$result" python -c 'import json,os,sys; d=json.loads(os.environ["OUT"]); na=d.get("next_after"); sys.exit(0) if (na is None or d.get("complete") is True) else (print(na), sys.exit(2))') || parse_rc=$$?
-              if [ "$$parse_rc" -eq 0 ]; then
-                break
-              elif [ "$$parse_rc" -eq 2 ]; then
-                after="$$next_after"
-              else
-                echo "WARNING: rebuild_playtest_summaries output parse failed (exit=$$parse_rc, pass=$$attempt/$$summary_max_passes)" >&2
-              fi
-            else
-              echo "WARNING: rebuild_playtest_summaries failed (exit=$$rc, pass=$$attempt/$$summary_max_passes)" >&2
-            fi
-            sleep 2 &
-            wait "$$!"
-          done
-          rc=0
-          python manage.py playtest_status --check || rc=$$?
-          if [ "$$rc" -ne 0 ]; then
-            echo "WARNING: playtest_status --check failed (exit=$$rc)" >&2
-          fi
-          sleep "$$interval" &
-          wait "$$!"
-        done
+    command: ["python", "manage.py", "playtest_maintenance", "--loop"]
 
 volumes:
   pgdata:

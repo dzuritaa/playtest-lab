@@ -175,6 +175,7 @@ def project(request, project_id):
             return HttpResponseBadRequest(_("Invalid round."))
         round_ = get_object_or_404(rounds, pk=destination)
         return redirect("playtests:review_round", project_id=lab.pk, round_id=round_.pk)
+    page = page_of(rounds.order_by("-created_at", "-pk"), request.GET.get("page"))
     return draw(
         request,
         "playtests/project.html",
@@ -182,7 +183,9 @@ def project(request, project_id):
             "lab": lab,
             "builds": lab.builds.all(),
             "selected_build": selected,
-            "rounds": rounds.order_by("-created_at"),
+            "rounds": page,
+            "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
+            "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
             "operator": is_operator(request.user),
         },
     )

@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Private pages send a strict `Content-Security-Policy`; custom templates with inline scripts or styles must move them to static files.
 
 ### Added
+- Shared `playtest_maintenance --once`/`--loop` command for Compose and cron: bounded purge/rebuild passes, cursor continuation, failure backoff, retention readiness and graceful signal shutdown.
+- Machine-readable receipt schema and error/action catalog, checked by the offline self-test and HTTP receiver regression tests without changing the self-test output.
 - Optional per-project rate, reserved-share, burst and budget overrides in operator admin; server policy defaults now live outside the wire contract and may rise or fall within validated safety bounds (`0008`).
 - Registry-level `django_app` installs external/built-in template apps and locale directories without settings edits; E011 rejects invalid assets and summary-version collisions across different modules.
 - Versioned public `adapter_api` facade and `AdapterModule` Protocol; E011 and WSGI eagerly validate modules, schemas, fixture manifests, template libraries and template paths.
@@ -42,6 +44,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, Dependabot config, and Ruff `PIE`/`RET` rules.
 
 ### Changed
+- HSTS subdomain coverage and preload now default to false and require explicit operator opt-in; CI enables both for deployment checks. Compose supports `PLAYTEST_LAB_IMAGE_TAG` (default `local`).
+- Nginx protects private/probe paths with or without trailing slashes and applies ingestion limits/log suppression to the whole `/api/playtests` prefix.
+- Project round listings are paginated while preserving the build filter. Ingestion and retention share calendar-month expiry arithmetic with existing import names preserved.
+- Development/support status now matches `0.10.0.dev0`; operations document shared admission/traffic rows, per-process cohort caching and external adapter locale ownership.
 - Bumped package version in `pyproject.toml` to `0.10.0.dev0` to distinguish unreleased changes from `0.9.0-beta`.
 - `purge_playtests --apply` now uses distinct exit codes (`0` complete, `3` progressing backlog, `1` hard failure/stalled); Compose `maintenance` and documented host cron/restore loops continue cleanly on `3` and alert only on failures.
 - PostgreSQL connections default to `CONN_MAX_AGE=60` with `CONN_HEALTH_CHECKS=True` plus web-side `lock_timeout=2000ms` and `statement_timeout=10000ms` (`DJANGO_CONN_MAX_AGE`, `DJANGO_DB_LOCK_TIMEOUT_MS`, `DJANGO_DB_STATEMENT_TIMEOUT_MS`), mapping lock timeouts (`LockNotAvailable`) to HTTP `503 Retry-After`.

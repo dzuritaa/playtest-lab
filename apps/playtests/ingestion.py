@@ -6,9 +6,7 @@ last statement. Maintenance (purge, rebuild, reconcile, import) takes the projec
 row FOR UPDATE first, so it never overlaps a batch of the same project.
 """
 
-import calendar
 from dataclasses import dataclass
-from datetime import timezone as datetime_timezone
 import json
 
 from django.db import IntegrityError, connection, transaction
@@ -20,7 +18,7 @@ from .adapters.state import StateMismatch
 from .collection import collection_error
 from .comments import redact
 from .contract import InvalidJSON, compact, depth, validate_bytes
-from .contract_limits import LIMITS
+from .contract_limits import six_months_after as six_months_after
 from .erasure_keys import tester_erasure_hash
 from .errors import ContractViolation, IngestionError
 from .models import (
@@ -79,14 +77,6 @@ def load_batch(raw, *, allow_retired=False):
         if code in ("Duplicate", "Non-finite", "json_too_deep"):
             raise IngestionError("invalid_json", 400) from None
         raise IngestionError("unsupported_version" if code == "unsupported_version" else "schema_invalid") from None
-
-
-def six_months_after(value):
-    value = value.astimezone(datetime_timezone.utc)
-    month_index = value.year * 12 + value.month - 1 + LIMITS["retention_calendar_months"]
-    year, month_zero = divmod(month_index, 12)
-    month = month_zero + 1
-    return value.replace(year=year, month=month, day=min(value.day, calendar.monthrange(year, month)[1]))
 
 
 def check_collection(round_, project, now, origin):

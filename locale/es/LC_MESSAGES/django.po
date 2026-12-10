@@ -1808,3 +1808,16 @@ msgstr "No disponible"
 
 msgid "ingestion policy overrides"
 msgstr "ajustes de la política de ingesta"
+
+msgid "Apply bounded purge and summary passes, then check retention readiness. Defaults to --once."
+msgstr "Ejecuta pasadas acotadas de purga y resúmenes y comprueba la retención. Usa --once de forma predeterminada."
+
+msgid "Run one maintenance cycle (default)."
+msgstr "Ejecuta un ciclo de mantenimiento (predeterminado)."
+
+msgid "Repeat cycles until SIGTERM or SIGINT."
+msgstr "Repite los ciclos hasta recibir SIGTERM o SIGINT."
+
+#, python-format
+msgid "Default: %(env)s or %(default)s."
+msgstr "Valor predeterminado: %(env)s o %(default)s."

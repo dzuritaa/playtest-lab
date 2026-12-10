@@ -1,5 +1,7 @@
 # Upgrading The Awakening from gtc-web
 
+Machine-readable response contracts: [`v1/receipt.schema.json`](../contracts/playtests/v1/receipt.schema.json) describes the `201`/`200` receipt body, including UTC `Z` expiry; [`v1/errors.json`](../contracts/playtests/v1/errors.json) maps API error codes to allowed HTTP `statuses`, client `action` (`retry`, `split`, `stop`) and whether `Retry-After` is expected. The catalog includes Nginx storage errors (`502`/`503`/`504`) and starter adapter conflicts. External adapters that introduce new conflict codes must document their extensions; invalid/too-large adapter failures still map to `schema_invalid`/`payload_too_large`. Split oversized batches; quarantine a single oversized event rather than retrying it forever.
+
 *The Awakening of Cthulhu* is live on itch.io and sends playtest telemetry to the private GTC website (`gtc-web`, apps `playtests` and `alumni`). This guide moves collection to a standalone Playtest Lab without changing `gtc-web` and without re-issuing the IDs baked into the shipped build. The client change is the endpoint URL only.
 
 Do not run `migrate` against a restored `gtc-web` database. Its `playtests` history (`0001`–`0013`) and its `alumni` app do not match this repository. Configuration and data move through a read-only export and the `import_playtest_config` command.

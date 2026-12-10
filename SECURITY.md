@@ -6,7 +6,8 @@ Playtest Lab is a privacy-focused telemetry and review server. We treat security
 
 | Version | Supported |
 |---|---|
-| `0.9.x-beta` (`main`) | Yes |
+| `0.10.0.dev0` / `main` | Yes (development) |
+| `0.9.0-beta` | Yes |
 | Older snapshots / `gtc-web` extraction precursors | No |
 
 ## Reporting a Vulnerability

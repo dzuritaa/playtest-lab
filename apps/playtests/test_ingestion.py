@@ -13,8 +13,9 @@ from django.db import DatabaseError, close_old_connections, connection, connecti
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from jsonschema import Draft202012Validator, FormatChecker
 
-from .errors import IngestionError
+from .errors import ContractViolation, IngestionError
 from .ingestion import six_months_after
 from .models import (
     PlaytestBudget,
@@ -38,6 +39,48 @@ ENDPOINT = "/api/playtests/v1/batches/"
 
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PLAYTESTS_ALLOWED_ORIGINS=[ORIGIN])
 class ReceiverTests(LabFixture):
+    receipt_schema = json.loads((FIXTURES.parent / "receipt.schema.json").read_text())
+    errors_catalog = json.loads((FIXTURES.parent / "errors.json").read_text())
+
+    def assert_response_contract(self, response):
+        if response.status_code in (200, 201):
+            Draft202012Validator(self.receipt_schema, format_checker=FormatChecker()).validate(response.json())
+            self.assertTrue(response.json()["run_expires_at"].endswith("Z"))
+        else:
+            body = response.json()
+            self.assertEqual(set(body), {"error"})
+            contract = self.errors_catalog[body["error"]]
+            self.assertIn(response.status_code, contract["statuses"])
+            self.assertEqual("Retry-After" in response, contract["retry_after"])
+            if contract["retry_after"]:
+                self.assertGreater(int(response["Retry-After"]), 0)
+
+    def test_receipts_and_every_error_code_follow_response_contract(self):
+        first = self.post()
+        self.assertEqual(first.status_code, 201)
+        retry = self.post()
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json(), first.json())
+        # Inject domain/storage failures at the receiver boundary to exercise its
+        # HTTP serialization for every code, including optional starter conflicts.
+        for code, contract in self.errors_catalog.items():
+            with self.subTest(code=code):
+                status = 503 if code == "storage_unavailable" else contract["statuses"][0]
+                if code == "storage_unavailable":
+                    error = DatabaseError("private SQL")
+                elif code in ("content_conflict", "session_conflict", "clock_reversal"):
+                    error = ContractViolation(code, "conflict")
+                elif code == "schema_invalid":
+                    error = ContractViolation("adapter_private_reason", "invalid")
+                elif code == "payload_too_large":
+                    error = ContractViolation("event_too_large", "too_large")
+                else:
+                    error = IngestionError(code, status, 30 if contract["retry_after"] else None)
+                with patch("apps.playtests.receiver.load_batch", side_effect=error):
+                    response = self.post()
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response.json(), {"error": code})
+
     def setUp(self):
         self.round.closes_at = timezone.now() + timedelta(days=2)
         self.round.browser_origin = ORIGIN
@@ -54,9 +97,11 @@ class ReceiverTests(LabFixture):
         return value
 
     def post(self, payload=None, **headers):
-        return self.client.post(
+        response = self.client.post(
             ENDPOINT, json.dumps(payload or self.payload()), content_type="application/json", **headers
         )
+        self.assert_response_contract(response)
+        return response
 
     def test_confirmed_receipt_means_events_are_persisted(self):
         response = self.post(HTTP_ORIGIN=ORIGIN)

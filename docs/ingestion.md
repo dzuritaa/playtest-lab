@@ -1,5 +1,7 @@
 # Ingestion internals
 
+Machine-readable response contracts: [`v1/receipt.schema.json`](../contracts/playtests/v1/receipt.schema.json) describes the `201`/`200` receipt body, including UTC `Z` expiry; [`v1/errors.json`](../contracts/playtests/v1/errors.json) maps API error codes to allowed HTTP `statuses`, client `action` (`retry`, `split`, `stop`) and whether `Retry-After` is expected. The catalog includes Nginx storage errors (`502`/`503`/`504`) and starter adapter conflicts. External adapters that introduce new conflict codes must document their extensions; invalid/too-large adapter failures still map to `schema_invalid`/`payload_too_large`. Split oversized batches; quarantine a single oversized event rather than retrying it forever.
+
 How `POST /api/playtests/v1/batches/` turns one batch into stored events, a receipt and an updated run summary, and how that work stays correct under concurrency. Code: `apps/playtests/receiver.py` (HTTP edge), `apps/playtests/ingestion.py` (transaction), `apps/playtests/replay.py` (canonical hashing, full replay and derived-state persistence shared with rebuild and import), `apps/playtests/adapters/state.py` (resumable state).
 
 ## Guarantees
@@ -112,6 +114,10 @@ The project window is charged first. Its first `requests_reserved_per_project_pe
 With identical project policies, for P projects the conservative maximum admitted per minute is `min(P * requests_per_project_per_minute, requests_global_per_minute + P * requests_reserved_per_project_per_minute)`: by default `min(120P, 1200 + 6P)`. With overrides, use `min(sum(project_rates), global_rate + sum(project_reservations))`. A project may spend its own reservation on abusive traffic; the reserve cannot protect that project's players from another sender targeting the same public collection. Edge controls and the DB connection/time limits remain necessary.
 
 `receive_batch()` returns `Accepted(receipt, created, new_payload_bytes)`, so the HTTP layer records only newly stored payload bytes without modifying the receipt model instance.
+
+## Instance-wide serialization points
+
+Two rows serialize admitted traffic across projects: `PlaytestRateWindow(pk="global")` is locked while charging the global admission window, and the current-hour `PlaytestTrafficHour` row receives an atomic metrics update for each admitted response. These are short instance-wide writes outside the ingestion transaction. Per-run locking therefore does not imply unlimited cross-project write concurrency. The per-project `PlaytestBudget` row also serializes the final conditional quota charge within a project; measure contention at all three points when sizing workers or raising limits.
 
 ## Budget accounting
 
