@@ -1,13 +1,12 @@
 """Unchanged Awakening v1 semantics, isolated from the shared receiver."""
 
-from ..contract_limits import CLOCK_PARTS, LIMITS, compact
-from ..errors import ContractViolation
+from apps.playtests.adapter_api import CLOCK_PARTS, LIMITS, ContractViolation, StreamFold, compact
+
 from .awakening_reporting import RunSummary as RunSummary
 from .awakening_reporting import summarize_cohort as summarize_cohort
-from .state import StreamFold
 
 SUMMARY_VERSION = "awakening-1:3"
-TEMPLATE_LIBRARY = "apps.playtests.adapters.awakening_tags"
+TEMPLATE_LIBRARY = "adapters_builtin.awakening_tags"
 
 
 def ruleset_of(event):
@@ -175,7 +174,7 @@ def check_fixtures(manifest, folder, validate_file):
         return None
     from copy import deepcopy
 
-    from ..contract import validate_bytes
+    from apps.playtests.adapter_api import validate_bytes
 
     original = validate_file(folder / "new-run.json")
     mutations = []

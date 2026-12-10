@@ -1,8 +1,6 @@
 """Executable ping adapter template; copy with contracts/playtests/starter/."""
 
-from ..contract_limits import CLOCK_PARTS, LIMITS, compact
-from ..errors import ContractViolation
-from .state import StreamFold
+from apps.playtests.adapter_api import CLOCK_PARTS, LIMITS, ContractViolation, StreamFold, compact
 
 SUMMARY_VERSION = "starter-1:1"
 

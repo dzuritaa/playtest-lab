@@ -11,8 +11,9 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening5 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening5 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
@@ -142,7 +143,7 @@ class Awakening5ContractTests(SimpleTestCase):
         self.assertEqual(summarize_cohort([])["talent_yields"], [])
         for report, cohort in ((reports[0], False), (result, True)):
             html = render_to_string(
-                "playtests/adapters/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
+                "adapters_builtin/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
             )
             for text in ("Capstones invoked", "Halted rite", "Yield per talent", "world_forgets"):
                 self.assertIn(text, html)

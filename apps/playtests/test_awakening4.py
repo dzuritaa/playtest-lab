@@ -11,8 +11,9 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening4 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening4 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
@@ -61,7 +62,7 @@ class Awakening4ContractTests(SimpleTestCase):
             self.assertEqual(sum(row["offering"] for row in result["threats"]), 1)
             self.assertEqual(sum(row["ignored"] for row in result["threats"]), 0)
             self.assertEqual(sum(row["resolved"] for row in result["threats"]), 1)
-            html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result})
+            html = render_to_string("adapters_builtin/awakening/_awakening3.html", {"telemetry": result})
             self.assertIn("Offerings", html)
         # Older schemas must continue rejecting the new response.
         batch["adapter"] = "awakening-3"
@@ -135,7 +136,7 @@ class Awakening4ContractTests(SimpleTestCase):
             ],
         )
         self.assertEqual((report["bury_count"], report["restore_count"], report["cornered_count"]), (1, 1, 1))
-        html = render_to_string("playtests/adapters/awakening/_awakening4.html", {"telemetry": report, "cohort": True})
+        html = render_to_string("adapters_builtin/awakening/_awakening4.html", {"telemetry": report, "cohort": True})
         self.assertIn("Unused slots in annual snapshots", html)
         self.assertIn("Harbinger", html)
         self.assertEqual(summarize_cohort([])["branches"][0]["count"], 0)

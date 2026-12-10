@@ -19,11 +19,11 @@
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 199 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`adapters_builtin/registry.json`), limits (`limits.json`), 97 valid batches & 220 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
-| **Pluggable Adapter Core** | `apps/playtests/adapters/` | Registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`). |
+| **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`) in the separate `adapters_builtin` package. |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
-| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, audited `purge_playtest_telemetry`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
+| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
 ## Quickstart
 
@@ -35,10 +35,10 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 7 registered adapters against 97 valid batches, 199 rejected/adversarial cases, and 26 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
+Checks all 7 registered adapters against 97 valid batches, 220 rejected/adversarial cases, and 26 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 199, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 220, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Run checks, tests, and local development server
@@ -97,7 +97,7 @@ Reverse Proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
        │
        ▼
 Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
-  ├─ Shared v1 Envelope + Adapter Registry (contracts/playtests/registry.json)
+  ├─ Shared v1 Envelope + Adapter Registry (adapters_builtin/registry.json + external registries)
   ├─ Transactional Ingestion (idempotent receipts, comment redaction, 409 conflicts)
   ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / operator, EN/ES)
   └─ Scheduled Retention Purge (6-month expiry + /readyz/ heartbeat check)

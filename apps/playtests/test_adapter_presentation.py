@@ -17,8 +17,8 @@ VALIDATOR = Path(__file__).resolve().parents[2] / "contracts/playtests/validate.
 
 class AdapterTemplateLibraryTests(SimpleTestCase):
     def test_registered_adapters_contribute_their_filters_and_core_holds_no_game_library(self):
-        self.assertIn("apps__playtests__adapters__laneheroes_tags__lane_event_label", register.filters)
-        self.assertIn("apps__playtests__adapters__awakening_tags__event_title", register.filters)
+        self.assertIn("adapters_builtin__laneheroes_tags__lane_event_label", register.filters)
+        self.assertIn("adapters_builtin__awakening_tags__event_title", register.filters)
         core = Path(__file__).resolve().parent / "templatetags"
         self.assertEqual(
             sorted(path.name for path in core.glob("*.py")), ["__init__.py", "adapter_tags.py", "playtest_tags.py"]

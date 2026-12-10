@@ -16,7 +16,7 @@ import polib
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCALE_DIR = REPO_ROOT / "locale"
 sys.path.insert(0, str(REPO_ROOT))
-SCAN_DIRS = ("apps", "config", "templates")
+SCAN_DIRS = ("apps", "config", "templates", "adapters_builtin")
 GETTEXT_NAMES = {
     "_",
     "gettext",

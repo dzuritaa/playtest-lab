@@ -42,11 +42,15 @@ def observed_summary(run):
 
 
 def up_to_date():
-    """Runs whose stored summary matches their adapter's current SUMMARY_VERSION."""
-    valid = Q()
-    for name in ADAPTERS:
-        valid |= Q(round__build__adapter=name, summary_version=get_adapter(name).SUMMARY_VERSION) & ~Q(summary={})
-    return valid
+    """Runs whose stored summary_version matches a registered adapter's current version.
+
+    Single-table predicate over indexed ``summary_version``, ``expires_at``, and
+    ``rebuild_failed_at`` columns (backed by ``playtest_run_summary_active`` and
+    ``playtest_run_summary_failed``): no table joins and no JSON comparisons. Any
+    adapter ``SUMMARY_VERSION`` bump automatically marks older runs pending.
+    """
+    versions = sorted({get_adapter(name).SUMMARY_VERSION for name in ADAPTERS})
+    return Q(summary_version__in=versions)
 
 
 def failed_rebuild():
@@ -114,7 +118,6 @@ def rebuild_one(pk):
             if not unchanged:
                 return "changed"
             replay_lib.store_replay(run, adapter, items, outcome)
-            PlaytestRun.objects.filter(failed_rebuild(), pk=pk).update(rebuild_failed_at=None, rebuild_error="")
         return "rebuilt"
     except DatabaseError:
         raise

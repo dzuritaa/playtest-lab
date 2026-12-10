@@ -1,29 +1,40 @@
 """Audited operator purge of a round, run or tester before expiry."""
 
+from datetime import timedelta
 from io import StringIO
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
-from django.test import override_settings
+from django.db import DatabaseError, connection
+from django.db.models.query import QuerySet
+from django.test import TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.core.models import MaintenanceHeartbeat
+from apps.registry.models import Project, Studio
 
 from .ingestion import receive_batch
 from .models import (
     PlaytestBudget,
     PlaytestDecision,
+    PlaytestErasure,
     PlaytestOperatorPurge,
+    PlaytestProject,
+    PlaytestRound,
     PlaytestRun,
     PlaytestTester,
 )
-from .retention import PurgeRefused, operator_purge
+from .retention import PurgeRefused, apply_erasures, export_erasures, operator_purge, purge, tester_erasure_hash
 from .test_ingestion import FIXTURES
-from .tests import LabFixture
+from .tests import LabFixture, create_build
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
 
@@ -46,7 +57,7 @@ class OperatorPurgeTests(LabFixture):
             build_id=str(self.build.pk),
             comment={"comment_id": str(uuid.uuid4()), "text": "Fake run from a flooding script."},
         )
-        self.receipt, _ = receive_batch(self.body)
+        self.receipt = receive_batch(self.body).receipt
         self.run = self.receipt.run
         self.note = PlaytestDecision.objects.create(
             round=self.round,
@@ -63,7 +74,7 @@ class OperatorPurgeTests(LabFixture):
         body.pop("comment")
         if tester_id:
             body["tester_id"] = tester_id
-        return receive_batch(body)[0].run
+        return receive_batch(body).receipt.run
 
     def test_dry_run_is_default_and_writes_nothing(self):
         with CaptureQueriesContext(connection) as captured:
@@ -195,3 +206,198 @@ class OperatorPurgeTests(LabFixture):
         )
         self.assertEqual(json.loads(output.getvalue())["deleted_runs"], 1)
         self.assertEqual(PlaytestOperatorPurge.objects.get().reason, "player_request")
+
+    def test_tester_purge_writes_hash_only_erasure_ledger_and_survives_simulated_restore(self):
+        tester_uuid = uuid.UUID(self.body["tester_id"])
+        expected_hash = tester_erasure_hash(self.round.pk, tester_uuid)
+        other_run = self.another_run(tester_id=str(uuid.uuid4()))
+
+        result = operator_purge(reason="player_request", tester_id=tester_uuid, operator=self.operator, apply=True)
+        self.assertEqual((result["deleted_runs"], result["erasure_entries"]), (1, 1))
+        entry = PlaytestErasure.objects.get()
+        self.assertEqual(
+            (entry.round_id, entry.tester_hash, entry.reason), (self.round.pk, expected_hash, "player_request")
+        )
+        self.assertGreaterEqual(entry.expires_at, self.run.expires_at)
+
+        with TemporaryDirectory() as folder:
+            ledger_path = Path(folder) / "erasures.json"
+            call_command("playtest_erasures", "export", "--output", str(ledger_path))
+            raw_export = ledger_path.read_text(encoding="utf-8")
+            self.assertNotIn(str(tester_uuid), raw_export)
+            self.assertIn(expected_hash, raw_export)
+
+            # Simulate restoring an older backup taken before the erasure: ledger absent, purged run back.
+            PlaytestErasure.objects.all().delete()
+            restored_body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
+            restored_run = receive_batch(restored_body).receipt.run
+            self.assertTrue(PlaytestRun.objects.filter(pk=restored_run.pk).exists())
+
+            # Dry-run writes nothing.
+            dry_out = StringIO()
+            call_command("playtest_erasures", "apply", "--input", str(ledger_path), "--dry-run", stdout=dry_out)
+            dry = json.loads(dry_out.getvalue())
+            self.assertEqual((dry["mode"], dry["would_import_entries"], dry["would_delete_runs"]), ("dry_run", 1, 1))
+            self.assertFalse(PlaytestErasure.objects.exists())
+            self.assertTrue(PlaytestRun.objects.filter(pk=restored_run.pk).exists())
+
+            # Apply imports ledger and physically deletes the restored run, preserving other testers.
+            apply_out = StringIO()
+            call_command("playtest_erasures", "apply", "--input", str(ledger_path), stdout=apply_out)
+            applied = json.loads(apply_out.getvalue())
+            self.assertTrue(applied["complete"])
+            self.assertEqual((applied["imported_entries"], applied["deleted_runs"]), (1, 1))
+            self.assertFalse(PlaytestRun.objects.filter(pk=restored_run.pk).exists())
+            self.assertFalse(PlaytestTester.objects.filter(client_id=tester_uuid).exists())
+            self.assertTrue(PlaytestRun.objects.filter(pk=other_run.pk).exists())
+            self.assertTrue(PlaytestErasure.objects.filter(round=self.round, tester_hash=expected_hash).exists())
+
+    def test_scheduled_purge_reapplies_erasure_ledger_and_expires_old_entries(self):
+        tester_uuid = uuid.UUID(self.body["tester_id"])
+        operator_purge(reason="player_request", tester_id=tester_uuid, operator=self.operator, apply=True)
+        entry = PlaytestErasure.objects.get()
+
+        # Re-insert an unexpired run for the erased tester (e.g. restored row or late re-upload).
+        reinserted = receive_batch(
+            {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
+        ).receipt.run
+        self.assertGreater(reinserted.expires_at, timezone.now())
+
+        # Scheduled purge deletes the unexpired erased run without touching unrelated runs.
+        other_run = self.another_run(tester_id=str(uuid.uuid4()))
+        step = purge(apply=True, now=timezone.now())
+        self.assertTrue(step["complete"])
+        self.assertEqual((step["erasure_runs_deleted"], step["erasure_runs_remaining"]), (1, 0))
+        self.assertFalse(PlaytestRun.objects.filter(pk=reinserted.pk).exists())
+        self.assertTrue(PlaytestRun.objects.filter(pk=other_run.pk).exists())
+        self.assertTrue(PlaytestErasure.objects.filter(pk=entry.pk).exists())
+
+        # Once the ledger entry expires, scheduled purge removes it too.
+        expired_step = purge(apply=True, now=entry.expires_at + timedelta(seconds=1))
+        self.assertEqual(expired_step["deleted_erasures"], 1)
+        self.assertFalse(PlaytestErasure.objects.exists())
+
+    def test_erasure_ledger_cli_rejects_invalid_payloads(self):
+        with TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.json"
+            bad.write_text('{"format": "wrong", "version": 1, "entries": []}', encoding="utf-8")
+            with self.assertRaises(CommandError):
+                call_command("playtest_erasures", "apply", "--input", str(bad))
+            bad.write_text("{not-json", encoding="utf-8")
+            with self.assertRaises(CommandError):
+                call_command("playtest_erasures", "apply", "--input", str(bad))
+        self.assertEqual(export_erasures()["entries"], [])
+        self.assertEqual(apply_erasures(apply=False)["selected_runs"], 0)
+
+
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+class OperatorPurgeAtomicityTests(TransactionTestCase):
+    """Verify per-group atomicity between deletion, budget release, erasure ledger, and audit update."""
+
+    def setUp(self):
+        user_model = get_user_model()
+        self.operator = user_model.objects.create_user(username="op-atomic", password="x", is_staff=True)
+        self.operator.user_permissions.add(Permission.objects.get(codename="manage_playtests"))
+        studio = Studio.objects.create(name="Atomic Studio", slug="atomic-studio")
+        project = Project.objects.create(studio=studio, title="Atomic Game", slug="atomic-game")
+        self.lab = PlaytestProject.objects.create(project=project, is_enabled=True)
+        self.build = create_build(project=self.lab, label="Build 1", source_revision="rev-1")
+        now = timezone.now()
+        self.round = PlaytestRound.objects.create(
+            build=self.build,
+            label="Round 1",
+            question="Atomic?",
+            opened_at=now - timedelta(days=1),
+            closes_at=now + timedelta(days=5),
+            collection_paused=False,
+        )
+        self.body = json.loads((FIXTURES / "new-run.json").read_text())
+        self.body.update(
+            collection_id=str(self.round.collection_id),
+            round_id=str(self.round.pk),
+            build_id=str(self.build.pk),
+        )
+
+    def ingest_run(self, *, with_comment=False):
+        body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
+        if with_comment:
+            body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "Synthetic note."}
+        else:
+            body.pop("comment", None)
+        return receive_batch(body).receipt.run
+
+    def test_audit_write_failure_rolls_back_run_deletion_budget_and_erasure_ledger(self):
+        run = self.ingest_run(with_comment=True)
+        budget_before = PlaytestBudget.objects.get(project=self.lab)
+        retained_before = (budget_before.retained_events, budget_before.retained_bytes)
+        real_update = QuerySet.update
+
+        def fail_audit_update(qs, **kwargs):
+            if qs.model is PlaytestOperatorPurge and "deleted_runs" in kwargs:
+                raise DatabaseError("injected audit failure")
+            return real_update(qs, **kwargs)
+
+        with patch.object(QuerySet, "update", fail_audit_update), self.assertRaises(PurgeRefused) as refused:
+            operator_purge(
+                reason="player_request",
+                tester_id=uuid.UUID(self.body["tester_id"]),
+                operator=self.operator,
+                apply=True,
+            )
+        self.assertEqual(refused.exception.code, "purge_batch_failed")
+        self.assertEqual(refused.exception.result["deleted_runs"], 0)
+        # Deletion, budget release, erasure ledger write, and audit increment all rolled back together.
+        self.assertTrue(PlaytestRun.objects.filter(pk=run.pk).exists())
+        self.assertFalse(PlaytestErasure.objects.exists())
+        budget_after = PlaytestBudget.objects.get(project=self.lab)
+        self.assertEqual((budget_after.retained_events, budget_after.retained_bytes), retained_before)
+        audit = PlaytestOperatorPurge.objects.get()
+        self.assertEqual(
+            (audit.deleted_runs, audit.deleted_events, audit.deleted_comments, audit.released_bytes), (0, 0, 0, 0)
+        )
+        self.assertIsNone(audit.completed_at)
+
+    def test_later_group_failure_keeps_earlier_committed_group_and_exact_audit_totals(self):
+        first = self.ingest_run(with_comment=True)
+        budget_after_first = PlaytestBudget.objects.get(project=self.lab)
+        first_retained = (budget_after_first.retained_events, budget_after_first.retained_bytes)
+        second = self.ingest_run(with_comment=False)
+        budget_after_both = PlaytestBudget.objects.get(project=self.lab)
+        second_only = (
+            budget_after_both.retained_events - first_retained[0],
+            budget_after_both.retained_bytes - first_retained[1],
+        )
+        self.round.revoke()
+        real_update = QuerySet.update
+        audit_updates = 0
+
+        def fail_second_audit_update(qs, **kwargs):
+            nonlocal audit_updates
+            if qs.model is PlaytestOperatorPurge and "deleted_runs" in kwargs:
+                audit_updates += 1
+                if audit_updates == 2:
+                    raise DatabaseError("injected second group failure")
+            return real_update(qs, **kwargs)
+
+        with patch.object(QuerySet, "update", fail_second_audit_update), self.assertRaises(PurgeRefused) as refused:
+            operator_purge(
+                reason="fabricated_data",
+                round_id=self.round.pk,
+                operator=self.operator,
+                apply=True,
+                batch_size=1,
+            )
+        self.assertEqual(refused.exception.code, "purge_batch_failed")
+        # Group 1 committed and stays deleted; group 2 rolled back completely.
+        self.assertFalse(PlaytestRun.objects.filter(pk=first.pk).exists())
+        self.assertTrue(PlaytestRun.objects.filter(pk=second.pk).exists())
+        budget_now = PlaytestBudget.objects.get(project=self.lab)
+        self.assertEqual((budget_now.retained_events, budget_now.retained_bytes), second_only)
+        audit = PlaytestOperatorPurge.objects.get()
+        self.assertEqual(
+            (audit.deleted_runs, audit.deleted_events, audit.deleted_comments, audit.released_bytes),
+            (1, first_retained[0], 1, first_retained[1]),
+        )
+        self.assertEqual(refused.exception.result["deleted_runs"], 1)
+        self.assertEqual(refused.exception.result["released_bytes"], first_retained[1])
+        self.assertIsNone(audit.completed_at)

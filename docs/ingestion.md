@@ -5,7 +5,7 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
 ## Guarantees
 
 - **All or nothing.** Events, the optional comment, the derived summary, the stream state, the receipt and the budget charge commit in one transaction. A `201` or `200` means the events are stored.
-- **Idempotent receipts.** The same `batch_id` with the same content returns the original receipt with `200`. Different content under a stored `batch_id`, or a stored event ID/sequence with different content, returns `409 content_conflict` and changes nothing.
+- **Idempotent receipts.** The same `batch_id` with the same content returns the original receipt with `200`. Matching receipts remain available at all four daily/retained quota ceilings without a new charge. Schema, origin, collection lifecycle, expiry and rate checks still apply. Different content under a stored `batch_id`, or a stored event ID/sequence with different content, returns `409 content_conflict` and changes nothing.
 - **Summary equals a full replay, or is explicitly pending.** After every accepted batch, `PlaytestRun.summary` and `has_gaps` are exactly what validating and summarizing all stored events of the run in sequence order would produce, except when the batch needed a replay of more than `MAX_INLINE_REPLAY_EVENTS` stored events. Then the summary is marked pending and `rebuild_playtest_summaries` restores it (see [Bounded replay](#bounded-replay)). `apps/playtests/test_ingestion_incremental.py` checks equivalence over random in-order, gap-filling, shuffled and repeated batch sequences for every adapter, and the deferred path on a 20,000-event run.
 - **Quotas never overshoot.** Per-run, per-session, per-comment and project budget limits hold under concurrent batches.
 
@@ -15,7 +15,7 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
 
 1. Method, `PLAYTESTS_COLLECTION_ENABLED`, exact `Origin` allowlist, preflight.
 2. Media type and body size; strict JSON; envelope and adapter schema; within-batch invariants (`validate_batch`).
-3. Collection lookup by `collection_id` (`404` when unknown), then collection eligibility, round origin and `check_identity()` before any rate charge. A read of the project budget rejects an exhausted current-day or retained event/byte quota before charging any rate window. An old daily quota does not block a new UTC day. This unlocked snapshot is an early rejection only; the conditional budget charge under the transaction remains authoritative under concurrency. Eligible traffic consumes the per-project bucket (120/min by default), then the global circuit breaker (1200/min), then the per-run bucket with burst. The global ceiling must remain greater than the project ceiling. A round with `require_browser_origin=True` rejects a missing `Origin` with `403 origin_denied`; it must have a configured exact HTTPS `browser_origin`. The default is off for native/non-browser engines. A supplied origin must always match the allowlist and the round. These checks repeat under lock. The collection identifier is public in shipped builds, not a secret; see the threat model.
+3. Collection lookup by `collection_id` (`404` when unknown), then collection eligibility, round origin and `check_identity()` before any rate charge. A read of the project budget rejects exhausted current-day or retained event/byte quotas before charging rate windows, except a matching stored receipt; changed content under its batch ID remains `409`. An old daily quota does not block a new UTC day. This unlocked snapshot is an early rejection only; the conditional budget charge under the transaction remains authoritative under concurrency. Eligible traffic consumes the per-project bucket (120/min by default), then the global circuit breaker (1200/min, with the first six requests/min reserved per project even when the breaker is full), then the per-run bucket with burst. The global ceiling must remain greater than the project ceiling. A round with `require_browser_origin=True` rejects a missing `Origin` with `403 origin_denied`; it must have a configured exact HTTPS `browser_origin`. The default is off for native/non-browser engines. A supplied origin must always match the allowlist and the round. These checks repeat under lock. The collection identifier is public in shipped builds, not a secret; see the threat model.
 4. `receive_batch()`:
    1. Ensure the project's budget row exists. `PlaytestProject.save()` creates it; projects without one get it here, committed on its own before the batch transaction.
    2. Open the transaction; take the locks below; re-check the collection window (`collection_error`) and, in `check_identity()`, that `round_id`, `build_id` and `adapter` match the round and every non-None ruleset returned by `Adapter.ruleset_of(event)` equals the build's. Adapters without that optional hook do not pin event rulesets; see [the interface](adding-an-adapter.md#optional-ruleset-pinning).
@@ -91,7 +91,7 @@ Reviewers see the pending state: the run page shows "Summary rebuild pending", a
 
 Trade-off: events of a deferred batch are checked against the closed schema and within-batch invariants, but cross-batch stream invariants run at rebuild. If the stored stream breaks one, rebuild lists the run under `failed`, rolls back its derived-state changes and marks it failed for explicit retry; the events remain in the timeline and export. Only clients that hold the run's own `run_id` can write to it. Each deferred batch costs at most one indexed `COUNT`; together with the per-run rate (`requests_per_run_per_minute`), this bounds gap-fill amplification to O(batch) instead of O(run).
 
-Rebuild records permanent failures in `rebuild_failed_at` and `rebuild_error`, logs only the exception type, and skips those runs in scheduled passes. Status reports them as warnings; they do not fail readiness. After fixing the cause, run `rebuild_playtest_summaries --apply --retry-failed`; a successful replay clears the failure marker. Transient database errors remain eligible for a later scan. Carry the JSON `next_after` into `--after` until it is `null`, then begin a new scan from zero. A failed early run therefore cannot occupy every scheduled pass.
+Rebuild records permanent failures in `rebuild_failed_at` and `rebuild_error`, logs only the exception type, and skips those runs in scheduled passes. Status reports them as warnings; they do not fail readiness. After fixing the cause, run `rebuild_playtest_summaries --apply --retry-failed`; a successful replay or a valid summary write during ingestion clears the failure marker. Transient database errors remain eligible for a later scan. Carry the JSON `next_after` into `--after` until it is `null`, then begin a new scan from zero. A failed early run therefore cannot occupy every scheduled pass.
 
 Changing a `STATE_VERSION` without a `SUMMARY_VERSION` bump keeps current summaries; large active runs then go pending on their next batch and catch up on the next rebuild.
 
@@ -100,10 +100,18 @@ Changing a `STATE_VERSION` without a `SUMMARY_VERSION` bump keeps current summar
 Incremental support is optional and declared by the adapter module, so a new adapter works without it:
 
 - **Full-replay default:** `validate_stream(items, coverage) -> has_gaps` and `RunSummary(coverage)` with `add(session_id, event)` and `result()`. Every batch replays the run.
-- **Incremental:** additionally `StreamValidator`, a subclass of `adapters.state.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling the shared `StreamFold.feed(items)` after base invariant checks. Adapter-specific subclasses call their parent first, then check their own invariants. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
+- **Incremental:** additionally `StreamValidator`, a subclass of `adapter_api.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling the shared `StreamFold.feed(items)` after base invariant checks. Adapter-specific subclasses call their parent first, then check their own invariants. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
 - Bump the module's `STATE_VERSION` (default `1`) when a fold's attributes or their meaning change without a `SUMMARY_VERSION` change. Stale state is never wrong, only replayed once per run (inline, or by rebuild for runs above the replay bound).
 
 The registry exposes this through `Adapter.state_version` (`None` means full replay only), `Adapter.start_state(coverage)` and `Adapter.resume_state(coverage, stream, summary)`.
+
+## Fair global admission
+
+The project window is charged first. Its first `requests_reserved_per_project_per_minute` requests (default 6) are admitted even if the global window is full. They count toward the global counter while room remains; that counter never exceeds `requests_global_per_minute` (default 1200). Requests beyond the reservation require global room. Every request still passes its project and run ceilings, including receipt retries.
+
+For P projects, the conservative maximum admitted per minute is `min(P * requests_per_project_per_minute, requests_global_per_minute + P * requests_reserved_per_project_per_minute)`: by default `min(120P, 1200 + 6P)`. A project may spend its own reservation on abusive traffic; the reserve cannot protect that project's players from another sender targeting the same public collection. Edge controls and the DB connection/time limits remain necessary.
+
+`receive_batch()` returns `Accepted(receipt, created, new_payload_bytes)`, so the HTTP layer records only newly stored payload bytes without modifying the receipt model instance.
 
 ## Budget accounting
 
@@ -132,7 +140,7 @@ WHERE project_id = :project
 
 Under PostgreSQL `READ COMMITTED`, a concurrent writer of the row makes this statement wait and then re-evaluate the `WHERE` clause on the committed row, so the check and the increment are atomic. Zero rows updated means `429 quota_exceeded` with `Retry-After: 86400`.
 
-`import_playtest_config --include-runs` (`importer.py`) adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged. Imported events pass the same contract checks as ingestion (`load_batch` on one-event batches rebuilt with the run's IDs, then `check_identity`), are stored through `event_row()` with the same content hash, and each run is replayed by `replay_run()`; any rejection rolls back the whole import.
+`import_playtest_config --include-runs` (`importer.py`) adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged. Imported events pass the same contract checks as ingestion, with retired adapters explicitly allowed for historical runs (`load_batch(..., allow_retired=True)` on one-event batches rebuilt with the run's IDs, then `check_identity`), are stored through `event_row()` with the same content hash, and each run is replayed by `replay_run()`; any rejection rolls back the whole import.
 
 ## Bounded histories and review
 
@@ -146,7 +154,7 @@ Run pages fetch only one timeline page. Round pages load at most `cohort_limit` 
 
 - Payload: `max_body_bytes`, `max_event_bytes`, `max_events_per_batch`, `max_json_depth`, `max_clock_ms`, `max_comment_characters`.
 - Run quotas: `max_sequence` (maximum retained event count), `max_session_count`, `max_comments_per_run`, `max_receipts_per_run`.
-- Rate ceilings: `requests_global_per_minute`, `requests_per_project_per_minute`, `requests_per_run_per_minute`.
+- Rate ceilings: `requests_global_per_minute`, `requests_per_project_per_minute`, `requests_per_run_per_minute`, `requests_per_run_burst`, `requests_reserved_per_project_per_minute`.
 - Project quotas: `max_project_events_per_day`, `max_project_payload_bytes_per_day`, `max_project_retained_events`, `max_project_retained_payload_bytes`.
 - Review: `page_size`, `max_page_size`, `cohort_limit`; page size also respects `max_page_size`.
 

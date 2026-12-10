@@ -4,7 +4,14 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from .forms import BuildForm
-from .models import PlaytestBuild, PlaytestMembership, PlaytestOperatorPurge, PlaytestProject, PlaytestRound
+from .models import (
+    PlaytestBuild,
+    PlaytestErasure,
+    PlaytestMembership,
+    PlaytestOperatorPurge,
+    PlaytestProject,
+    PlaytestRound,
+)
 from .permissions import is_operator
 
 
@@ -145,6 +152,22 @@ class PlaytestOperatorPurgeAdmin(OperatorAdmin):
         "deleted_comments",
         "released_bytes",
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PlaytestErasure)
+class PlaytestErasureAdmin(OperatorAdmin):
+    """Read-only erasure ledger; written by tester-scoped operator purges and `playtest_erasures apply`."""
+
+    list_display = ("created_at", "round", "reason", "expires_at", "tester_hash")
+    list_filter = ("reason",)
+    list_select_related = ("round__build__project__project__studio",)
+    readonly_fields = ("created_at", "round", "tester_hash", "reason", "expires_at")
 
     def has_add_permission(self, request):
         return False

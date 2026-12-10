@@ -294,6 +294,42 @@ class ReceiverTests(LabFixture):
         self.assertEqual(PlaytestEvent.objects.count(), 0)
         self.assertEqual(PlaytestRun.objects.count(), 0)
 
+    def test_receipts_survive_all_four_exhausted_project_quotas(self):
+        original = self.post()
+        self.assertEqual(original.status_code, 201)
+        budget = PlaytestBudget.objects.get(project=self.lab)
+        for key, value in (
+            ("max_project_events_per_day", budget.daily_events),
+            ("max_project_payload_bytes_per_day", budget.daily_bytes),
+            ("max_project_retained_events", budget.retained_events),
+            ("max_project_retained_payload_bytes", budget.retained_bytes),
+        ):
+            with self.subTest(ceiling=key), self.settings(PLAYTESTS_INGESTION_LIMITS={key: value}):
+                PlaytestRateWindow.objects.all().delete()
+                self.assertEqual(self.post().json(), original.json())
+                self.assertEqual(self.post().status_code, 200)
+                changed = self.payload()
+                changed["comment"] = {"comment_id": str(uuid.uuid4()), "text": "changed batch"}
+                self.assertEqual(self.post(changed).status_code, 409)
+                new = self.payload()
+                new["batch_id"] = str(uuid.uuid4())
+                self.assertEqual(self.post(new).status_code, 429)
+        self.assertEqual((PlaytestReceipt.objects.count(), PlaytestEvent.objects.count()), (1, 5))
+        unchanged = PlaytestBudget.objects.get(project=self.lab)
+        self.assertEqual(
+            (unchanged.daily_events, unchanged.daily_bytes, unchanged.retained_events, unchanged.retained_bytes),
+            (budget.daily_events, budget.daily_bytes, budget.retained_events, budget.retained_bytes),
+        )
+
+    def test_valid_summary_write_clears_a_previous_rebuild_failure(self):
+        self.assertEqual(self.post().status_code, 201)
+        run = PlaytestRun.objects.get()
+        PlaytestRun.objects.filter(pk=run.pk).update(rebuild_failed_at=timezone.now(), rebuild_error="old failure")
+        body = self.payload("resumed-run.json")
+        self.assertEqual(self.post(body).status_code, 201)
+        run.refresh_from_db()
+        self.assertEqual((run.rebuild_failed_at, run.rebuild_error), (None, ""))
+
     def test_retained_bytes_quota_and_receipt_limit_are_enforced(self):
         with self.settings(PLAYTESTS_INGESTION_LIMITS={"max_project_retained_payload_bytes": 1}):
             self.assertEqual(self.post().status_code, 429)
@@ -389,6 +425,14 @@ class RateAndExpiryTests(TestCase):
         consume_rate("fixture", 12, burst=True, now=now + timedelta(seconds=59))
         self.assertEqual(PlaytestRateWindow.objects.get(pk="fixture").refilled_at, now + timedelta(seconds=60))
 
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"requests_per_run_burst": 2})
+    def test_operator_can_tighten_burst_capacity(self):
+        now = timezone.now()
+        consume_rate("tight-burst", 12, burst=True, now=now)
+        consume_rate("tight-burst", 12, burst=True, now=now)
+        with self.assertRaises(IngestionError):
+            consume_rate("tight-burst", 12, burst=True, now=now)
+
     def test_cleanup_is_bounded_and_preserves_live_keys(self):
         now = timezone.now()
         PlaytestRateWindow.objects.bulk_create(
@@ -441,6 +485,29 @@ class ReceiverConcurrencyTests(TransactionTestCase):
         self.body.update(
             collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
         )
+
+    def test_saturated_projects_cannot_take_another_projects_reservation(self):
+        from apps.registry.models import Project
+
+        from .policy import limits
+
+        configured = limits()
+        now = timezone.now()
+        for index in range(10):
+            project = Project.objects.create(
+                studio=self.lab.project.studio, title=f"Flooded {index}", slug=f"flooded-{index}"
+            )
+            lab = PlaytestProject.objects.create(project=project, is_enabled=True)
+            for _ in range(configured["requests_per_project_per_minute"]):
+                count = consume_rate(f"project:{lab.pk}", 120, now=now)
+                consume_rate("global", 1200, guaranteed=count <= 6, now=now)
+        self.assertEqual(PlaytestRateWindow.objects.get(pk="global").count, 1200)
+        client = Client()
+        for index in range(6):
+            response = client.post(ENDPOINT, json.dumps(self.body), content_type="application/json")
+            self.assertEqual(response.status_code, 201 if index == 0 else 200, response.content)
+        self.assertEqual(client.post(ENDPOINT, json.dumps(self.body), content_type="application/json").status_code, 429)
+        self.assertEqual(PlaytestRateWindow.objects.get(pk="global").count, 1200)
 
     def test_upload_deadline_is_rechecked_after_waiting_for_project_lock(self):
         from .ingestion import receive_batch
@@ -531,7 +598,9 @@ class ReceiverConcurrencyTests(TransactionTestCase):
 
     @override_settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 121})
     def test_global_rate_is_atomic_across_workers(self):
-        # One global slot left, above the default project ceiling of 120: only one request fits.
+        # This project has already spent its reservation; the shared overflow has one slot.
+        consume_rate(f"project:{self.lab.pk}", 120)
+        PlaytestRateWindow.objects.filter(pk=f"project:{self.lab.pk}").update(count=6)
         now = timezone.now()
         PlaytestRateWindow.objects.create(
             key="global", window_started_at=now, refilled_at=now, expires_at=now + timedelta(minutes=2), count=120

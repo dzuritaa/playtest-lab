@@ -7,24 +7,26 @@ Playtest Lab separates four independent version axes so games can evolve without
 | Axis | Where it lives | Current value(s) | When to bump |
 |---|---|---|---|
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
-| **Adapter version** (`adapter`) | `contracts/playtests/registry.json`, `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `awakening-1`..`6`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
+| **Adapter version** (`adapter`) | `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `awakening-1`..`6`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
 | **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `alignment-1`..`7`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
-| **Summary version** (`SUMMARY_VERSION`) | `apps/playtests/adapters/<module>.py` and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
+| **Summary version** (`SUMMARY_VERSION`) | `adapters_builtin/<module>.py` (or an external module) and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
 
 Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version invalidates resumable state. Ingestion replays small runs within its request budget and marks larger summaries pending a maintenance rebuild. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
+
+The Python adapter API is versioned separately by `apps.playtests.adapter_api.ADAPTER_API_VERSION` (currently `1`). Every registry entry declares `api_version`; unsupported versions fail startup as `playtests.E011`. This is a server plug-in compatibility boundary and changes no client fields or endpoint.
 
 ## Compatibility rules
 
 - **Closed schemas:** Every envelope and adapter schema sets `unevaluatedProperties: false` (or `additionalProperties: false`). Unknown fields are rejected with `422 schema_invalid`, never silently ignored.
 - **Strict JSON:** Duplicate keys, non-finite numbers (`NaN`, `Infinity`), invalid UTF-8 and lone surrogate strings (including object keys), bodies above `64 KiB`, and JSON depth above `12` are rejected before persistence.
-- **Build/adapter/ruleset pinning:** Each `PlaytestBuild` immutably binds one `adapter` and one `ruleset` permitted by that adapter in `contracts/playtests/registry.json`. A batch targeting a round whose build uses a different adapter is rejected with `404 collection_unavailable`; the adapter may expose `ruleset_of(event) -> str | None` to pin observed rulesets to the build. A mismatched returned ruleset is rejected with `422 unsupported_version`. The default (no hook, as in the starter) is no event-level ruleset pinning; build adapter and declared ruleset validation always apply. Awakening and Lane Heroes implement the hook for `run_started`/`capture_started`.
+- **Build/adapter/ruleset pinning:** Each `PlaytestBuild` immutably binds one `adapter` and one `ruleset` permitted by that adapter in its package registry. A batch targeting a round whose build uses a different adapter is rejected with `404 collection_unavailable`; the adapter may expose `ruleset_of(event) -> str | None` to pin observed rulesets to the build. A mismatched returned ruleset is rejected with `422 unsupported_version`. The default (no hook, as in the starter) is no event-level ruleset pinning; build adapter and declared ruleset validation always apply. Awakening and Lane Heroes implement the hook for `run_started`/`capture_started`.
 - **Wire compatibility:** Existing valid fixtures for every registered adapter must remain valid and retain their semantics. Removing an adapter is only permitted after all rounds using it have closed, their 7-day late upload windows have elapsed, and their 6-month retained runs have been purged.
 
 The built-in catalog can be extended with trusted operator-supplied registry paths or modules in `PLAYTESTS_ADAPTER_REGISTRIES`; duplicate adapter IDs fail startup. See [external registries](adding-an-adapter.md#external-registries). Registry additions do not change the wire envelope or its limits.
 
 ## Registry statuses and deprecation policy
 
-`contracts/playtests/registry.json` publishes the lifecycle status of every adapter. Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; live upload validation rejects retired adapters. Offline `validate_bytes(..., allow_retired=True)` is reserved for historical fixtures; `validate.py --self-test` uses this path for every historical batch and stream, so retirement preserves contract evidence. Ordinary CLI file validation and ingestion keep the rejecting default. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly. The import command uses the model's explicit `save(importing=True)` path to reconstruct historical builds:
+`adapters_builtin/registry.json` and external package registries publish adapter lifecycle statuses. The core `contracts/playtests/registry.json` retains envelope metadata and the legacy default. Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; live upload validation rejects retired adapters. `validate_bytes(..., allow_retired=True)` is reserved for historical fixtures and explicit imports of unexpired historical runs; `validate.py --self-test` uses this path for every historical batch and stream, so retirement preserves contract evidence. Ordinary CLI file validation and ingestion keep the rejecting default. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly. The import command uses the model's explicit `save(importing=True)` path to reconstruct historical builds:
 
 | Status | Meaning | New builds / rounds | Existing rounds & queued batches |
 |---|---|---|---|
@@ -34,7 +36,7 @@ The built-in catalog can be extended with trusted operator-supplied registry pat
 
 ### Current adapter catalog
 
-Matches [contracts/playtests/registry.json](../contracts/playtests/registry.json):
+Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
 
 | Adapter | Rulesets | Schema | Status |
 |---|---|---|---|

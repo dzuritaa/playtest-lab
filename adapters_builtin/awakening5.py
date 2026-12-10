@@ -3,7 +3,8 @@
 from collections import Counter, defaultdict
 from statistics import median
 
-from ..errors import ContractViolation
+from apps.playtests.adapter_api import ContractViolation
+
 from . import awakening4
 
 TEMPLATE_LIBRARY = awakening4.TEMPLATE_LIBRARY

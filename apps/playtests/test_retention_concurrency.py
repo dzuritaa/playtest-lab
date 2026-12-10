@@ -41,7 +41,7 @@ class RetentionConcurrencyTests(TransactionTestCase):
             batch_id=str(uuid.uuid4()),
         )
         with patch("apps.playtests.ingestion.timezone.now", return_value=past):
-            receipt, _ = receive_batch(body)
+            receipt = receive_batch(body).receipt
         return receipt.run
 
     def race(self, functions):

@@ -218,3 +218,56 @@ jobs:
       - name: Clean up smoke container
         if: always()
         run: docker rm -f playtest-ci-smoke || true
+
+  compose-stack:
+    name: Compose stack (PostgreSQL + migrate + web + maintenance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Start full Compose stack and verify migrate, /readyz/, and maintenance health
+        shell: bash
+        env:
+          COMPOSE_PROJECT_NAME: ptl-ci-stack
+          DJANGO_SECRET_KEY: "ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+          POSTGRES_PASSWORD: "ci-compose-postgres-password"
+          DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost"
+          PUBLIC_BASE_URL: "http://127.0.0.1:18001"
+          WEB_PORT: "18001"
+          PLAYTESTS_COLLECTION_ENABLED: "true"
+          DJANGO_SECURE_SSL_REDIRECT: "false"
+          DJANGO_SESSION_COOKIE_SECURE: "false"
+          DJANGO_CSRF_COOKIE_SECURE: "false"
+          DJANGO_SECURE_HSTS_SECONDS: "0"
+          DJANGO_SECURE_PROXY_SSL_HEADER: ""
+        run: |
+          set -euo pipefail
+          docker compose up -d --build
+          migrate_id="$(docker compose ps -a -q migrate)"
+          test -n "$migrate_id"
+          migrate_status="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$migrate_id")"
+          test "$migrate_status" = "exited 0"
+          web_id="$(docker compose ps -q web)"
+          maint_id="$(docker compose ps -q maintenance)"
+          web_health="starting"
+          maint_health="starting"
+          for _ in $(seq 1 45); do
+            web_health="$(docker inspect -f '{{.State.Health.Status}}' "$web_id" 2>/dev/null || echo starting)"
+            maint_health="$(docker inspect -f '{{.State.Health.Status}}' "$maint_id" 2>/dev/null || echo starting)"
+            if [ "$web_health" = "healthy" ] && [ "$maint_health" = "healthy" ]; then
+              body="$(curl -fsS http://127.0.0.1:18001/readyz/)"
+              echo "$body" | grep -q '"status": "ok"'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "web_health=$web_health maint_health=$maint_health" >&2
+          docker compose ps -a
+          docker compose logs
+          exit 1
+      - name: Tear down Compose stack
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: ptl-ci-stack
+          DJANGO_SECRET_KEY: "ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+          POSTGRES_PASSWORD: "ci-compose-postgres-password"
+        run: docker compose down -v --remove-orphans || true

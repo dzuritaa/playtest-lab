@@ -3,13 +3,10 @@
 from collections import Counter
 from statistics import median
 
-from ..contract_limits import CLOCK_PARTS, LIMITS, compact
-from ..errors import ContractViolation
-from .history import coverage, record
-from .state import StreamFold
+from apps.playtests.adapter_api import CLOCK_PARTS, LIMITS, ContractViolation, StreamFold, compact, coverage, record
 
 SUMMARY_VERSION = "laneheroes-1:3"
-TEMPLATE_LIBRARY = "apps.playtests.adapters.laneheroes_tags"
+TEMPLATE_LIBRARY = "adapters_builtin.laneheroes_tags"
 CLOCKS = ("elapsed_ms", *CLOCK_PARTS)
 PHASES = ("preparation", "battle")
 

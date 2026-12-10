@@ -1,5 +1,6 @@
 """Awakening upgrade path: a gtc-web dumpdata export keeps the IDs baked into shipped builds."""
 
+from dataclasses import replace
 from datetime import datetime
 from datetime import timezone as datetime_timezone
 from io import StringIO
@@ -14,6 +15,7 @@ from django.test import TestCase, override_settings
 
 from apps.registry.models import Project, Studio
 
+from .adapters import ADAPTERS
 from .contract import LIMITS, compact
 from .models import (
     PlaytestBudget,
@@ -127,6 +129,14 @@ class ImportPlaytestConfigTests(TestCase):
         self.assertEqual(response.json()["accepted_events"], 32)
         self.assertEqual(response["Access-Control-Allow-Origin"], ORIGIN)
         self.assertTrue(response.json()["run_expires_at"].endswith("Z"))
+
+    def test_retired_adapter_runs_can_be_imported_for_historical_review(self):
+        retired = replace(ADAPTERS["awakening-6"], status="retired")
+        with patch.dict(ADAPTERS, {"awakening-6": retired}):
+            self.run_import("--apply", "--include-runs")
+            self.assertTrue(PlaytestEvent.objects.exists())
+            self.assertTrue(PlaytestRun.objects.get().summary)
+            self.assertEqual(self.post(live_body(1)).status_code, 422)
 
     def test_reimport_is_a_no_op_even_after_local_operational_changes(self):
         self.run_import("--apply", "--include-runs")

@@ -15,6 +15,7 @@ from . import summaries
 from .models import (
     PlaytestBudget,
     PlaytestComment,
+    PlaytestErasure,
     PlaytestEvent,
     PlaytestProject,
     PlaytestRateWindow,
@@ -100,6 +101,7 @@ def postgres_relation_tables():
             PlaytestComment,
             PlaytestReceipt,
             PlaytestTester,
+            PlaytestErasure,
             PlaytestRateWindow,
             PlaytestTrafficHour,
         )

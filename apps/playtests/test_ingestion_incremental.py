@@ -173,7 +173,7 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
                                 batch = self.batch(run_envelope, round_, parts[index])
                                 expected_status = True
                             sent.append(batch)
-                            _, created = receive_batch(batch)
+                            created = receive_batch(batch).created
                             self.assertEqual(created, expected_status)
                             self.assert_matches_full_replay(PlaytestRun.objects.get(round=round_))
                     run = PlaytestRun.objects.get(round=round_)
@@ -403,7 +403,8 @@ class GapFillBoundTests(IncrementalTestCase):
             patch.object(ingestion, "replay", wraps=ingestion.replay) as replayed,
             CaptureQueriesContext(connection) as queries,
         ):
-            receipt, created = receive_batch(self.batch(envelope, round_, gap))
+            accepted = receive_batch(self.batch(envelope, round_, gap))
+            receipt, created = accepted.receipt, accepted.created
         self.assertTrue(created)
         self.assertEqual(receipt.accepted_events, 1)
         # Bounded: no stored payload is read and nothing is replayed in the request.

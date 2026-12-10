@@ -2,7 +2,7 @@
 
 import re
 
-from .contract import LIMITS
+from .contract_limits import LIMITS
 
 CONTACT = re.compile(
     r"https?://[^\s<>]+|www\.[^\s<>]+|"

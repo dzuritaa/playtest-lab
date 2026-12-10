@@ -27,4 +27,9 @@ def combined(paths):
     return library
 
 
-register = combined(adapter.template_library for adapter in ADAPTERS.values() if adapter.template_library)
+# Django discovers libraries before running system checks. Let E011 report a
+# broken trusted plug-in instead of crashing template-library discovery first.
+try:
+    register = combined(adapter.template_library for adapter in ADAPTERS.values() if adapter.template_library)
+except Exception:
+    register = template.Library()

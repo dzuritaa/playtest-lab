@@ -38,7 +38,7 @@ class RetentionTests(LabFixture):
             collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
         )
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first):
-            self.receipt, _ = receive_batch(self.body)
+            self.receipt = receive_batch(self.body).receipt
         self.run = self.receipt.run
 
     def test_expired_run_is_physically_removed(self):
@@ -121,7 +121,7 @@ class RetentionTests(LabFixture):
 
         body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first + timedelta(days=1)):
-            other, _ = receive_batch(body)
+            other = receive_batch(body).receipt
         before = PlaytestBudget.objects.get(project=self.lab).retained_bytes
         result = purge(apply=True, limit=1, now=self.deadline)
         self.assertEqual(result["deleted_runs"], 1)
@@ -234,18 +234,30 @@ class RetentionTests(LabFixture):
         call_command("purge_playtests", apply=True, stdout=StringIO())
         self.assertFalse(PlaytestRun.objects.exists())
 
-    def test_scheduled_limit_exits_nonzero_without_losing_progress(self):
+    def test_scheduled_limit_exits_3_when_progressing_and_1_on_failure(self):
         import uuid
 
         body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first):
             receive_batch(body)
         output = StringIO()
-        with self.assertRaises(CommandError):
+        with self.assertRaises(CommandError) as progressing:
             call_command("purge_playtests", apply=True, limit=1, stdout=output)
+        self.assertEqual(progressing.exception.returncode, 3)
         result = json.loads(output.getvalue())
         self.assertEqual(result["deleted_runs"], 1)
         self.assertEqual(result["expired_remaining"], 1)
+        self.assertTrue(result["progressing"])
+
+        # Hard failure (e.g. accounting mismatch) exits 1, distinct from progressing exit 3.
+        PlaytestBudget.objects.filter(project=self.lab).update(retained_bytes=0)
+        with self.assertRaises(CommandError) as failed:
+            call_command("purge_playtests", apply=True, limit=1, stdout=StringIO())
+        self.assertEqual(failed.exception.returncode, 1)
+
+        from .retention import reconcile
+
+        reconcile(self.lab.pk, apply=True)
         call_command("purge_playtests", apply=True, limit=1, stdout=StringIO())
         self.assertFalse(PlaytestRun.objects.exists())
 
@@ -256,7 +268,8 @@ class RetentionTests(LabFixture):
         )
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first + timedelta(days=1)):
             receive_batch(body)
-            prior, created = receive_batch(self.body)
+            accepted = receive_batch(self.body)
+            prior, created = accepted.receipt, accepted.created
         self.assertFalse(created)
         self.assertEqual(prior.run.expires_at, self.deadline)
         self.run.refresh_from_db()

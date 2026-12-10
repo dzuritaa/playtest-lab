@@ -335,7 +335,7 @@ class Importer:
             if comment is not None:
                 batch["comment"] = comment
             try:
-                batch = load_batch(compact(batch))
+                batch = load_batch(compact(batch), allow_retired=True)
                 check_identity(round_, batch)
             except (ContractViolation, IngestionError, TypeError, ValueError) as exc:
                 code = getattr(exc, "code", "schema_invalid")

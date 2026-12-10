@@ -11,8 +11,9 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening6 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening6 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
@@ -122,7 +123,7 @@ class Awakening6ContractTests(SimpleTestCase):
         self.assertEqual(summarize_cohort([])["talent_yields"], [])
         for report, cohort in ((reports[0], False), (result, True)):
             html = render_to_string(
-                "playtests/adapters/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
+                "adapters_builtin/awakening/_awakening5.html", {"telemetry": report, "cohort": cohort}
             )
             for text in ("Capstones invoked", "Halted rite", "Yield per talent", "world_forgets"):
                 self.assertIn(text, html)
@@ -162,7 +163,7 @@ class Awakening6ContractTests(SimpleTestCase):
         self.assertIsNone(empty_regions["madness_max"])
         self.assertEqual(empty_regions["madness_dread_approx"], 0)
         self.assertEqual(empty_regions["quickened_sites_max"], 0)
-        html = render_to_string("playtests/adapters/awakening/_awakening6.html", {"telemetry": empty})
+        html = render_to_string("adapters_builtin/awakening/_awakening6.html", {"telemetry": empty})
         self.assertIn("No data", html)
         self.assertNotIn("None", html)
 
@@ -208,7 +209,7 @@ class Awakening6ContractTests(SimpleTestCase):
     def test_madness_and_grace_render_in_run_and_cohort(self):
         for report, cohort in ((summary(), False), (summarize_cohort([{**summary(), "tester_id": "a"}]), True)):
             html = render_to_string(
-                "playtests/adapters/awakening/_awakening6.html", {"telemetry": report, "cohort": cohort}
+                "adapters_builtin/awakening/_awakening6.html", {"telemetry": report, "cohort": cohort}
             )
             for text in (
                 "Mean observed Madness",
@@ -220,9 +221,7 @@ class Awakening6ContractTests(SimpleTestCase):
             ):
                 self.assertIn(text, html)
         # Historical adapters never acquire v6 labels or fabricated values.
-        self.assertEqual(
-            render_to_string("playtests/adapters/awakening/_awakening6.html", {"telemetry": {}}).strip(), ""
-        )
+        self.assertEqual(render_to_string("adapters_builtin/awakening/_awakening6.html", {"telemetry": {}}).strip(), "")
 
     def test_duplicate_invocations_and_months_conflict_even_across_gaps(self):
         for kind in ("capstone_invoked", "rite_month"):

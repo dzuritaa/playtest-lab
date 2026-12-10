@@ -41,7 +41,7 @@ Two consequences drive the cutover:
 | `alumni.Studio` | `registry.Studio`, matched by `slug` | `slug`, `name`. Owner, members and public profile fields are not imported |
 | `alumni.Project` | `registry.Project`, matched by studio and `slug` | `slug`, `title` |
 | `playtests.PlaytestProject` | `PlaytestProject` | Primary key, `is_enabled`, `is_archived` |
-| `playtests.PlaytestBuild` | `PlaytestBuild` | Primary key (`build_id`), `label`, `source_revision`, `adapter`, `ruleset`, `release_notes`. The adapter and ruleset must exist in `contracts/playtests/registry.json` |
+| `playtests.PlaytestBuild` | `PlaytestBuild` | Primary key (`build_id`), `label`, `source_revision`, `adapter`, `ruleset`, `release_notes`. The adapter and ruleset must exist in `adapters_builtin/registry.json` (or a configured external registry) |
 | `playtests.PlaytestRound` | `PlaytestRound` | Primary key (`round_id`), `collection_id`, question, profile, `browser_origin`, open/close/revoke dates (`opened_at`, `closes_at`, `collection_revoked_at`). Created with **collection paused**; `comments_enabled` defaults to on. **Note:** the imported window and `upload_deadline` (`closes_at + 7 days`) carry over unchanged and remain immutable once open. |
 
 With `--include-runs`, for every run whose `expires_at` is still in the future:

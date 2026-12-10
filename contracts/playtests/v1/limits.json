@@ -29,5 +29,7 @@
   "requests_per_run_per_minute": 12,
   "max_receipts_per_run": 2000,
   "receipt_metadata_bytes": 256,
-  "cohort_limit": 1000
+  "cohort_limit": 1000,
+  "requests_reserved_per_project_per_minute": 6,
+  "requests_per_run_burst": 6
 }

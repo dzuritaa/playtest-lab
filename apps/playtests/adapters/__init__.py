@@ -40,6 +40,7 @@ class Adapter:
     fixtures_path: Path
     rulesets: tuple[str, ...]
     status: str = "active"
+    api_version: int = 1
     cohort_template: str = "playtests/adapters/generic/cohort.html"
     run_template: str = "playtests/adapters/generic/run.html"
     timeline_template: str = "playtests/adapters/generic/event.html"
@@ -109,7 +110,7 @@ def registry_documents(sources):
     if not isinstance(sources, (list, tuple)) or any(not isinstance(source, str) for source in sources):
         raise ValueError("PLAYTESTS_ADAPTER_REGISTRIES must be a list of registry paths or modules.")
     yield ROOT, CATALOG
-    for source in sources:
+    for source in ["adapters_builtin", *sources]:
         path = Path(source)
         if not path.is_file():
             module = import_module(source)
@@ -137,6 +138,7 @@ def load_adapters(sources):
                 fixtures_path=root / entry["fixtures"],
                 rulesets=tuple(entry["rulesets"]),
                 status=entry["status"],
+                api_version=entry["api_version"],
                 **entry.get("templates", {}),
                 filter_fields=tuple(
                     FilterField(**{**field, "choices": tuple(tuple(choice) for choice in field["choices"])})
@@ -152,7 +154,7 @@ def load_adapters(sources):
 ADAPTERS = load_adapters([])
 try:
     ADAPTERS.update(load_adapters(configured_registries()))
-except (ValueError, TypeError, KeyError, OSError, ImportError, AttributeError):
+except Exception:  # The system check reports broken trusted registry modules as E011.
     pass
 
 
@@ -171,3 +173,55 @@ def descriptor(name):
 
 def get_adapter(name):
     return descriptor(name).implementation
+
+
+def validate_adapters(adapters):
+    """Eagerly check trusted adapter resources before accepting any HTTP traffic."""
+    from django.template import Engine
+
+    from ..adapter_api import ADAPTER_API_VERSION, AdapterModule
+    from ..contract import validator_for
+    from ..templatetags.adapter_tags import combined
+
+    validator_for.cache_clear()
+    libraries = []
+    for adapter in adapters.values():
+        if type(adapter.api_version) is not int or adapter.api_version != ADAPTER_API_VERSION:
+            raise ValueError(f"Adapter {adapter.name!r} targets an unsupported adapter API version.")
+        implementation = adapter.implementation
+        if not isinstance(implementation, AdapterModule) or not isinstance(implementation.SUMMARY_VERSION, str):
+            raise ValueError(f"Adapter {adapter.name!r} does not implement AdapterModule.")
+        for name in ("validate_batch", "validate_stream", "RunSummary", "summarize_cohort"):
+            if not callable(getattr(implementation, name)):
+                raise ValueError(f"Adapter {adapter.name!r} has invalid {name}.")
+        if (
+            not implementation.SUMMARY_VERSION
+            or not adapter.rulesets
+            or any(not isinstance(rule, str) or not rule for rule in adapter.rulesets)
+        ):
+            raise ValueError(f"Adapter {adapter.name!r} needs a summary version and non-empty rulesets.")
+        summary = implementation.RunSummary("partial")
+        if not callable(getattr(summary, "add", None)) or not callable(getattr(summary, "result", None)):
+            raise ValueError(f"Adapter {adapter.name!r} has an invalid summary fold.")
+        for hook in ("ruleset_of", "StreamValidator"):
+            if hasattr(implementation, hook) and not callable(getattr(implementation, hook)):
+                raise ValueError(f"Adapter {adapter.name!r} has invalid {hook}.")
+        if hasattr(implementation, "StreamValidator"):
+            stream = implementation.StreamValidator("partial")
+            if not callable(getattr(stream, "feed", None)) or not callable(getattr(stream, "incomplete", None)):
+                raise ValueError(f"Adapter {adapter.name!r} has an invalid stream fold.")
+        validator_for(adapter.schema_path)
+        manifest = json.loads(adapter.fixtures_path.read_text(), object_pairs_hook=registry_keys)
+        if not isinstance(manifest, dict) or not (manifest.get("valid_batches") or manifest.get("valid_streams")):
+            raise ValueError(f"Adapter {adapter.name!r} needs an executable fixture manifest.")
+        if adapter.template_library:
+            libraries.append(adapter.template_library)
+    library = combined(libraries)
+    base = Engine.get_default()
+    # Check the candidate catalog rather than whichever registry was imported
+    # earlier. A separate engine also avoids cached templates hiding a bad edit.
+    engine = Engine(dirs=base.dirs, loaders=base.loaders, libraries=base.libraries, builtins=base.builtins)
+    engine.template_libraries["adapter_tags"] = library
+    for adapter in adapters.values():
+        for name in ("cohort_template", "run_template", "timeline_template", "row_template", "run_heading_template"):
+            engine.get_template(getattr(adapter, name))

@@ -12,8 +12,9 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening3 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening3 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
@@ -99,7 +100,7 @@ class Awakening3ContractTests(SimpleTestCase):
         self.assertEqual(result["awareness_curve"], [{"game_month": 12, "awareness": 35, "samples": 2}])
         self.assertEqual(result["speed_changes"], [{"previous": 0, "new": 2, "count": 2}])
         self.assertEqual(sum(t["ignored"] for t in result["threats"]), 2)
-        html = render_to_string("playtests/adapters/awakening/_awakening3.html", {"telemetry": result, "cohort": True})
+        html = render_to_string("adapters_builtin/awakening/_awakening3.html", {"telemetry": result, "cohort": True})
         self.assertIn('points="12,65.0000"', html)
         self.assertIn("Ignored", html)
         self.assertIn("Median", html)

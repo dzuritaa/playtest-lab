@@ -55,7 +55,7 @@ class RetiredContractTests(SimpleTestCase):
             AdapterResourceTests().test_every_registered_adapter_has_executable_contract_and_presentation()
 
     def test_adapter_start_hook_rejects_missing_ruleset_without_key_errors(self):
-        for name in json.loads((ROOT / "registry.json").read_text())["adapters"]:
+        for name in ADAPTERS:
             adapter = descriptor(name)
             for kind in ("run_started", "capture_started"):
                 with self.subTest(adapter=adapter.name, kind=kind), self.assertRaises(ContractViolation):
@@ -93,6 +93,7 @@ class ExternalRegistryTests(LabFixture):
             "adapters": {
                 "external-1": {
                     "label": "External game",
+                    "api_version": 1,
                     "module": "external_game",
                     "schema": "schema.json",
                     "fixtures": "manifest.json",
@@ -186,6 +187,80 @@ class ExternalRegistryTests(LabFixture):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue({"External game", "External greeting"} <= set(json.loads(result.stdout)))
 
+    def test_candidate_catalog_resolves_its_own_template_library(self):
+        (self.root / "external_tags.py").write_text(
+            "from django import template\nregister = template.Library()\n"
+            "@register.filter\ndef label(value):\n    return value\n"
+        )
+        self.addCleanup(lambda: sys.modules.pop("external_tags", None))
+        (self.root / "external_game.py").write_text(
+            'from apps.playtests.adapters.starter import *\nTEMPLATE_LIBRARY = "external_tags"\n'
+        )
+        (self.root / "external.html").write_text("{% load adapter_tags %}{{ report|external_tags__label }}")
+        self.catalog["adapters"]["external-1"]["templates"] = {"run_template": "external.html"}
+        self.path.write_text(json.dumps(self.catalog))
+        from django.conf import settings
+
+        templates = deepcopy(settings.TEMPLATES)
+        templates[0]["DIRS"] = [self.root, *templates[0]["DIRS"]]
+        with override_settings(TEMPLATES=templates, PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
+            self.assertEqual(check_adapter_registries(None), [])
+
+    def test_broken_adapter_resources_fail_checks_and_startup(self):
+        original = deepcopy(self.catalog)
+        changes: tuple[dict[str, Any], ...] = (
+            {"api_version": 99},
+            {"rulesets": []},
+            {"schema": "missing.json"},
+            {"fixtures": "missing.json"},
+            {"module": "missing_external_module"},
+            {"module": "json"},
+            {"templates": {"run_template": "missing.html"}},
+        )
+        for change in changes:
+            with self.subTest(change=change):
+                self.catalog = deepcopy(original)
+                self.catalog["adapters"]["external-1"].update(change)
+                self.path.write_text(json.dumps(self.catalog))
+                with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
+                    self.assertEqual(check_adapter_registries(None)[0].id, "playtests.E011")
+                    with self.assertRaisesRegex(ImproperlyConfigured, "playtests.E011"):
+                        validate_startup_config()
+        self.catalog = original
+        self.path.write_text(json.dumps(self.catalog))
+        for contents in (
+            'from apps.playtests.adapters.starter import *\nTEMPLATE_LIBRARY = "missing_library"\n',
+            "from apps.playtests.adapters.starter import *\nvalidate_stream = None\n",
+        ):
+            (self.root / "external_game.py").write_text(contents)
+            sys.modules.pop("external_game", None)
+            with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
+                self.assertEqual(check_adapter_registries(None)[0].id, "playtests.E011")
+                with self.assertRaisesRegex(ImproperlyConfigured, "playtests.E011"):
+                    validate_startup_config()
+            result = subprocess.run(
+                [sys.executable, str(REPO / "manage.py"), "check"],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "DJANGO_DEBUG": "true",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONPATH": str(self.root),
+                    "PLAYTESTS_ADAPTER_REGISTRIES": json.dumps([str(self.path)]),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("playtests.E011", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+        (self.root / "external_game.py").write_text("from apps.playtests.adapters.starter import *\n")
+        (self.root / "schema.json").write_text('{"type": "not-a-json-schema-type"}')
+        sys.modules.pop("external_game", None)
+        with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
+            self.assertEqual(check_adapter_registries(None)[0].id, "playtests.E011")
+
     def test_duplicate_ids_fail_loading_system_check_and_startup(self):
         self.catalog["adapters"]["awakening-1"] = self.catalog["adapters"].pop("external-1")
         self.path.write_text(json.dumps(self.catalog))
@@ -223,7 +298,7 @@ class ExternalRegistryTests(LabFixture):
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
 class MalformedStartHTTPTests(LabFixture):
     def test_malformed_first_events_are_422_before_rate_admission(self):
-        for name in json.loads((ROOT / "registry.json").read_text())["adapters"]:
+        for name in ADAPTERS:
             adapter = descriptor(name)
             folder = adapter.fixtures_path.parent
             manifest = json.loads(adapter.fixtures_path.read_text())

@@ -1,6 +1,7 @@
 """Tests for fail-closed settings, Gunicorn logging config, and app boundaries."""
 
 import ast
+from datetime import timedelta
 import importlib.util
 import json
 import os
@@ -8,19 +9,28 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
+import unittest
 
 from django.conf import settings
 from django.core.checks import Tags, run_checks
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, override_settings
+from django.db import connection
+from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from config.settings import (
     CONTENT_SECURITY_POLICY,
+    DEFAULT_DB_CONN_MAX_AGE,
+    DEFAULT_DB_LOCK_TIMEOUT_MS,
+    DEFAULT_DB_STATEMENT_TIMEOUT_MS,
     DEFAULT_MAINTENANCE_MAX_AGE_MINUTES,
+    configure_database,
     default_csrf_trusted_origins,
     parse_adapter_registries,
     parse_ingestion_limits,
+    parse_non_negative_int,
     parse_proxy_ssl_header,
     resolve_csrf_trusted_origins,
     resolve_maintenance_max_age,
@@ -66,13 +76,57 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertTrue(should_read_dotenv({"DJANGO_ENV": "development"}))
         self.assertTrue(should_read_dotenv({"DJANGO_DEBUG": "true"}))
 
-    def test_maintenance_max_age_defaults_nonzero_regardless_of_collection(self):
-        self.assertEqual(resolve_maintenance_max_age("", collection_enabled=True), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
-        self.assertEqual(resolve_maintenance_max_age("", collection_enabled=False), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
+    def test_maintenance_max_age_validation_and_defaults(self):
+        self.assertEqual(resolve_maintenance_max_age(""), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
+        self.assertEqual(resolve_maintenance_max_age(None), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
         self.assertGreater(DEFAULT_MAINTENANCE_MAX_AGE_MINUTES, 0)
-        self.assertEqual(resolve_maintenance_max_age("720", collection_enabled=True), 720)
-        self.assertEqual(resolve_maintenance_max_age("0", collection_enabled=True), 0)
-        self.assertEqual(resolve_maintenance_max_age("0", collection_enabled=False), 0)
+        self.assertEqual(resolve_maintenance_max_age("720"), 720)
+        self.assertEqual(resolve_maintenance_max_age("0"), 0)
+        for bad in ("-1", "-60", "abc", "1.5", True):
+            with self.subTest(bad=bad), self.assertRaises(ImproperlyConfigured):
+                resolve_maintenance_max_age(bad)
+        bad_env = _clean_env(
+            DJANGO_ENV="production",
+            DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+            DJANGO_ALLOWED_HOSTS="playtests.example.com",
+            PUBLIC_BASE_URL="https://playtests.example.com",
+            MAINTENANCE_MAX_AGE_MINUTES="-5",
+        )
+        result = subprocess.run(
+            [sys.executable, "manage.py", "check"],
+            cwd=REPO_ROOT,
+            env=bad_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ImproperlyConfigured", result.stderr)
+
+    def test_database_persistence_and_web_timeouts_configuration(self):
+        pg = configure_database(
+            {"ENGINE": "django.db.backends.postgresql", "NAME": "db", "OPTIONS": {"options": "-c timezone=UTC"}},
+            conn_max_age=DEFAULT_DB_CONN_MAX_AGE,
+            lock_timeout_ms=DEFAULT_DB_LOCK_TIMEOUT_MS,
+            statement_timeout_ms=DEFAULT_DB_STATEMENT_TIMEOUT_MS,
+        )
+        self.assertEqual(pg["CONN_MAX_AGE"], DEFAULT_DB_CONN_MAX_AGE)
+        self.assertTrue(pg["CONN_HEALTH_CHECKS"])
+        self.assertIn("-c timezone=UTC", pg["OPTIONS"]["options"])
+        self.assertIn(f"-c lock_timeout={DEFAULT_DB_LOCK_TIMEOUT_MS}", pg["OPTIONS"]["options"])
+        self.assertIn(f"-c statement_timeout={DEFAULT_DB_STATEMENT_TIMEOUT_MS}", pg["OPTIONS"]["options"])
+
+        sqlite = configure_database(
+            {"ENGINE": "django.db.backends.sqlite3", "NAME": "db.sqlite3"},
+            conn_max_age=60,
+            lock_timeout_ms=2000,
+            statement_timeout_ms=10000,
+        )
+        self.assertNotIn("CONN_MAX_AGE", sqlite)
+        self.assertNotIn("OPTIONS", sqlite)
+
+        for bad in ("-1", "invalid", "3.14"):
+            with self.subTest(bad=bad), self.assertRaises(ImproperlyConfigured):
+                parse_non_negative_int(bad, name="DJANGO_CONN_MAX_AGE", default=60)
 
     def test_proxy_ssl_header_csrf_and_ingestion_limits_parsing(self):
         self.assertIsNone(parse_proxy_ssl_header(""))
@@ -419,9 +473,22 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("exit 1", compose_yml)
         self.assertIn("trap 'exit 0' TERM INT", compose_yml)
         self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES:", compose_yml)
+        self.assertIn("GUNICORN_GRACEFUL_TIMEOUT:", compose_yml)
+        self.assertIn("GUNICORN_KEEPALIVE:", compose_yml)
+        self.assertIn("DJANGO_CONN_MAX_AGE:", compose_yml)
+        self.assertIn("disable: true", compose_yml)
+        self.assertIn('"playtest_status", "--check"', compose_yml)
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text()
+        self.assertNotIn("HEALTHCHECK", dockerfile)
+        dockerignore = (REPO_ROOT / ".dockerignore").read_text()
+        self.assertIn(".mypy_cache", dockerignore)
         deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
         self.assertIn("exit 1", deploy_readme)
         self.assertIn("--after", deploy_readme)
+        self.assertNotIn("until python manage.py purge_playtests", deploy_readme)
+        self.assertIn("reconcile_playtest_budget", deploy_readme)
+        self.assertIn("playtest_erasures export", deploy_readme)
+        self.assertIn("playtest_erasures apply", deploy_readme)
 
     def test_strict_content_security_policy_header_on_responses(self):
         for path, expected_status in (
@@ -532,6 +599,7 @@ class ImportLayeringContractTests(SimpleTestCase):
             [
                 REPO_ROOT / "apps" / "playtests" / "contract.py",
                 REPO_ROOT / "apps" / "playtests" / "contract_limits.py",
+                REPO_ROOT / "apps" / "playtests" / "adapter_api.py",
                 REPO_ROOT / "apps" / "playtests" / "errors.py",
             ],
             (
@@ -551,7 +619,8 @@ class ImportLayeringContractTests(SimpleTestCase):
 
     def test_adapters_never_import_django_http_views_or_orm(self):
         self._assert_no_forbidden(
-            sorted((REPO_ROOT / "apps" / "playtests" / "adapters").rglob("*.py")),
+            sorted((REPO_ROOT / "apps" / "playtests" / "adapters").rglob("*.py"))
+            + sorted((REPO_ROOT / "adapters_builtin").rglob("*.py")),
             (
                 "django.http",
                 "django.views",
@@ -587,13 +656,13 @@ class ImportLayeringContractTests(SimpleTestCase):
             [REPO_ROOT / "apps" / "playtests" / "reporting.py"],
             (
                 "django",
-                "apps.playtests.adapters.awakening",
-                "apps.playtests.adapters.awakening3",
-                "apps.playtests.adapters.awakening4",
-                "apps.playtests.adapters.awakening5",
-                "apps.playtests.adapters.awakening6",
-                "apps.playtests.adapters.awakening_reporting",
-                "apps.playtests.adapters.laneheroes",
+                "adapters_builtin.awakening",
+                "adapters_builtin.awakening3",
+                "adapters_builtin.awakening4",
+                "adapters_builtin.awakening5",
+                "adapters_builtin.awakening6",
+                "adapters_builtin.awakening_reporting",
+                "adapters_builtin.laneheroes",
                 "apps.playtests.adapters.starter",
             ),
         )
@@ -706,22 +775,53 @@ class MaintenanceLoopTests(SimpleTestCase):
                     expected_afters,
                 )
 
-    def test_maintenance_loop_logs_command_name_and_exit_code_on_failures(self):
+    def test_maintenance_loop_treats_exit_3_as_progressing_and_logs_real_failures(self):
         script = self._compose_maintenance_script()
         with TemporaryDirectory() as folder:
             root = Path(folder)
             runner = root / "python"
+            log = root / "purge_calls.txt"
             runner.write_text(
                 f"#!{sys.executable}\n"
-                "import os, sys\n"
+                "import os, pathlib, sys\n"
                 "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
-                "codes = {'purge_playtests': 3, 'rebuild_playtest_summaries': 4, 'playtest_status': 5}\n"
-                "sys.exit(codes[sys.argv[2]])\n"
+                "cmd = sys.argv[2]\n"
+                "if cmd == 'purge_playtests':\n"
+                "    log = pathlib.Path(os.environ['PURGE_LOG'])\n"
+                "    n = int(log.read_text()) + 1 if log.exists() else 1\n"
+                "    log.write_text(str(n))\n"
+                "    sys.exit(3 if n < 3 else 0)\n"
+                'print(\'{"next_after": null, "complete": true}\')\n'
             )
             runner.chmod(0o755)
             sleeper = root / "sleep"
             sleeper.write_text("#!/bin/sh\nexit 0\n")
             sleeper.chmod(0o755)
+            ok = subprocess.run(
+                ["sh", "-c", script],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={
+                    **os.environ,
+                    "PATH": f"{root}:{os.environ['PATH']}",
+                    "PURGE_LOG": str(log),
+                    "PURGE_MAX_PASSES": "5",
+                    "SUMMARY_MAX_PASSES": "1",
+                },
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(log.read_text(), "3")
+            self.assertNotIn("purge_playtests failed", ok.stderr)
+
+            runner.write_text(
+                f"#!{sys.executable}\n"
+                "import os, sys\n"
+                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+                "codes = {'purge_playtests': 1, 'rebuild_playtest_summaries': 4, 'playtest_status': 5}\n"
+                "sys.exit(codes[sys.argv[2]])\n"
+            )
+            runner.chmod(0o755)
             result = subprocess.run(
                 ["sh", "-c", script],
                 capture_output=True,
@@ -735,17 +835,18 @@ class MaintenanceLoopTests(SimpleTestCase):
                 },
             )
             self.assertEqual(result.returncode, 0)
-            self.assertIn("purge_playtests failed (exit=3", result.stderr)
+            self.assertIn("purge_playtests failed (exit=1", result.stderr)
             self.assertIn("rebuild_playtest_summaries failed (exit=4", result.stderr)
             self.assertIn("playtest_status --check failed (exit=5)", result.stderr)
 
-    def test_cron_rebuild_snippet_carries_next_after_and_logs_failures(self):
+    def test_cron_purge_and_rebuild_snippets_handle_exit_codes_and_cursors(self):
         deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
         cron_block = deploy_readme.split("```cron\n", 1)[1].split("\n```", 1)[0]
         cron_lines = [line.strip() for line in cron_block.splitlines() if line.strip()]
         self.assertEqual(len(cron_lines), 2)
         for line in cron_lines:
             self.assertNotIn("%", line, "Raw '%' in crontab lines breaks cron execution.")
+        purge_cmd = cron_lines[0].split("cd /srv/playtest-lab && ", 1)[1]
         rebuild_cmd = cron_lines[1].split("cd /srv/playtest-lab && ", 1)[1]
 
         with TemporaryDirectory() as folder:
@@ -753,6 +854,42 @@ class MaintenanceLoopTests(SimpleTestCase):
             venv_bin = root / ".venv" / "bin"
             venv_bin.mkdir(parents=True)
             runner = venv_bin / "python"
+            # Test cron purge loop: exit 3 continues silently until 0, exit 1 alerts and exits 1.
+            runner.write_text(
+                f"#!{sys.executable}\n"
+                "import os, pathlib, sys\n"
+                "if sys.argv[2] == 'playtest_status': sys.exit(0)\n"
+                "if os.environ.get('FORCE_EXIT'): sys.exit(int(os.environ['FORCE_EXIT']))\n"
+                "log = pathlib.Path(os.environ['PURGE_LOG'])\n"
+                "n = int(log.read_text()) + 1 if log.exists() else 1\n"
+                "log.write_text(str(n))\n"
+                "sys.exit(3 if n < 3 else 0)\n"
+            )
+            runner.chmod(0o755)
+            purge_log = root / "purge_count.txt"
+            purge_ok = subprocess.run(
+                ["sh", "-c", purge_cmd],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={**os.environ, "PURGE_LOG": str(purge_log)},
+            )
+            self.assertEqual(purge_ok.returncode, 0, purge_ok.stderr)
+            self.assertEqual(purge_log.read_text(), "3")
+            self.assertNotIn("purge_playtests failed", purge_ok.stderr)
+
+            purge_fail = subprocess.run(
+                ["sh", "-c", purge_cmd],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={**os.environ, "FORCE_EXIT": "1"},
+            )
+            self.assertEqual(purge_fail.returncode, 1)
+            self.assertIn("purge_playtests failed (exit=1", purge_fail.stderr)
+
             runner.write_text(
                 f"#!{sys.executable}\n"
                 "import json, os, pathlib, sys\n"
@@ -791,3 +928,64 @@ class MaintenanceLoopTests(SimpleTestCase):
             )
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("rebuild_playtest_summaries failed (exit=7", failed.stderr)
+
+
+@unittest.skipUnless(connection.vendor == "postgresql", "PostgreSQL lock_timeout test requires PostgreSQL")
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+class PostgresWebTimeoutTests(TransactionTestCase):
+    """Web lock_timeout maps PostgreSQL LockNotAvailable to 503 Retry-After without hanging."""
+
+    def test_lock_timeout_returns_503_with_retry_after(self):
+        import psycopg
+
+        from apps.playtests.models import PlaytestProject, PlaytestRound
+        from apps.playtests.test_ingestion import FIXTURES
+        from apps.playtests.tests import create_build
+        from apps.registry.models import Project, Studio
+
+        studio = Studio.objects.create(name="Timeout Studio", slug="timeout-studio")
+        project = Project.objects.create(studio=studio, title="Timeout Game", slug="timeout-game")
+        lab = PlaytestProject.objects.create(project=project, is_enabled=True)
+        build = create_build(project=lab, label="B1", source_revision="r1")
+        now = timezone.now()
+        round_ = PlaytestRound.objects.create(
+            build=build,
+            label="R1",
+            question="Timeout?",
+            opened_at=now - timedelta(days=1),
+            closes_at=now + timedelta(days=5),
+            collection_paused=False,
+        )
+        body = json.loads((FIXTURES / "new-run.json").read_text())
+        body.update(collection_id=str(round_.collection_id), round_id=str(round_.pk), build_id=str(build.pk))
+
+        params = connection.get_connection_params()
+        blocker = psycopg.connect(**params)
+        try:
+            blocker.autocommit = False
+            with blocker.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM playtests_playtestproject WHERE id = %s FOR UPDATE",
+                    [str(lab.pk)],
+                )
+            with connection.cursor() as cur:
+                cur.execute("SET lock_timeout = '150ms'")
+            started = monotonic()
+            try:
+                response = self.client.post(
+                    "/api/playtests/v1/batches/",
+                    json.dumps(body),
+                    content_type="application/json",
+                )
+            finally:
+                with connection.cursor() as cur:
+                    cur.execute("SET lock_timeout = '0'")
+            elapsed = monotonic() - started
+        finally:
+            blocker.rollback()
+            blocker.close()
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"error": "storage_unavailable"})
+        self.assertIn("Retry-After", response)
+        self.assertLess(elapsed, 2.0)

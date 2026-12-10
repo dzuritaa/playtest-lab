@@ -3,11 +3,13 @@
 import hashlib
 import json
 import logging
+import uuid
 
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Max, Q
 from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,9 +18,10 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
+from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
 from .forms import DecisionForm, RoundFilterForm
-from .models import PlaytestDecision, PlaytestRun
+from .models import PlaytestDecision, PlaytestProject, PlaytestRun
 from .permissions import can_review, is_operator
 from .policy import limits
 from .privacy import private
@@ -121,8 +124,6 @@ def filters_for(request, adapter=LEGACY_DEFAULT):
 @private
 @require_safe
 def index(request):
-    from .models import PlaytestProject
-
     projects = PlaytestProject.objects.visible_to(request.user).select_related("project__studio")
     page = page_of(projects, request.GET.get("page"), 25)
     return draw(
@@ -168,8 +169,6 @@ def project(request, project_id):
 
 
 def _uuid(value):
-    import uuid
-
     try:
         uuid.UUID(str(value))
         return True
@@ -287,10 +286,6 @@ def run_detail(request, project_id, round_id, run_id):
 
 def stream_json_array(metadata, key, items):
     """Encode one row at a time, preserving the existing JSON object shape."""
-    import json
-
-    from django.core.serializers.json import DjangoJSONEncoder
-
     encoder = DjangoJSONEncoder(ensure_ascii=False)
     yield encoder.encode(metadata)[:-1] + "," + json.dumps(key) + ":["
     separator = ""
@@ -368,10 +363,8 @@ def operations(request):
             _("Only %(operator)s can view this diagnostic.")
             % {"operator": getattr(settings, "PLAYTESTS_OPERATOR_NAME", "Playtest Lab operator")}
         )
-    from .operations import snapshot
-
     try:
-        return JsonResponse(snapshot())
+        return JsonResponse(operations_lib.snapshot())
     except Exception as exc:
         # Exception text can hold SQL or values; the type is enough to diagnose.
         logger.error("playtest_status_unavailable type=%s", type(exc).__name__)

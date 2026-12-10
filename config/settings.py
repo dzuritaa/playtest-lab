@@ -11,6 +11,9 @@ import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MAINTENANCE_MAX_AGE_MINUTES = 1500
+DEFAULT_DB_CONN_MAX_AGE = 60
+DEFAULT_DB_LOCK_TIMEOUT_MS = 2000
+DEFAULT_DB_STATEMENT_TIMEOUT_MS = 10000
 _DEV_SECRET_MARKERS = ("insecure", "change-me", "changeme", "replace-with")
 
 
@@ -58,16 +61,45 @@ def parse_proxy_ssl_header(raw_value):
     return (parts[0], parts[1])
 
 
-def default_maintenance_max_age():
-    return DEFAULT_MAINTENANCE_MAX_AGE_MINUTES
-
-
-def resolve_maintenance_max_age(raw_value, *, collection_enabled=False):
-    del collection_enabled
+def parse_non_negative_int(raw_value, *, name, default):
+    if isinstance(raw_value, bool):
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer.")
     cleaned = "" if raw_value is None else str(raw_value).strip()
     if not cleaned:
-        return default_maintenance_max_age()
-    return int(cleaned)
+        return default
+    try:
+        value = int(cleaned)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer.") from exc
+    if value < 0:
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer (>= 0).")
+    return value
+
+
+def resolve_maintenance_max_age(raw_value):
+    return parse_non_negative_int(
+        raw_value,
+        name="MAINTENANCE_MAX_AGE_MINUTES",
+        default=DEFAULT_MAINTENANCE_MAX_AGE_MINUTES,
+    )
+
+
+def configure_database(db_config, *, conn_max_age, lock_timeout_ms, statement_timeout_ms):
+    configured = dict(db_config)
+    if "postgresql" in configured.get("ENGINE", ""):
+        configured["CONN_MAX_AGE"] = conn_max_age
+        configured["CONN_HEALTH_CHECKS"] = True
+        timeout_flags = []
+        if lock_timeout_ms > 0:
+            timeout_flags.append(f"-c lock_timeout={lock_timeout_ms}")
+        if statement_timeout_ms > 0:
+            timeout_flags.append(f"-c statement_timeout={statement_timeout_ms}")
+        if timeout_flags:
+            options = dict(configured.get("OPTIONS") or {})
+            existing = str(options.get("options", "")).strip()
+            options["options"] = " ".join([part for part in (existing, *timeout_flags) if part])
+            configured["OPTIONS"] = options
+    return configured
 
 
 def default_csrf_trusted_origins(public_base_url_value):
@@ -118,6 +150,9 @@ def parse_adapter_registries(raw_value):
 
 
 _IS_TEST_COMMAND = len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and sys.argv[1] == "test"
+_IS_SCHEMA_COMMAND = (
+    len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and sys.argv[1] in ("migrate", "makemigrations")
+)
 
 env = environ.Env(
     DJANGO_DEBUG=(bool, False),
@@ -150,6 +185,7 @@ INSTALLED_APPS = [
     "apps.alumni",
     "apps.registry",
     "apps.playtests",
+    "adapters_builtin",
 ]
 
 MIDDLEWARE = [
@@ -187,8 +223,34 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+_DB_DEFAULT_CONN_MAX_AGE = 0 if (_IS_TEST_COMMAND or _IS_SCHEMA_COMMAND) else DEFAULT_DB_CONN_MAX_AGE
+_DB_DEFAULT_LOCK_TIMEOUT_MS = 0 if (_IS_TEST_COMMAND or _IS_SCHEMA_COMMAND) else DEFAULT_DB_LOCK_TIMEOUT_MS
+_DB_DEFAULT_STATEMENT_TIMEOUT_MS = 0 if (_IS_TEST_COMMAND or _IS_SCHEMA_COMMAND) else DEFAULT_DB_STATEMENT_TIMEOUT_MS
+DB_CONN_MAX_AGE = parse_non_negative_int(
+    env.str("DJANGO_CONN_MAX_AGE", default=""),
+    name="DJANGO_CONN_MAX_AGE",
+    default=_DB_DEFAULT_CONN_MAX_AGE,
+)
+DB_LOCK_TIMEOUT_MS = parse_non_negative_int(
+    env.str("DJANGO_DB_LOCK_TIMEOUT_MS", default=""),
+    name="DJANGO_DB_LOCK_TIMEOUT_MS",
+    default=_DB_DEFAULT_LOCK_TIMEOUT_MS,
+)
+DB_STATEMENT_TIMEOUT_MS = parse_non_negative_int(
+    env.str("DJANGO_DB_STATEMENT_TIMEOUT_MS", default=""),
+    name="DJANGO_DB_STATEMENT_TIMEOUT_MS",
+    default=_DB_DEFAULT_STATEMENT_TIMEOUT_MS,
+)
+
 if env("DATABASE_URL", default=""):
-    DATABASES = {"default": env.db("DATABASE_URL")}
+    DATABASES = {
+        "default": configure_database(
+            env.db("DATABASE_URL"),
+            conn_max_age=DB_CONN_MAX_AGE,
+            lock_timeout_ms=DB_LOCK_TIMEOUT_MS,
+            statement_timeout_ms=DB_STATEMENT_TIMEOUT_MS,
+        )
+    }
 else:
     DATABASES = {
         "default": {
@@ -273,10 +335,7 @@ PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
 PLAYTESTS_ADAPTER_REGISTRIES = parse_adapter_registries(env.str("PLAYTESTS_ADAPTER_REGISTRIES", default=""))
-MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(
-    env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""),
-    collection_enabled=PLAYTESTS_COLLECTION_ENABLED,
-)
+MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""))
 
 LOGGING = {
     "version": 1,

@@ -6,11 +6,13 @@ from django.utils import timezone
 
 from .errors import IngestionError
 from .models import PlaytestRateWindow
+from .policy import limits
 
 
-def consume_rate(key, limit, *, burst=False, now=None):
+def consume_rate(key, limit, *, burst=False, guaranteed=False, now=None):
     """One bounded row per key, serialized across workers; denied calls don't extend it."""
     now = now or timezone.now()
+    capacity = limits()["requests_per_run_burst"]
     blocked = False
     retry = 60
     with transaction.atomic():
@@ -20,6 +22,7 @@ def consume_rate(key, limit, *, burst=False, now=None):
                 "window_started_at": now,
                 "refilled_at": now,
                 "expires_at": now + timedelta(minutes=2),
+                "tokens": capacity,
             },
         )
         now = max(now, window.refilled_at)
@@ -28,7 +31,7 @@ def consume_rate(key, limit, *, burst=False, now=None):
             window.window_started_at, window.count = now, 0
             age = 0
         elapsed = max(0, (now - window.refilled_at).total_seconds())
-        window.tokens = min(6.0, window.tokens + elapsed * limit / 60)
+        window.tokens = min(capacity, window.tokens + elapsed * limit / 60)
         if window.count >= limit:
             blocked, retry = True, max(1, math.ceil(60 - age))
         elif burst and window.tokens < 1:
@@ -40,8 +43,9 @@ def consume_rate(key, limit, *, burst=False, now=None):
             window.refilled_at = now
             window.expires_at = now + timedelta(minutes=2)
             window.save()
-    if blocked:
+    if blocked and not guaranteed:
         raise IngestionError("quota_exceeded", 429, retry)
+    return window.count
 
 
 def cleanup_rate_windows(now=None):

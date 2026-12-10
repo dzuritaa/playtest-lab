@@ -3,11 +3,11 @@
 from collections import Counter, defaultdict
 from statistics import median
 
-from ..errors import ContractViolation
+from apps.playtests.adapter_api import ContractViolation, record
+
 from . import awakening
 from .awakening_reporting import RunSummary as BaseSummary
 from .awakening_reporting import summarize_cohort as base_cohort
-from .history import record
 
 SUMMARY_VERSION = "awakening-3:3"
 TEMPLATE_LIBRARY = awakening.TEMPLATE_LIBRARY

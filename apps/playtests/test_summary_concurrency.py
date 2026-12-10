@@ -82,7 +82,7 @@ class SummaryConcurrencyTests(TransactionTestCase):
                 self.assertTrue(replaying.wait(timeout=10))
                 # Ingestion takes the project row FOR SHARE: it must not wait for the replay.
                 ingested = pool.submit(execute, lambda: receive_batch(extra))
-                receipt, created = ingested.result(timeout=10)
+                created = ingested.result(timeout=10).created
                 release.set()
                 result = rebuilding.result(timeout=30)
         self.assertTrue(created)

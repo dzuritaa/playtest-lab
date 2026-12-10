@@ -1,0 +1,3 @@
+{% load i18n playtest_tags adapter_tags %}
+<div class="lab-timeline-meta">#{{ entry.sequence }} · {{ entry.payload.type|adapters_builtin__laneheroes_tags__lane_event_label }} · {{ entry.payload.phase|adapters_builtin__laneheroes_tags__lane_phase }} · {% blocktranslate with session=entry.session.client_id|stringformat:"s"|slice:":8" %}Session {{ session }}{% endblocktranslate %}</div><h3>{{ entry.payload|adapters_builtin__laneheroes_tags__lane_event_title }}</h3>
+<details><summary>{% translate "Observed detail" %}</summary><pre>{{ entry.payload.data|detail }}</pre></details>

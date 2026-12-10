@@ -99,18 +99,21 @@ def batches(request):
         # charging any tenant or shared window. receive_batch rechecks under lock.
         check_collection(round_, round_.build.project, timezone.now(), origin)
         check_identity(round_, batch)
-        check_budget(round_.build.project_id, configured, timezone.now())
+        check_budget(round_.build.project_id, configured, timezone.now(), batch=batch)
         project_id = round_.build.project_id
         admitted = True
-        consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
-        # Last-resort circuit breaker: a project cannot spend another tenant's share
-        # once its own window is exhausted. Edge limits still handle per-IP abuse.
-        consume_rate("global", configured["requests_global_per_minute"])
+        project_count = consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
+        consume_rate(
+            "global",
+            configured["requests_global_per_minute"],
+            guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
+        )
         cleanup_rate_windows()
         consume_rate(f"run:{project_id}:{batch['run_id']}", configured["requests_per_run_per_minute"], burst=True)
-        receipt, created = receive_batch(batch, origin=origin)
+        accepted = receive_batch(batch, origin=origin)
+        receipt, created = accepted.receipt, accepted.created
         accepted_events = receipt.accepted_events if created else 0
-        accepted_bytes = getattr(receipt, "new_payload_bytes", 0) if created else 0
+        accepted_bytes = accepted.new_payload_bytes
         response = JsonResponse(
             {
                 "receipt_id": str(receipt.pk),

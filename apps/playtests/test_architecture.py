@@ -1,5 +1,6 @@
 """Boundary proofs: new adapters, private responses, admission and bounded review."""
 
+import ast
 from copy import deepcopy
 from datetime import timedelta
 import hashlib
@@ -19,9 +20,10 @@ from django.test import Client, SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from jsonschema import Draft202012Validator
 
 from .adapters import ADAPTERS, Adapter, descriptor
-from .contract import ROOT, compact, validate_bytes, validator_for
+from .contract import ENVELOPE, ROOT, compact, validate_bytes, validator_for
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestComment, PlaytestRateWindow, PlaytestRun, PlaytestTester
 from .tests import LabFixture
@@ -50,6 +52,20 @@ class AdapterResourceTests(SimpleTestCase):
                 ):
                     get_template(template)
         self.assertEqual(catalog["legacy_default"], "awakening-1")
+
+    def test_reference_adapters_import_server_helpers_only_through_the_public_api(self):
+        root = ROOT.parents[1] / "adapters_builtin"
+        for path in [*root.glob("*.py"), ROOT.parents[1] / "apps/playtests/adapters/starter.py"]:
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.ImportFrom) and node.module and "playtests" in node.module:
+                    self.assertEqual(node.module, "apps.playtests.adapter_api", str(path))
+        self.assertFalse(list((ROOT.parents[1] / "apps/playtests/adapters").glob("awakening*.py")))
+        self.assertFalse((ROOT.parents[1] / "templates/playtests/adapters/awakening").exists())
+
+    def test_shared_abandonment_reason_bounds_external_adapters(self):
+        validator = Draft202012Validator(ENVELOPE["$defs"]["run_abandoned"])
+        self.assertTrue(validator.is_valid({"type": "run_abandoned", "data": {"reason": "x" * 64}}))
+        self.assertFalse(validator.is_valid({"type": "run_abandoned", "data": {"reason": "x" * 65}}))
 
     def test_pinned_htmx_matches_recorded_checksum(self):
         asset = settings.BASE_DIR / "static/js/htmx.min.js"
@@ -137,6 +153,20 @@ class AdmissionPrivacyTests(LabFixture):
         self.body["comment"]["text"] = self.body["comment"]["text"].replace("player@", "different@")
         self.assertEqual(self.post(self.body).status_code, 409)
         self.assertEqual(PlaytestComment.objects.count(), 1)
+
+    def test_comment_hash_deduplicates_after_redaction_rules_change(self):
+        self.body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "feedback"}
+        self.assertEqual(self.post(self.body).status_code, 201)
+        self.body["batch_id"] = str(uuid.uuid4())
+        with patch("apps.playtests.ingestion.redact", return_value=("changed stored representation", True)):
+            self.assertEqual(self.post(self.body).status_code, 201)
+        self.assertEqual(PlaytestComment.objects.get().text, "feedback")
+        self.body["batch_id"] = str(uuid.uuid4())
+        self.body["comment"]["text"] = "different feedback"
+        self.assertEqual(self.post(self.body).status_code, 409)
+        PlaytestComment.objects.update(content_hash="")
+        self.body["batch_id"] = str(uuid.uuid4())
+        self.assertEqual(self.post(self.body).status_code, 409)
 
     def test_redaction_expansion_respects_the_storage_character_limit(self):
         self.body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "a@b.co " * 140}

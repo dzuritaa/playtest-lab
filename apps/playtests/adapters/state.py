@@ -72,25 +72,6 @@ def restore(cls, coverage, data):
     return fold
 
 
-class StreamFold:
-    """Shared bookkeeping for stream validators: has_gaps over everything fed."""
-
-    def __init__(self, coverage):
-        self.coverage = coverage
-        self.count = 0
-        self.last_sequence = 0
-        self.capture_gap = False
-
-    def feed(self, items):
-        for _, event in items:
-            self.count += 1
-            self.last_sequence = event["sequence"]
-            self.capture_gap = self.capture_gap or event["type"] == "capture_gap"
-
-    def incomplete(self):
-        return bool(self.count and (self.count != self.last_sequence or self.capture_gap))
-
-
 class RunState:
     """Validator and summary folded over one run's events in sequence order."""
 

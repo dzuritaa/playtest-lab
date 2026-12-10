@@ -20,6 +20,8 @@ POLICY_KEYS = {
     "requests_global_per_minute",
     "requests_per_project_per_minute",
     "requests_per_run_per_minute",
+    "requests_reserved_per_project_per_minute",
+    "requests_per_run_burst",
     "max_project_events_per_day",
     "max_project_payload_bytes_per_day",
     "max_project_retained_events",

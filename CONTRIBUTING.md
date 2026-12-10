@@ -34,7 +34,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self
 Expected output (including stream checks and adapter hooks):
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 199, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 220, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Django checks and migration consistency
@@ -87,12 +87,12 @@ English is the source language for code, templates, and documentation; Spanish (
 
 ## Adding a Game Adapter
 
-New games and contract versions register declaratively through `contracts/playtests/registry.json` without editing core ingestion, models, migrations, or generic templates. Follow the full walkthrough and PR checklist in [docs/adding-an-adapter.md](docs/adding-an-adapter.md).
+New games and contract versions register declaratively through an external registry (`PLAYTESTS_ADAPTER_REGISTRIES`) or `adapters_builtin/registry.json` (for reference games) without editing core ingestion, models, migrations, or generic templates. Follow the full walkthrough and PR checklist in [docs/adding-an-adapter.md](docs/adding-an-adapter.md).
 
 ## Commit and Pull Request Guidelines
 
 - Keep commits small and single-purpose with clear imperative summaries.
-- Preserve wire compatibility for every fixture listed in `contracts/playtests/registry.json` (see [docs/versioning.md](docs/versioning.md)).
+- Preserve wire compatibility for every fixture listed in `adapters_builtin/registry.json` (see [docs/versioning.md](docs/versioning.md)).
 - Never include real player telemetry, production UUIDs, or private local paths in fixtures or docs.
 - Fill out the pull request checklist and note whether you ran the PostgreSQL test suite.
 - For security or privacy vulnerabilities, do **not** open a PR or public issue—follow [SECURITY.md](SECURITY.md).

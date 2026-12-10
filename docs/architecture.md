@@ -8,7 +8,7 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 
 | Path | Responsibility |
 |---|---|
-| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, `SECURE_REFERRER_POLICY = "no-referrer"`, strict `CONTENT_SECURITY_POLICY`, `PLAYTESTS_INGESTION_LIMITS` and `PLAYTESTS_ADAPTER_REGISTRIES` parsing, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
+| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, `SECURE_REFERRER_POLICY = "no-referrer"`, strict `CONTENT_SECURITY_POLICY`, `CONN_MAX_AGE`/`CONN_HEALTH_CHECKS` and web DB `lock_timeout`/`statement_timeout`, validated `MAINTENANCE_MAX_AGE_MINUTES`, `PLAYTESTS_INGESTION_LIMITS` and `PLAYTESTS_ADAPTER_REGISTRIES` parsing, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
 | `config/urls.py` | Root redirect (`/` -> `/playtests/`), `/healthz/`, `/readyz/`, `/admin/`, `/accounts/{login,logout,password_change}/`, `/api/playtests/v1/`, `/playtests/`. Unconfigured password-reset routes are omitted. |
 | `config/wsgi.py` | WSGI entry point; calls `validate_startup_config()` eagerly so Gunicorn fails fast on invalid `PLAYTESTS_ALLOWED_ORIGINS` (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), or `PLAYTESTS_ADAPTER_REGISTRIES` (`playtests.E011`). |
 | `config/gunicorn.conf.py` | Gunicorn worker timeouts, `forwarded_allow_ips`, and privacy-filtered access/error logging. |
@@ -18,32 +18,34 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/contract.py` | Pure-Python JSON Schema 2020-12 and strict-JSON validation shared by the HTTP receiver and the offline CLI validator (no Django/DB imports). |
 | `apps/playtests/contract_limits.py` | Zero-Django loader for the published ceilings in `contracts/playtests/v1/limits.json`. |
 | `apps/playtests/origins.py` | Canonical exact HTTPS origin validator (`valid_origin()`) shared by `models.py`, `receiver.py`, and `checks.py`. |
-| `apps/playtests/adapters/` | Explicit typed adapter registry (`__init__.py`, supporting built-in and `PLAYTESTS_ADAPTER_REGISTRIES` out-of-tree catalogs) and game-specific validation/summary modules (`awakening*.py`, `laneheroes.py`, `starter.py`). |
+| `apps/playtests/adapters/` | Generic registry descriptors, resource loading/validation, executable starter, and resumable state encoding. Reference games live in `adapters_builtin`. |
 | `apps/playtests/templatetags/adapter_tags.py` | Generic `{% load adapter_tags %}` entry point combining adapter-owned template libraries; rejects duplicate filter names. |
-| `apps/playtests/adapters/*_tags.py` | Game-specific template filters registered through each adapter's `TEMPLATE_LIBRARY`. |
+| `adapters_builtin/*_tags.py` | Reference-game template libraries registered through each adapter's `TEMPLATE_LIBRARY`; external games provide their own libraries. |
 | `apps/playtests/errors.py` | Domain `ContractViolation(code, kind)` (no HTTP status codes) and transport `IngestionError(code, status, retry_after)`. |
+| `apps/playtests/adapter_api.py` | Versioned public adapter API (`ADAPTER_API_VERSION`, `AdapterModule`, contract errors, limits, stream/sample helpers). |
+| `adapters_builtin/` | Reference-game modules, registry, template libraries and namespaced templates, installed and loaded by the same mechanisms as external packages. |
 | `apps/playtests/receiver.py` | Cookie-independent `POST /api/playtests/v1/batches/` endpoint, exact-origin CORS, bounded read, admission checks, and error mapping. |
 | `apps/playtests/collection.py` | Single admission rule (`collection_error`) shared by configuration endpoints and ingestion. |
-| `apps/playtests/rates.py` | SQL-backed sliding/burst rate windows (`PlaytestRateWindow`) and expired-key cleanup. |
+| `apps/playtests/rates.py` | SQL-backed fixed/burst rate windows with reserved per-project admission (`PlaytestRateWindow`) and expired-key cleanup. |
 | `apps/playtests/ingestion.py` | Transactional batch persistence, idempotent receipts, conflict checks, budget accounting, and incremental summary updates. See [docs/ingestion.md](ingestion.md). |
 | `apps/playtests/replay.py` | Shared full-replay library (`canonical`, `digest`, `replay`, `replay_run`, `save_state`, `stored_items`) used by ingestion fallback, summary rebuild, retention, and imports. |
 | `apps/playtests/importer.py` | Reusable ID-preserving configuration and run import logic (validating imported events against the closed contract), invoked by `import_playtest_config`. |
 | `apps/playtests/queries.py` | Shared project and round scoping queries used by both HTML review views and JSON configuration endpoints. |
 | `apps/playtests/comments.py` | Regex redaction (`redact()`) stripping emails, phone numbers, URLs, and UUIDs from optional free-text comments before storage. |
-| `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, and `PlaytestTrafficHour`. |
+| `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, `PlaytestTrafficHour`, `PlaytestOperatorPurge`, and `PlaytestErasure`. |
 | `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
 | `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
 | `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
 | `apps/playtests/views.py` | Private configuration JSON endpoints (`/playtests/projects/...`). |
 | `apps/playtests/reporting.py` | Pure adapter-dispatch facade (`summarize_for`, `cohort_for`) with no game vocabulary. |
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
-| `apps/playtests/retention.py` | Bounded physical purge (`purge()`) and retained-budget reconciliation (`reconcile()`). |
+| `apps/playtests/retention.py` | Bounded physical purge (`purge()`), atomic audited operator purge (`operator_purge()`), hash-only erasure ledger (`export_erasures()`, `apply_erasures()`), and retained-budget reconciliation (`reconcile()`). |
 | `apps/playtests/operations.py` | Aggregate hourly traffic recording (`observe()`), readiness checks (`retention_problems()`, `retention_warnings()`), operator `snapshot()`, and Prometheus exposition formatting (`format_prometheus()`). |
 | `apps/playtests/checks.py` | Django system checks and WSGI startup validator (`validate_startup_config()`) validating `PLAYTESTS_ALLOWED_ORIGINS` exact HTTPS origins (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), `PLAYTESTS_ADAPTER_REGISTRIES` (`playtests.E011`), and warning on active rounds missing from the allowlist (`playtests.W001`). |
 | `apps/playtests/policy.py` | Runtime enforcement and system check ensuring `PLAYTESTS_INGESTION_LIMITS` overrides can only tighten contract ceilings and keep `requests_global_per_minute > requests_per_project_per_minute`. |
 | `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
 | `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private `/playtests/`, `/api/playtests/`, and `/admin/playtests/` paths, query strings, referrers, and exception details from HTTP logs. |
-| `apps/playtests/management/commands/` | `purge_playtests`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
+| `apps/playtests/management/commands/` | `purge_playtests`, `purge_playtest_telemetry`, `playtest_erasures`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
 | `contracts/playtests/` | Shared v1 envelope schema, `limits.json`, `registry.json`, per-adapter schemas/fixtures, offline `validate.py`, and historical `evidence/`. |
 | `deploy/` | Reference Nginx reverse proxy (`deploy/nginx.conf`) and backup/restore runbook (`deploy/README.md`). |
 | `templates/` & `static/` | Django templates (English source with `i18n` tags), CSS, and vendored HTMX 2.0.4 (`static/js/htmx.min.js`). |
@@ -110,7 +112,7 @@ Browser (authenticated session cookie)
 
 ## Adapter registry and contract layout
 
-All built-in adapter metadata lives in `contracts/playtests/registry.json`, and operators can register out-of-tree adapter catalogs via `PLAYTESTS_ADAPTER_REGISTRIES` (a JSON list or comma-separated list of registry JSON paths or Python module paths exposing `REGISTRY_PATH`). Startup loads the merged catalog into `apps.playtests.adapters.ADAPTERS` as immutable `Adapter` and `FilterField` dataclasses (rejecting duplicate adapter IDs or invalid entries via `playtests.E011`):
+Reference-game metadata lives in `adapters_builtin/registry.json`; operators register out-of-tree adapter catalogs via `PLAYTESTS_ADAPTER_REGISTRIES` (a JSON list or comma-separated list of registry JSON paths or Python module paths exposing `REGISTRY_PATH`). Startup loads the merged catalog into `apps.playtests.adapters.ADAPTERS` as immutable `Adapter` and `FilterField` dataclasses (rejecting duplicate adapter IDs or invalid entries via `playtests.E011`):
 
 - **Wire safety:** An incoming `adapter` string is looked up in `ADAPTERS` after checking `isinstance(name, str)`. Wire values never construct module import paths or file paths.
 - **No schema migrations for new games:** `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` do not set database `choices`. Validation runs in `PlaytestBuild.clean()` against `ADAPTERS`, and admin dropdowns are populated dynamically in `BuildForm`.
@@ -126,11 +128,15 @@ See [docs/adding-an-adapter.md](adding-an-adapter.md) and [docs/versioning.md](v
 registry.Studio ──< registry.Project ──1:1 (PROTECT)── PlaytestProject
                                                          ├──< PlaytestMembership (user, reader|reviewer, is_active)
                                                          ├──1:1 PlaytestBudget (daily_* and retained_* counters)
+                                                         ├──< PlaytestOperatorPurge (read-only early-purge audit; no player IDs)
                                                          └──< PlaytestBuild (immutable adapter/ruleset/revision)
                                                                 └──< PlaytestRound (collection_id, 30d window + 7d late)
                                                                        ├──< PlaytestDecision (survives purge; evidence_run SET_NULL)
-                                                                       ├──< PlaytestTester (random UUID scoped to round)
-                                                                       └──< PlaytestRun (expires_at = first_received_at + 6 calendar months)
+                                                                       ├──< PlaytestErasure (hash-only tester erasure ledger; >= 6mo expiry)
+                                                                       ├──< PlaytestTester (random UUID scoped to round; indexed client_id)
+                                                                       └──< PlaytestRun (expires_at = first_received_at + 6 calendar months;
+                                                                              summary, summary_version, rebuild_failed_at, rebuild_error,
+                                                                              partial indexes on summary_version/expires_at by rebuild state)
                                                                               ├──1:1 PlaytestRunState (CASCADE; disposable folds)
                                                                               ├──< PlaytestSession (CASCADE)
                                                                               ├──< PlaytestEvent (CASCADE)

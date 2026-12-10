@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
 
-from .contract import LIMITS
+from .contract_limits import LIMITS
 from .origins import valid_origin
 from .permissions import is_active_user, is_operator
 
@@ -323,6 +323,7 @@ class PlaytestTester(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["round", "client_id"], name="playtest_tester_per_round")]
+        indexes = [models.Index(fields=["client_id"], name="playtest_tester_client_id")]
 
 
 class RunQuerySet(models.QuerySet):
@@ -343,12 +344,10 @@ class PlaytestRun(models.Model):
     # Derived observations expire/delete with the run; never an independent archive.
     summary = models.JSONField(default=dict, db_default={}, editable=False)
     summary_version = models.CharField(max_length=40, blank=True, db_default="", editable=False)
-    # --- Summary rebuild lifecycle (data-lifecycle workstream; see summaries.rebuild) ---
     # Set when a rebuild fails permanently; scheduled rebuilds skip the run until a
     # successful rebuild or an explicit `rebuild_playtest_summaries --retry-failed`.
     rebuild_failed_at = models.DateTimeField(null=True, blank=True, editable=False)
     rebuild_error = models.CharField(max_length=64, blank=True, db_default="", editable=False)
-    # --- end summary rebuild lifecycle ---
     objects = RunQuerySet.as_manager()
 
     def clean(self):
@@ -368,6 +367,16 @@ class PlaytestRun(models.Model):
             models.Index(fields=["round", "first_received_at"], name="playtest_run_round_received"),
             models.Index(fields=["round", "expires_at"], name="playtest_run_round_expiry"),
             models.Index(fields=["project", "expires_at"], name="playtest_run_project_expiry"),
+            models.Index(
+                fields=["summary_version", "expires_at", "id"],
+                condition=Q(rebuild_failed_at__isnull=True),
+                name="playtest_run_summary_active",
+            ),
+            models.Index(
+                fields=["summary_version", "expires_at", "id"],
+                condition=Q(rebuild_failed_at__isnull=False),
+                name="playtest_run_summary_failed",
+            ),
         ]
 
 
@@ -555,7 +564,6 @@ class PlaytestTrafficHour(models.Model):
     ge2500 = models.PositiveBigIntegerField(default=0)
 
 
-# --- Operator purge audit (data-lifecycle workstream; see retention.operator_purge) ---
 class PlaytestOperatorPurge(TimeStampedModel):
     """Audit row for telemetry deleted by an operator before its expiry.
 
@@ -613,4 +621,26 @@ class PlaytestOperatorPurge(TimeStampedModel):
         ]
 
 
-# --- end operator purge audit ---
+class PlaytestErasure(models.Model):
+    """Privacy-preserving erasure ledger for tester-scoped operator purges.
+
+    Stores only ``sha256(round_id || ":" || tester_uuid)`` (random 122-bit tester UUIDs;
+    no pepper) so scheduled purge and backup restores re-delete erased testers without
+    retaining raw player identifiers.
+    """
+
+    round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="erasures", editable=False)
+    tester_hash = models.CharField(max_length=64, editable=False)
+    reason = models.CharField(max_length=32, choices=PlaytestOperatorPurge.Reason.choices, editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    expires_at = models.DateTimeField(db_index=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["round", "tester_hash"], name="playtest_erasure_per_round_tester"),
+            models.CheckConstraint(
+                condition=Q(reason__in=["fabricated_data", "quota_flooding", "player_request", "operator_error"]),
+                name="playtest_erasure_reason",
+            ),
+        ]

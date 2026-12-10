@@ -96,7 +96,11 @@ def store_replay(run, adapter, items, outcome):
     """
     has_gaps, summary, state = outcome
     PlaytestRun.objects.filter(pk=run.pk).update(
-        summary=summary, summary_version=adapter.summary_version, has_gaps=has_gaps
+        summary=summary,
+        summary_version=adapter.summary_version,
+        has_gaps=has_gaps,
+        rebuild_failed_at=None,
+        rebuild_error="",
     )
     if state is None:
         PlaytestRunState.objects.filter(run=run).delete()

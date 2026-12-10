@@ -7,14 +7,16 @@ import uuid
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from . import replay as replay_lib
+from .adapters import descriptor
 from .errors import ContractViolation
 from .ingestion import receive_batch
-from .models import PlaytestEvent, PlaytestRun
+from .models import PlaytestEvent, PlaytestRun, PlaytestTester
 from .operations import format_prometheus, snapshot
 from .summaries import failed_rebuilds, pending_rebuild, rebuild
 from .test_ingestion_incremental import STREAMS, IncrementalTestCase, load_stream
@@ -29,7 +31,7 @@ class RebuildLifecycleTests(IncrementalTestCase):
     def stale_run(self, *, broken=False):
         """A stored run whose summary is pending; ``broken`` stores a stream replay rejects."""
         envelope = {**self.envelope, "run_id": str(uuid.uuid4())}
-        receipt, _ = receive_batch(self.batch(envelope, self.round_, self.items[:5]))
+        receipt = receive_batch(self.batch(envelope, self.round_, self.items[:5])).receipt
         run = receipt.run
         if broken:
             # Schema-valid events whose order breaks a cross-event invariant (game month goes back).
@@ -209,3 +211,55 @@ class RebuildLifecycleTests(IncrementalTestCase):
             response = self.client.get(reverse("playtests:operations"))
         self.assertEqual(response.status_code, 503)
         self.assertEqual(logs.records[0].getMessage(), "playtest_status_unavailable type=DatabaseError")
+
+    def test_store_replay_clears_rebuild_failure_marks(self):
+        run = self.stale_run(broken=True)
+        rebuild(apply=True)
+        run.refresh_from_db()
+        self.assertIsNotNone(run.rebuild_failed_at)
+        self.assertTrue(run.rebuild_error)
+
+        # Repair the broken event and persist via replay_lib.store_replay directly.
+        event = run.events.get(sequence=3)
+        event.payload = {**event.payload, "game_month": 0}
+        event.save(update_fields=["payload"])
+        items = replay_lib.by_sequence(replay_lib.stored_items(run, 100))
+        adapter = descriptor(run.round.build.adapter)
+        outcome = replay_lib.replay(adapter.name, items, run.coverage)
+        replay_lib.store_replay(run, adapter, items, outcome)
+
+        run.refresh_from_db()
+        self.assertIsNone(run.rebuild_failed_at)
+        self.assertEqual(run.rebuild_error, "")
+        self.assertEqual(run.summary_version, adapter.summary_version)
+        self.assertEqual((pending_rebuild(), failed_rebuilds()), (0, 0))
+
+    def test_rebuild_queries_use_indexed_columns_without_joins_or_json_comparisons(self):
+        self.stale_run(broken=True)
+        self.stale_run()
+        rebuild(apply=True, limit=1)
+        run_indexes = {idx.name for idx in PlaytestRun._meta.indexes}
+        tester_indexes = {idx.name for idx in PlaytestTester._meta.indexes}
+        self.assertIn("playtest_run_summary_active", run_indexes)
+        self.assertIn("playtest_run_summary_failed", run_indexes)
+        self.assertIn("playtest_tester_client_id", tester_indexes)
+        with CaptureQueriesContext(connection) as captured:
+            self.assertEqual(pending_rebuild(), 1)
+            self.assertEqual(failed_rebuilds(), 1)
+            self.assertEqual(rebuild(apply=False)["selected"], 1)
+        for query in captured:
+            sql = query["sql"].lower()
+            self.assertNotIn("playtests_playtestround", sql)
+            self.assertNotIn("playtests_playtestbuild", sql)
+            self.assertNotIn('"summary"', sql)
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT indexname FROM pg_indexes WHERE tablename IN ('playtests_playtestrun', 'playtests_playtesttester')"
+                )
+                pg_indexes = {row[0] for row in cursor.fetchall()}
+            self.assertTrue(
+                {"playtest_run_summary_active", "playtest_run_summary_failed", "playtest_tester_client_id"}.issubset(
+                    pg_indexes
+                )
+            )

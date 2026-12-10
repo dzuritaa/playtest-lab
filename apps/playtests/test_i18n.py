@@ -116,7 +116,7 @@ class DomainLocalizationTests(SimpleTestCase):
                 self.assertTrue(state_version.endswith(ADAPTERS[adapter].summary_version))
 
         telemetry = {"telemetry_v3": True, "reasons": [{"id": "conceded", "count": 1}]}
-        template = "playtests/adapters/awakening/_awakening3.html"
+        template = "adapters_builtin/awakening/_awakening3.html"
         with override("en"):
             en = render_to_string(template, {"telemetry": telemetry, "cohort": True})
         with override("es"):

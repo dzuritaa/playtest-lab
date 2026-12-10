@@ -8,8 +8,7 @@ from collections import Counter
 from statistics import median
 from typing import Any
 
-from ..errors import ContractViolation
-from .history import coverage, record
+from apps.playtests.adapter_api import ContractViolation, coverage, record
 
 CLOCKS = ("elapsed_ms", "simulation_ms", "planning_ms", "background_ms", "excluded_ms")
 PHASES = ("placing", "playing", "alignment", "awakening")

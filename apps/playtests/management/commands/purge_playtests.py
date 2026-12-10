@@ -51,4 +51,12 @@ class Command(BaseCommand):
                 f"mode={result['mode']} deleted={result['deleted_runs']} would_delete={result['would_delete_runs']} remaining={result['expired_remaining']} complete={result['complete']}"
             )
         if options["apply"] and not result["complete"]:
-            raise CommandError(_("playtest_purge_incomplete; check playtest_status and repeat the bounded purge."))
+            if result.get("progressing"):
+                raise CommandError(
+                    "playtest_purge_progressing; backlog remains, repeat the bounded purge.",
+                    returncode=3,
+                )
+            raise CommandError(
+                _("playtest_purge_incomplete; check playtest_status and repeat the bounded purge."),
+                returncode=1,
+            )

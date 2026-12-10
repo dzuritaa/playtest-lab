@@ -7,6 +7,7 @@ row FOR UPDATE first, so it never overlaps a batch of the same project.
 """
 
 import calendar
+from dataclasses import dataclass
 from datetime import timezone as datetime_timezone
 import json
 
@@ -48,12 +49,12 @@ from .replay import (
 )
 
 
-def load_batch(raw):
+def load_batch(raw, *, allow_retired=False):
     try:
         configured = limits()
         if len(raw) > configured["max_body_bytes"]:
             raise IngestionError("payload_too_large", 413)
-        batch = validate_bytes(raw)
+        batch = validate_bytes(raw, allow_retired=allow_retired)
         if any(len(compact(event)) > configured["max_event_bytes"] for event in batch["events"]):
             raise IngestionError("payload_too_large", 413)
         if depth(batch) > configured["max_json_depth"]:
@@ -109,7 +110,7 @@ def check_identity(round_, batch):
             raise IngestionError("unsupported_version", 422)
 
 
-def check_budget(project_id, configured, now):
+def check_budget(project_id, configured, now, *, batch):
     """Reject exhausted tenants before rate admission; charge_budget still checks atomically.
 
     This unlocked snapshot intentionally avoids holding a project-wide lock through
@@ -125,6 +126,12 @@ def check_budget(project_id, configured, now):
         or budget.retained_events >= configured["max_project_retained_events"]
         or budget.retained_bytes >= configured["max_project_retained_payload_bytes"]
     ):
+        # A receipt is a zero-charge retry. Resolve it under the normal ingestion
+        # locks afterwards; a changed hash is still a conflict at a full quota.
+        prior = prior_receipt(project_id, batch["batch_id"])
+        if prior is not None:
+            replayed(prior, now, digest(batch))
+            return
         raise IngestionError("quota_exceeded", 429, 86400)
 
 
@@ -168,7 +175,7 @@ def replayed(prior, now, batch_hash):
         raise IngestionError("run_expired", 410)
     if prior.content_hash != batch_hash:
         raise IngestionError("content_conflict", 409)
-    return prior, False
+    return Accepted(prior, False)
 
 
 def create_run(project, round_, batch, now):
@@ -330,7 +337,7 @@ def prepare_comment(run, round_, batch, configured):
     new_comment = False
     if comment:
         old = run.comments.filter(client_id=comment["comment_id"]).first()
-        if old and ((old.content_hash and old.content_hash != comment_hash) or old.text != comment["text"]):
+        if old and (old.content_hash != comment_hash if old.content_hash else old.text != comment["text"]):
             raise IngestionError("content_conflict", 409)
         if not old:
             if run.comments.count() >= configured["max_comments_per_run"]:
@@ -339,7 +346,14 @@ def prepare_comment(run, round_, batch, configured):
     return comment, comment_hash, redacted, new_comment
 
 
-def receive_batch(batch, *, origin=None):
+@dataclass(frozen=True)
+class Accepted:
+    receipt: PlaytestReceipt
+    created: bool
+    new_payload_bytes: int = 0
+
+
+def receive_batch(batch, *, origin=None) -> Accepted:
     """Commit events, comment, derived summary and receipt as one unit, or nothing."""
     configured = limits()
     initial = (
@@ -419,7 +433,11 @@ def receive_batch(batch, *, origin=None):
                 last_sequence = items[-1][1]["sequence"] if items else 0
                 save_state(run, adapter, state, last_sequence, event_count + len(fresh), exists=row is not None)
             PlaytestRun.objects.filter(pk=run.pk).update(
-                has_gaps=has_gaps, summary=summary, summary_version=adapter.summary_version
+                has_gaps=has_gaps,
+                summary=summary,
+                summary_version=adapter.summary_version,
+                rebuild_failed_at=None,
+                rebuild_error="",
             )
         try:
             with transaction.atomic():
@@ -439,5 +457,4 @@ def receive_batch(batch, *, origin=None):
         PlaytestRun.objects.filter(pk=run.pk).update(last_received_at=now)
         if not charge_budget(project, len(fresh), byte_count, now.date(), configured):
             raise IngestionError("quota_exceeded", 429, 86400)
-        receipt.new_payload_bytes = byte_count - configured["receipt_metadata_bytes"]
-    return receipt, True
+    return Accepted(receipt, True, byte_count - configured["receipt_metadata_bytes"])

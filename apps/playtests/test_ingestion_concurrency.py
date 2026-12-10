@@ -63,7 +63,7 @@ class IngestionLockTests(TransactionTestCase):
         close_old_connections()
         try:
             with connection.execute_wrapper(hold):
-                return receive_batch(body)[1]
+                return receive_batch(body).created
         finally:
             connections.close_all()
 
@@ -79,7 +79,7 @@ class IngestionLockTests(TransactionTestCase):
         inside, release, done = Event(), Event(), Event()
 
         def other():
-            created = receive_batch(second)[1]
+            created = receive_batch(second).created
             done.set()
             return created
 
@@ -140,7 +140,7 @@ class IngestionLockTests(TransactionTestCase):
             close_old_connections()
             try:
                 barrier.wait(timeout=10)
-                return [receive_batch(batch)[1] for batch in batches]
+                return [receive_batch(batch).created for batch in batches]
             finally:
                 connections.close_all()
 

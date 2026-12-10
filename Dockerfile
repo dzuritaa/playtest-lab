@@ -41,7 +41,4 @@ USER app
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; host = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '127.0.0.1').split(',')[0].strip() or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/healthz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200"]
-
 CMD ["gunicorn", "config.wsgi:application", "-c", "config/gunicorn.conf.py"]

@@ -19,15 +19,18 @@ DJANGO_DEBUG=true uv run python manage.py test apps.playtests.test_contract_regr
 
 The schema composes `urn:playtest-lab:envelope:1.0` and its `$defs/event`; it closes the envelope, event, clock and data objects. UUIDs, sequence bounds and clock fields come from the shared definitions. The `ping` event requires `phase: "test"` and empty `data`; identity fields at every level are rejected. For real game events, replace the empty data object with explicit properties, required fields, enums and bounds, keeping it closed. Never replace it with an unconstrained object.
 
+Import shared helpers only from `apps.playtests.adapter_api`: `ContractViolation`, `StreamFold`, `LIMITS`, `CLOCK_PARTS`, `compact`, and bounded sample helpers `record`/`coverage`. `ADAPTER_API_VERSION = 1` versions this Python interface independently of the wire schema. The facade defines the required `AdapterModule` Protocol; registry entries must declare `"api_version": 1`. An unsupported or missing version fails `playtests.E011`.
+
 The module checks event size, duplicate IDs, ordered sequences, clock partitions and monotonic clocks within a batch. Its stream validator checks ordering and session clocks across batches and records gaps. Add the game's phase/session/terminal invariants in this module, raising `ContractViolation(code, kind)` (`invalid`, `conflict`, or `too_large`), with no Django imports or HTTP status codes.
 
 ## Register the adapter
 
-Add an entry under `adapters` in the built-in `contracts/playtests/registry.json`, or in an external registry:
+Add an entry under `adapters` in your package registry. The reference games use `adapters_builtin/registry.json` through the same registry loader:
 
 ```json
 "starter-1": {
   "label": "Starter 1",
+  "api_version": 1,
   "module": "apps.playtests.adapters.starter",
   "schema": "starter/batch.schema.json",
   "fixtures": "starter/manifest.json",
@@ -59,7 +62,9 @@ PYTHONPATH=/opt/games uv run python scripts/i18n.py --registry /opt/games/mygame
 PYTHONPATH=/opt/games uv run python scripts/i18n.py --registry /opt/games/mygame/registry.json check
 ```
 
-Extraction includes registry metadata and Python/HTML translation strings beneath each external registry directory. Add external templates through Django's normal template directories or an installed app. A plain external adapter can use the built-in generic templates without any template configuration.
+Extraction includes registry metadata and Python/HTML translation strings beneath each external registry directory. If the package ships templates, add its Django app to `INSTALLED_APPS`, just as the server installs `adapters_builtin`. With `APP_DIRS=True`, place templates under `<package>/templates/<package>/` and use that namespace in registry template paths. A plain adapter can use the core generic templates without being a Django app.
+
+`manage.py check` and WSGI startup eagerly import every registered module, check its required Protocol attributes and summary fold, require non-empty rulesets, compile its Draft 2020-12 schema, read its fixture manifest, import and combine its template libraries, and resolve all five declared templates. Failures produce `playtests.E011`; WSGI refuses startup with `ImproperlyConfigured`. Run the offline fixture self-test as well: startup resource validation does not replace behavioral fixture checks.
 
 Add valid batches and adversarial invalid batches to the manifest. The offline self-test (`contracts/playtests/validate.py --self-test`) discovers every registered adapter and reads these manifest keys:
 
@@ -87,7 +92,7 @@ Keep stable IDs in persisted summaries and resolve translated labels during rend
 
 ### Optional incremental interface
 
-An adapter without `StreamValidator` uses full replay. To opt in, expose `StreamValidator(coverage)` with `feed(items)` and `incomplete() -> bool`; see the starter's subclass of `adapters.state.StreamFold`. Feed ascending events after the stored prefix, validate before updating the fold, and use bounded attributes. In inherited validators, run parent checks first to preserve error precedence. The summary's `add()` and `result()` must also do bounded work; `result()` must not mutate state.
+An adapter without `StreamValidator` uses full replay. To opt in, expose `StreamValidator(coverage)` with `feed(items)` and `incomplete() -> bool`; see the starter's subclass of `adapter_api.StreamFold`. Feed ascending events after the stored prefix, validate before updating the fold, and use bounded attributes. In inherited validators, run parent checks first to preserve error precedence. The summary's `add()` and `result()` must also do bounded work; `result()` must not mutate state.
 
 Both folds store plain attributes containing dicts, lists, sets, tuples, `Counter`s and JSON scalars. Bound every collection by a small schema domain or an explicit sample cap. Retain exact counters separately from display samples, and publish sample coverage/truncation. Detailed histories belong in the paginated event timeline/export. Bump `STATE_VERSION` (default `1`) when fold attributes or meaning change independently of the summary.
 
@@ -105,10 +110,10 @@ Five registry template hooks default to `templates/playtests/adapters/generic/`:
 
 Keep presentation optional; do not assume another game's summary fields exist. A filter entry contains `name`, `label`, `choices` (`[value, label]` pairs), and a top-level `summary_key`. Shared forms build filters from this metadata.
 
-Template filters for a game live with its adapter, not in the core app. Put a `django.template.Library` named `register` in a module (Awakening: `apps/playtests/adapters/awakening_tags.py`; Lane Heroes: `laneheroes_tags.py`) and declare its dotted path in the adapter module:
+Template filters for a game live with its adapter, not in the core app. Put a `django.template.Library` named `register` in a module (Awakening: `adapters_builtin/awakening_tags.py`; Lane Heroes: `laneheroes_tags.py`) and declare its dotted path in the adapter module:
 
 ```python
-TEMPLATE_LIBRARY = "apps.playtests.adapters.mygame_tags"
+TEMPLATE_LIBRARY = "mygame.tags"
 ```
 
 Templates load every registered adapter's filters with `{% load adapter_tags %}`. Names are automatically prefixed with the library module path, replacing dots with double underscores: a local `label` filter in `mygame.tags` becomes `mygame__tags__label`. Tags use the same namespace. Local names from different libraries never overwrite each other or Django's unprefixed filters. Reusing a library across adapter versions registers it once; ambiguous prefixed names raise `ImproperlyConfigured`. An adapter shipped in its own Django app may instead keep a regular `templatetags/` package in that app.

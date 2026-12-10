@@ -2,9 +2,9 @@
 
 from collections import Counter, defaultdict
 
-from ..errors import ContractViolation
+from apps.playtests.adapter_api import ContractViolation, record
+
 from . import awakening3
-from .history import record
 
 SUMMARY_VERSION = "awakening-4:4"
 TEMPLATE_LIBRARY = awakening3.TEMPLATE_LIBRARY

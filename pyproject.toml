@@ -1,6 +1,6 @@
 [project]
 name = "playtest-lab"
-version = "0.9.0-beta"
+version = "0.10.0.dev0"
 description = "Consent-first, zero-PII, self-hostable game playtesting telemetry protocol and review server."
 readme = "README.md"
 license = { text = "MIT" }
@@ -62,7 +62,7 @@ force-sort-within-sections = true
 
 [tool.coverage.run]
 branch = true
-source = ["apps", "config"]
+source = ["apps", "config", "adapters_builtin"]
 omit = [
     "*/migrations/*",
     "*/test_*.py",
