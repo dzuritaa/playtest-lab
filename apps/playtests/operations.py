@@ -1,7 +1,6 @@
 """Aggregate operational signals. Never record identifiers or payload values."""
 
-from datetime import timedelta
-from datetime import timezone as datetime_timezone
+from datetime import UTC, timedelta
 import logging
 
 from django.conf import settings
@@ -17,8 +16,11 @@ from .models import (
     PlaytestComment,
     PlaytestEvent,
     PlaytestProject,
+    PlaytestRateWindow,
+    PlaytestReceipt,
     PlaytestRound,
     PlaytestRun,
+    PlaytestRunState,
     PlaytestSession,
     PlaytestTester,
     PlaytestTrafficHour,
@@ -29,7 +31,7 @@ BUCKETS = ((50, "lt50"), (100, "lt100"), (250, "lt250"), (500, "lt500"), (1000, 
 
 
 def observe(*, method, status, received_bytes, accepted_events, accepted_payload_bytes, duration_ms, now=None):
-    now = (now or timezone.now()).astimezone(datetime_timezone.utc)
+    now = (now or timezone.now()).astimezone(UTC)
     hour = now.replace(minute=0, second=0, microsecond=0)
     milliseconds = max(0, round(duration_ms))
     bucket = next((name for ceiling, name in BUCKETS if milliseconds < ceiling), "ge2500")
@@ -80,6 +82,23 @@ def retention_problems(now=None, max_age=None):
     return problems
 
 
+def postgres_relation_tables():
+    return [
+        model._meta.db_table
+        for model in (
+            PlaytestRun,
+            PlaytestRunState,
+            PlaytestSession,
+            PlaytestEvent,
+            PlaytestComment,
+            PlaytestReceipt,
+            PlaytestTester,
+            PlaytestRateWindow,
+            PlaytestTrafficHour,
+        )
+    ]
+
+
 def snapshot(now=None):
     now = now or timezone.now()
     expired = PlaytestRun.objects.filter(expires_at__lte=now)
@@ -100,23 +119,13 @@ def snapshot(now=None):
             break
     physical = None
     if connection.vendor == "postgresql":
-        tables = [
-            model._meta.db_table
-            for model in (
-                PlaytestRun,
-                PlaytestSession,
-                PlaytestEvent,
-                PlaytestComment,
-                PlaytestTester,
-                PlaytestTrafficHour,
-            )
-        ]
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT SUM(pg_total_relation_size(t::regclass)) FROM unnest(%s::text[]) AS t",
-                [tables + ["playtests_playtestreceipt", "playtests_playtestratewindow"]],
+                [postgres_relation_tables()],
             )
-            physical = cursor.fetchone()[0]
+            value = cursor.fetchone()[0]
+            physical = int(value) if value is not None else None
     budgets = PlaytestBudget.objects.aggregate(events=Sum("retained_events"), estimated_bytes=Sum("retained_bytes"))
     today = PlaytestBudget.objects.filter(quota_day=now.date()).aggregate(
         events=Sum("daily_events"), estimated_bytes=Sum("daily_bytes")

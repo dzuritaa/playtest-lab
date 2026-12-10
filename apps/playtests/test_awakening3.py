@@ -133,7 +133,8 @@ class Awakening3ContractTests(SimpleTestCase):
             build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-3", ruleset=ruleset)
             # Only field/adapter validation; no database is accessed in SimpleTestCase.
             build.clean_fields(exclude=["project"])
-            build.clean()
+            build._importing = True  # Explicit historical configuration validation.
+        build.clean()
         with self.assertRaises(ValidationError):
             PlaytestBuild(adapter="awakening-2", ruleset="alignment-4").clean()
 
@@ -158,7 +159,7 @@ class Awakening3ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-3:2")
+        self.assertEqual(run.summary_version, "awakening-3:3")
         self.assertEqual(run.summary["threats"][2]["ignored"], 1)
         count = PlaytestEvent.objects.count()
         self.assertEqual(self.send("unity/batch-02.json").status_code, 200)

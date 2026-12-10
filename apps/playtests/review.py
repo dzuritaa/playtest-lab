@@ -1,6 +1,10 @@
-"""Private E5 review UI. Configuration JSON routes keep their E2 contract."""
+"""Private review UI and stable configuration JSON routes."""
+
+import hashlib
+import json
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import Max, Q
@@ -15,13 +19,15 @@ from .adapters import LEGACY_DEFAULT, descriptor
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestRun
 from .permissions import can_review, is_operator
+from .policy import limits
 from .privacy import private
 from .reporting import cohort_for
 from .summaries import observed_summary
 from .views import lab_rounds, project_for
 
 
-def page_of(items, value, size=50):
+def page_of(items, value, size=None):
+    size = min(size or limits()["page_size"], limits()["max_page_size"])
     try:
         return Paginator(items, size).page(value or 1)
     except (EmptyPage, PageNotAnInteger):
@@ -53,10 +59,7 @@ def round_for(lab, round_id):
 
 def runs_for(user, lab, round_):
     return (
-        PlaytestRun.objects.visible_to(user)
-        .filter(project=lab, round=round_)
-        .select_related("tester", "round__build")
-        .annotate(last_received=Max("receipts__received_at"))
+        PlaytestRun.objects.visible_to(user).filter(project=lab, round=round_).select_related("tester", "round__build")
     )
 
 
@@ -67,12 +70,12 @@ def decorate(report, run):
         tester_label=_("Tester %(id)s") % {"id": str(run.tester.client_id)[:8]},
         first_received_at=run.first_received_at,
         expires_at=run.expires_at,
-        last_received_at=run.last_received,
+        last_received_at=run.last_received_at,
     )
     return report
 
 
-COHORT_LIMIT = 1000
+COHORT_CACHE_SECONDS = 30
 
 
 def filtered_runs(user, lab, round_, filters):
@@ -91,17 +94,18 @@ def filtered_runs(user, lab, round_, filters):
     return runs.order_by("-first_received_at", "-pk")
 
 
-def cohort(runs, adapter):
+def cohort(runs, adapter, *, total=None):
+    limit = limits()["cohort_limit"]
     # Aggregation is an explicit bounded sample; pagination/exports still span all runs.
-    reports = [decorate(observed_summary(run), run) for run in runs[:COHORT_LIMIT]]
+    reports = [decorate(observed_summary(run), run) for run in runs[:limit]]
     summary = cohort_for(adapter, reports)
-    total = runs.count()
+    total = runs.count() if total is None else total
     unavailable = sum(bool(report.get("summary_unavailable")) for report in reports)
     summary.update(
         summary_unavailable=unavailable,
         total_runs=total,
-        truncated=total > COHORT_LIMIT,
-        aggregation_limit=COHORT_LIMIT,
+        truncated=total > limit,
+        aggregation_limit=limit,
     )
     return summary
 
@@ -196,8 +200,20 @@ def round_detail(request, project_id, round_id):
     if form is None:
         return HttpResponseBadRequest(_("Invalid filter."))
     runs = filtered_runs(request.user, lab, round_, form.cleaned_data)
-    summary = cohort(runs, round_.build.adapter)
     page = page_of(runs, request.GET.get("page"))
+    # Access has already been checked; no individual evidence or identifiers are cached.
+    key_data = [
+        str(lab.pk),
+        str(round_.pk),
+        descriptor(round_.build.adapter).summary_version,
+        form.cleaned_data,
+        limits(),
+    ]
+    key = "playtest-cohort:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
+    summary = cache.get(key)
+    if summary is None:
+        summary = cohort(runs, round_.build.adapter, total=page.paginator.count)
+        cache.set(key, summary, COHORT_CACHE_SECONDS)
     page.object_list = [decorate(observed_summary(run), run) for run in page.object_list]
     notes = page_of(
         PlaytestDecision.objects.filter(round=round_).select_related(

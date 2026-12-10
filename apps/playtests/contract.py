@@ -3,13 +3,13 @@
 from functools import lru_cache
 import json
 import math
-from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-ROOT = Path(__file__).resolve().parents[2] / "contracts/playtests"
-LIMITS = json.loads((ROOT / "v1/limits.json").read_text())
+from .adapters import LEGACY_DEFAULT, descriptor
+from .contract_limits import LIMITS, ROOT, compact
+
 ENVELOPE = json.loads((ROOT / "v1/envelope.schema.json").read_text())
 SCHEMAS = Registry().with_resource(ENVELOPE["$id"], Resource.from_contents(ENVELOPE))
 
@@ -21,15 +21,8 @@ def validator_for(path):
     return Draft202012Validator(schema, registry=SCHEMAS)
 
 
-CLOCK_PARTS = ("simulation_ms", "planning_ms", "background_ms", "excluded_ms")
-
-
 class InvalidJSON(ValueError):
     pass
-
-
-def compact(value):
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
 def unique_keys(pairs):
@@ -67,15 +60,20 @@ def validate_bytes(raw):
         )
     except (ValueError, UnicodeError, RecursionError):
         raise InvalidJSON("invalid_json") from None
+    try:
+        compact(value)
+    except (UnicodeError, RecursionError):
+        raise InvalidJSON("invalid_json") from None
     if isinstance(value, dict) and "schema_version" in value and value["schema_version"] != "1.0":
         raise ValueError("unsupported_version")
     if depth(value) > LIMITS["max_json_depth"]:
         raise ValueError("json_too_deep")
-    from .adapters import LEGACY_DEFAULT, descriptor
 
     if isinstance(value, dict):
         value.setdefault("adapter", LEGACY_DEFAULT)
     adapter = descriptor(value.get("adapter", LEGACY_DEFAULT) if isinstance(value, dict) else LEGACY_DEFAULT)
+    if adapter.status == "retired":
+        raise ValueError("unsupported_version")
     validator = validator_for(adapter.schema_path)
     error = next(validator.iter_errors(value), None)
     if error:

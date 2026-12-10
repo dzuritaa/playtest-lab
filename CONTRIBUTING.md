@@ -45,11 +45,12 @@ SQLite (fast local loop; skips PostgreSQL-only row-lock concurrency tests):
 PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
 ```
 
-PostgreSQL (full suite with 0 skipped tests, matching CI):
+PostgreSQL (full suite with 0 skipped tests and coverage floor check, matching CI):
 
 ```bash
 DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
-  PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
+  PYTHONDONTWRITEBYTECODE=1 uv run coverage run manage.py test --noinput && \
+  PYTHONDONTWRITEBYTECODE=1 uv run coverage report
 ```
 
 ### 4. Lint and formatting

@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta
-from datetime import timezone as dt_timezone
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 import json
 from unittest.mock import patch
@@ -28,7 +27,7 @@ from .tests import LabFixture
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
 class RetentionTests(LabFixture):
     def setUp(self):
-        self.first = datetime(2024, 8, 31, 12, tzinfo=dt_timezone.utc)
+        self.first = datetime(2024, 8, 31, 12, tzinfo=UTC)
         self.deadline = six_months_after(self.first)
         self.round.opened_at = self.first - timedelta(days=1)
         self.round.closes_at = self.first + timedelta(days=10)
@@ -50,10 +49,10 @@ class RetentionTests(LabFixture):
         self.assertFalse(PlaytestTester.objects.exists())
 
     def test_boundary_is_calendar_months_and_not_a_fixed_day_count(self):
-        self.assertEqual(self.deadline, datetime(2025, 2, 28, 12, tzinfo=dt_timezone.utc))
+        self.assertEqual(self.deadline, datetime(2025, 2, 28, 12, tzinfo=UTC))
         self.assertEqual(
-            six_months_after(datetime(2023, 8, 31, 12, tzinfo=dt_timezone.utc)),
-            datetime(2024, 2, 29, 12, tzinfo=dt_timezone.utc),
+            six_months_after(datetime(2023, 8, 31, 12, tzinfo=UTC)),
+            datetime(2024, 2, 29, 12, tzinfo=UTC),
         )
         self.assertEqual(purge(apply=True, now=self.deadline - timedelta(microseconds=1))["deleted_runs"], 0)
         self.assertEqual(purge(apply=True, now=self.deadline)["deleted_runs"], 1)
@@ -191,6 +190,37 @@ class RetentionTests(LabFixture):
         reconcile(self.lab.pk, apply=True)
         self.assertEqual(PlaytestBudget.objects.get(project=self.lab).retained_bytes, original)
         self.assertEqual(purge(apply=True, now=self.deadline)["deleted_runs"], 1)
+
+    def test_reconcile_cli_dry_run_apply_and_error_handling(self):
+        import uuid
+
+        budget = PlaytestBudget.objects.get(project=self.lab)
+        original_events, original_bytes = budget.retained_events, budget.retained_bytes
+        daily = (budget.daily_events, budget.daily_bytes)
+        PlaytestBudget.objects.filter(project=self.lab).update(retained_events=0, retained_bytes=0)
+
+        dry_output = StringIO()
+        call_command("reconcile_playtest_budget", project=str(self.lab.pk), stdout=dry_output)
+        dry_data = json.loads(dry_output.getvalue())
+        self.assertEqual(dry_data["mode"], "dry_run")
+        self.assertEqual(dry_data["before"], {"events": 0, "bytes": 0})
+        self.assertEqual(dry_data["expected"], {"events": original_events, "bytes": original_bytes})
+        self.assertFalse(dry_data["daily_counters_changed"])
+        budget.refresh_from_db()
+        self.assertEqual((budget.retained_events, budget.retained_bytes), (0, 0))
+
+        apply_output = StringIO()
+        call_command("reconcile_playtest_budget", project=str(self.lab.pk), apply=True, stdout=apply_output)
+        apply_data = json.loads(apply_output.getvalue())
+        self.assertEqual(apply_data["mode"], "apply")
+        budget.refresh_from_db()
+        self.assertEqual((budget.retained_events, budget.retained_bytes), (original_events, original_bytes))
+        self.assertEqual((budget.daily_events, budget.daily_bytes), daily)
+
+        with self.assertRaises(CommandError):
+            call_command("reconcile_playtest_budget", project="not-a-uuid", stdout=StringIO())
+        with self.assertRaises(CommandError):
+            call_command("reconcile_playtest_budget", project=str(uuid.uuid4()), stdout=StringIO())
 
     def test_cli_defaults_to_simulation_supports_json_and_rejects_invalid_limits(self):
         output = StringIO()

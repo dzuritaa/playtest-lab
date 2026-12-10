@@ -11,7 +11,6 @@ from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.views.decorators.csrf import csrf_exempt
 
-from .contract import LIMITS
 from .errors import ContractViolation, IngestionError
 from .ingestion import check_collection, limits, load_batch, receive_batch
 from .models import PlaytestRound
@@ -107,7 +106,7 @@ def batches(request):
             or request.headers.get("Content-Encoding", "identity").lower() != "identity"
         ):
             raise IngestionError("unsupported_media_type", 415)
-        raw = request.read(LIMITS["max_body_bytes"] + 1)
+        raw = request.read(configured["max_body_bytes"] + 1)
         received_bytes = len(raw)
         batch = load_batch(raw)
         round_ = (

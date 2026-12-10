@@ -259,7 +259,7 @@ class Importer:
 
     def save(self, instance, label):
         try:
-            instance.save()
+            instance.save(**({"importing": True} if isinstance(instance, PlaytestBuild) else {}))
         except ValidationError as exc:
             raise Rejected(
                 _("%(model)s %(pk)s is not valid here: %(errors)s")
@@ -354,6 +354,10 @@ class Importer:
             client_id=client_id,
             coverage=field(record, "coverage"),
             first_received_at=when(field(record, "first_received_at")),
+            last_received_at=max(
+                (when(field(item, "received_at")) for item in children["playtestreceipt"]),
+                default=when(field(record, "first_received_at")),
+            ),
             # Never extended: the original six-month limit from the first receipt on gtc-web.
             expires_at=when(field(record, "expires_at")),
         )

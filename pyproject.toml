@@ -52,7 +52,7 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W"]
+select = ["E", "F", "I", "W", "PIE", "RET"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
@@ -71,3 +71,4 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
+fail_under = 90

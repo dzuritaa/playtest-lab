@@ -15,7 +15,7 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
 
 1. Method, `PLAYTESTS_COLLECTION_ENABLED`, exact `Origin` allowlist, preflight.
 2. Media type and body size; strict JSON; envelope and adapter schema; within-batch invariants (`validate_batch`).
-3. Collection lookup by `collection_id` (`404` when unknown). Only now are rate buckets touched: global circuit breaker, per project, then per run with burst.
+3. Collection lookup by `collection_id` (`404` when unknown). Only now are rate buckets touched: global circuit breaker, per project, then per run with burst. A round with `require_browser_origin=True` rejects a missing `Origin` with `403 origin_denied`; it must have a configured exact HTTPS `browser_origin`. The default is off for native/non-browser engines. A supplied origin must always match the allowlist and the round. These checks repeat under lock. The collection identifier is public in shipped builds, not a secret; see the threat model.
 4. `receive_batch()`:
    1. Ensure the project's budget row exists. `PlaytestProject.save()` creates it; projects without one get it here, committed on its own before the batch transaction.
    2. Open the transaction; take the locks below; re-check the collection window (`collection_error`) and that `round_id`, `build_id` and `adapter` match the round; the start event's `ruleset` must equal the build's.
@@ -44,7 +44,7 @@ Consequences:
 
 - **Batches of different runs of one project run in parallel.** Share locks on the project and round rows do not conflict with each other. Batches of the same run serialize on the run row, which also makes simultaneous retries of one batch return one `201` and one `200`.
 - **The budget row is the only project-wide serialization point**, and only between the conditional `UPDATE` and commit, which follows immediately. The row is never inserted inside a batch transaction, so the first batches of a project do not wait on that insert.
-- **Maintenance never overlaps a batch of the same project.** `purge_playtests` (`retention._purge_group`), `reconcile_playtest_budget` (`retention.reconcile`), `rebuild_playtest_summaries` (`summaries.rebuild`) and `import_playtest_config --include-runs` take the project row `FOR UPDATE`. That waits for in-flight batches and blocks new ones, so their read-modify-write of the budget, orphan tester deletion and summary rewrite cannot race ingestion. Under sustained traffic on one project, purge, rebuild and reconcile can hit their 1 s `lock_timeout`; purge reports `purge_batch_failed` and the next scheduled run retries. `retention.py` was not changed for this; its lock order already matches the table.
+- **Maintenance never overlaps a batch of the same project.** `purge_playtests` (`retention._purge_group`), `reconcile_playtest_budget` (`retention.reconcile`), `rebuild_playtest_summaries` (`summaries.rebuild`) and `import_playtest_config --include-runs` take the project row `FOR UPDATE`. That waits for in-flight batches and blocks new ones, so their read-modify-write of the budget, orphan tester deletion and summary rewrite cannot race ingestion. Under sustained traffic on one project, purge, rebuild and reconcile can hit their 1 s `lock_timeout`; purge reports `purge_batch_failed`; rebuild reports failed run IDs, rolls back each failed run, and continues to the next candidate. Scheduled runs can retry failures.
 - **Round lifecycle and project edits wait for in-flight batches.** `PlaytestRound.open()`, `close()` and `revoke()` lock the round row `FOR UPDATE`; saving a project (enable, disable, archive) updates its row. Both conflict with the share locks, so a batch admitted before a close commits first, and any batch after it sees the new state.
 - **SQLite** has no row locks: `FOR SHARE` is skipped and `select_for_update()` is a no-op, and SQLite serializes writers. Concurrency guarantees are verified on PostgreSQL only (`test_ingestion.ReceiverConcurrencyTests`, `test_ingestion_concurrency`, `test_retention_concurrency`, `test_summary_concurrency`).
 
@@ -58,20 +58,22 @@ Consequences:
 | `last_sequence` | Highest stored sequence |
 | `event_count` | Stored events, for the `max_sequence` quota without counting rows |
 | `stream` | The adapter's `StreamValidator` attributes: per-session last events and starts, singletons, terminal flag, previous event, adapter-specific sets (annual months, talents, capstones, waves…) and the `has_gaps` counters |
-| `summary` | The adapter's `RunSummary` attributes: clocks, phase totals, counters and lists so far |
+| `summary` | The adapter's `RunSummary` attributes: clocks, phase totals, exact counters and bounded display samples |
 
 Both folds are plain objects whose attributes are dicts, lists, sets, tuples, `Counter`s and JSON scalars. `adapters/state.py` encodes them as tagged JSON, so adapters need no serialization code. Restoring checks that the stored attribute names equal a freshly constructed object's; any difference is treated as stale state.
 
 ### Common path
 
-A batch whose new events all have sequences above `last_sequence`, against state with the current `version`, is an **append**. The stored folds are restored, fed only the new events, and saved again. Stored events are not read back. A brand-new run starts from empty folds. Per-batch work is then bounded by the batch (64 events): `LongRunBenchmarkTests` checks that a batch at about 19,900 stored events issues the same number of SQL statements as one at 128 events and loads no stored payload.
+A batch whose new events all have sequences above `last_sequence`, against state with the current `version`, is an **append**. The stored folds are restored, fed only the new events, and saved again. Stored events are not read back. A brand-new run starts from empty folds. Per-append work is bounded by the new batch (at most 64 events) and compact state limited by schema domains, session ceilings and sample caps. `LongRunBenchmarkTests` exercises an active `awakening-6` run with 20,000 events, checks SQL work at the beginning and end, and asserts summary/fold serialized size and bounded run-page rendering. Full replay remains proportional to the stored run length.
 
 ### Full replay
+
+`ingestion.replay()` is the single full-replay implementation used by ingestion fallback, `import_playtest_config` and `summaries.rebuild`. Every path supplies string client session UUIDs, recomputes `has_gaps`, and writes a fresh summary and resumable state. Rebuild uses a direct update under its project lock, without calling model relationship validation per run.
 
 The run's stored events are loaded (up to `max_sequence`), merged with the new ones, validated and summarized from scratch, and the state is rewritten when:
 
 - the batch fills a gap or arrives out of order (a new sequence ≤ `last_sequence`);
-- the state row is missing: runs stored before migration `0002`, imported runs whose state was not built, or after `rebuild_playtest_summaries`, which deletes it;
+- the state row is missing: runs stored before migration `0002`, imported runs whose state was not built, or manually deleted state;
 - `version` differs: the adapter's `SUMMARY_VERSION` or `STATE_VERSION`, or the encoding format, changed;
 - the stored attributes no longer match the code;
 - the adapter does not support incremental state (below).
@@ -116,3 +118,21 @@ WHERE project_id = :project
 Under PostgreSQL `READ COMMITTED`, a concurrent writer of the row makes this statement wait and then re-evaluate the `WHERE` clause on the committed row, so the check and the increment are atomic. Zero rows updated means `429 quota_exceeded` with `Retry-After: 86400`.
 
 `import_playtest_config --include-runs` adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged.
+
+## Bounded histories and review
+
+Awakening speed changes, threat decisions, annual snapshots, cornered threats and checkpoints retain the **first 32 observations** per history in summaries/state; Lane Heroes wave observations use the same cap. Small schema-domain histories (six talents, bounded capstones and at most 24 rite months) remain complete. `history_samples` records received/sample counts and truncation. Shared pages disclose sampling. Speed-transition, threat, cornered-threat and grace counters, plus Madness totals/maxima, cover all received events; annual chart distributions describe the bounded snapshot sample. Full evidence stays in the paginated event timeline and streamed run export. Summary versions changed, so run the rebuild command after upgrading.
+
+Run pages fetch only one timeline page. Round pages load at most `cohort_limit` summaries and one listing page; cohort aggregates are cached for 30 seconds per round, summary version, filters and policy. Aggregate counts may lag ingestion/purge/rebuild by that TTL; the listing and exports use current visibility. No individual run payload or tester ID is stored in the cohort cache. `last_received_at` is maintained in the ingestion transaction and backfilled from receipts by migration; review queries need no receipt join. Listing counts are reused for aggregation. Evidence selection is a numeric run ID, validated against visible, unexpired runs in the same round, with no unbounded run dropdown.
+
+## Operator policy
+
+`settings.PLAYTESTS_INGESTION_LIMITS` is a dictionary parsed from the JSON environment setting. Every override must be a positive integer at or below its published ceiling. `policy.py` registers `playtests.E010` at application startup, surfaced by `manage.py check`, and fails closed on invalid runtime reads. Supported keys:
+
+- Payload: `max_body_bytes`, `max_event_bytes`, `max_events_per_batch`, `max_json_depth`, `max_clock_ms`, `max_comment_characters`.
+- Run quotas: `max_sequence` (maximum retained event count), `max_session_count`, `max_comments_per_run`, `max_receipts_per_run`.
+- Rate ceilings: `requests_global_per_minute`, `requests_per_project_per_minute`, `requests_per_run_per_minute`.
+- Project quotas: `max_project_events_per_day`, `max_project_payload_bytes_per_day`, `max_project_retained_events`, `max_project_retained_payload_bytes`.
+- Review: `page_size`, `max_page_size`, `cohort_limit`; page size also respects `max_page_size`.
+
+Raw bytes, all parsed Unicode keys/values, schema constraints and within-batch invariants are validated before rate admission or hashing. Invalid Unicode produces `400 invalid_json`, including when round comments are disabled. Deployment policy cannot loosen the wire contract; tightening a quota can prevent further uploads to runs already above it.

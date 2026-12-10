@@ -1,222 +1,86 @@
-# Adding an Adapter
+# Adding an adapter
 
-Playtest Lab separates transport (envelope, idempotency, quotas, retention, authz) from game vocabulary (events, stream invariants, summaries, review panels). Adding a new game or a new contract version requires **no edits to core ingestion, models, migrations, forms, views, or generic templates**.
+A new game needs a schema, an adapter module, fixtures, and a catalog entry. Core ingestion, models, migrations, forms, views and shared templates need no edits. Game-specific template tags may live in the adapter's own Django app, registered in `INSTALLED_APPS`; custom presentation templates are optional.
 
-## How the registry works
+## Start from executable files
 
-`contracts/playtests/registry.json` is the declarative catalog loaded at startup by `apps/playtests/adapters/__init__.py`. Each entry builds an immutable `Adapter` dataclass:
+Copy these files and rename `starter-1` and its module path throughout:
 
-```python
-@dataclass(frozen=True)
-class FilterField:
-    name: str
-    label: str
-    choices: tuple[tuple[str, str], ...]
-    summary_key: str
+- `contracts/playtests/starter/batch.schema.json`
+- `contracts/playtests/starter/batch.json` (synthetic batch)
+- `contracts/playtests/starter/manifest.json`
+- `apps/playtests/adapters/starter.py`
 
+The starter is intentionally absent from the production catalog. `StarterAdapterTests` registers those actual files temporarily and exercises schema rejection, HTTP ingestion and all built-in generic review templates. Run it with:
 
-@dataclass(frozen=True)
-class Adapter:
-    name: str
-    label: str
-    module: str | ModuleType
-    schema_path: Path
-    fixtures_path: Path
-    rulesets: tuple[str, ...]
-    status: str = "active"
-    cohort_template: str = "playtests/adapters/generic/cohort.html"
-    run_template: str = "playtests/adapters/generic/run.html"
-    timeline_template: str = "playtests/adapters/generic/event.html"
-    row_template: str = "playtests/adapters/generic/row.html"
-    run_heading_template: str = "playtests/adapters/generic/heading.html"
-    filter_fields: tuple[FilterField, ...] = ()
-    labels: tuple[str, ...] = ("Observation", "Detail")
+```bash
+DJANGO_DEBUG=true uv run python manage.py test apps.playtests.test_round2.StarterAdapterTests
 ```
 
-Lookups use `descriptor(name)` and `get_adapter(name)`. `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` have no database `choices`, so registering a new adapter never triggers a Django migration.
+The schema composes `urn:playtest-lab:envelope:1.0` and its `$defs/event`; it closes the envelope, event, clock and data objects. UUIDs, sequence bounds and clock fields come from the shared definitions. The `ping` event requires `phase: "test"` and empty `data`; identity fields at every level are rejected. For real game events, replace the empty data object with explicit properties, required fields, enums and bounds, keeping it closed. Never replace it with an unconstrained object.
 
-## Worked example (`synthetic-1`)
+The module checks event size, duplicate IDs, ordered sequences, clock partitions and monotonic clocks within a batch. Its stream validator checks ordering and session clocks across batches and records gaps. Add the game's phase/session/terminal invariants in this module, raising `ContractViolation(code, kind)` (`invalid`, `conflict`, or `too_large`), with no Django imports or HTTP status codes.
 
-`SyntheticAdapterTests.test_third_game_ingests_and_renders_with_registration_only` in [apps/playtests/test_architecture.py](../apps/playtests/test_architecture.py) proves the extension boundary end-to-end by registering a third game (`synthetic-1`) without touching core code, templates, or migrations.
+## Register the adapter
 
-### 1. Define the JSON Schema
-
-Create `contracts/playtests/<adapter>/batch.schema.json` composing the shared v1 envelope (`urn:playtest-lab:envelope:1.0`) via `allOf` and closing unknown keys with `"unevaluatedProperties": false`:
+Add an entry to `contracts/playtests/registry.json` under `adapters`:
 
 ```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playtest-lab:synthetic-1",
-  "allOf": [
-    { "$ref": "urn:playtest-lab:envelope:1.0" }
-  ],
-  "properties": {
-    "adapter": { "const": "synthetic-1" },
-    "events": {
-      "items": {
-        "type": "object",
-        "required": ["event_id", "sequence", "type", "phase", "clock", "data"],
-        "properties": {
-          "type": { "const": "ping" }
-        }
-      }
-    }
-  },
-  "unevaluatedProperties": false
-}
-```
-
-Do not duplicate UUIDv4 patterns, `clock`, `comment`, or envelope fields—reference `urn:playtest-lab:envelope:1.0#/$defs/...` where needed. Use the neutral `urn:playtest-lab:<adapter>` namespace for `$id`.
-
-### 2. Create fixtures and a manifest
-
-Create `contracts/playtests/<adapter>/fixtures/manifest.json` with at least one valid batch (or stream) and invalid rejection cases:
-
-```json
-{
-  "valid_batches": ["batch-01.json"],
-  "valid_streams": [],
-  "invalid_batches": ["invalid-type.json"]
-}
-```
-
-Both `contracts/playtests/validate.py --self-test` and `AdapterResourceTests` in `apps/playtests/test_architecture.py` auto-discover every adapter in `registry.json` and run all listed `valid_batches`, `valid_streams`, and `invalid_batches`.
-
-### 3. Implement the adapter module
-
-Create `apps/playtests/adapters/<name>.py` exporting five symbols:
-
-```python
-from ..errors import ContractViolation
-
-SUMMARY_VERSION = "synthetic-1:1"
-
-
-def validate_batch(value):
-    """Within-batch invariants (event byte caps, monotonic clocks, phase rules)."""
-    # Raise ContractViolation("code") for 422, or ContractViolation("code", "too_large") for 413.
-    pass
-
-
-def validate_stream(items, coverage):
-    """Cross-batch invariants across [(session_id, event), ...].
-    Return True if the run has missing sequences or capture_gap events.
-    Raise ContractViolation("content_conflict"|"session_conflict", "conflict") for 409.
-    """
-    return False
-
-
-class RunSummary:
-    def __init__(self, coverage):
-        self.coverage = coverage
-        self.count = 0
-
-    def add(self, session_id, event):
-        self.count += 1
-
-    def result(self):
-        return {
-            "events": self.count,
-            "outcome": "observed",
-            "coverage": self.coverage,
-            "complete": False,
-        }
-
-
-def summarize_cohort(reports):
-    return {
-        "runs": len(reports),
-        "testers": len({report["tester_id"] for report in reports}),
-    }
-```
-
-Rules for adapter modules:
-
-- **No HTTP status codes or Django imports:** Raise `ContractViolation(code, kind)` with `kind` in `("invalid", "conflict", "too_large")`. This keeps the adapter usable by the zero-Django offline validator (`contracts/playtests/validate.py`).
-- **Keep summaries JSON-serializable and honest:** Never fabricate unobserved values as zeros; preserve partial coverage and capture gaps explicitly. Store stable IDs, never translated labels, in summaries and state. Put English labels and `gettext`/`gettext_lazy` calls in Django template tags, and resolve IDs when rendering so a run collected in one language can be reviewed in another.
-- **Bump `SUMMARY_VERSION` (`<adapter>:<n>`)** whenever the `RunSummary.result()` shape changes so stale persisted summaries are flagged until `rebuild_playtest_summaries --apply` runs.
-
-### Optional incremental interface
-
-The five symbols above are sufficient: an adapter without `StreamValidator` uses full replay on every batch. To opt into incremental ingestion, add `StreamValidator(coverage)` with `feed(items)` and `incomplete() -> bool`, usually by subclassing `apps.playtests.adapters.state.StreamFold`:
-
-```python
-from .state import StreamFold
-
-STATE_VERSION = 1
-
-
-class StreamValidator(StreamFold):
-    def feed(self, items):
-        # Check new events in ascending sequence order against previously fed state.
-        # Keep only attributes needed to validate subsequent batches.
-        super().feed(items)  # Shared gap bookkeeping after this layer's checks.
-
-
-def validate_stream(items, coverage):
-    validator = StreamValidator(coverage)
-    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
-    return validator.incomplete()
-```
-
-When extending another adapter's validator, run its `feed(items)` before your adapter-specific checks, as `awakening3`–`awakening5` do. Preserve validation/error precedence between full replay and incremental appends. Both the validator and `RunSummary` must hold resumable state in plain attributes: dicts, lists, sets, tuples, `Counter`s and JSON scalars. `RunSummary.add()` continues folding one event at a time; `result()` must not mutate the fold.
-
-`Adapter.state_version` returns `None` for full-replay adapters, otherwise `"<format>:<adapter>:<STATE_VERSION>:<SUMMARY_VERSION>"`. `STATE_VERSION` defaults to `1`; bump it when either fold's attributes or meaning change without a summary version change. `Adapter.start_state(coverage)` creates both folds; `Adapter.resume_state(coverage, stream, summary)` restores them or raises `StateMismatch` for incompatible attributes/encoding.
-
-Ingestion resumes current state only for appends above the stored `last_sequence`. Missing/stale state, unreadable attributes, gap fills, and out-of-order events fall back to full replay and rebuild the state. Changing `SUMMARY_VERSION` also invalidates incremental state. `rebuild_playtest_summaries --apply` upgrades stale summaries and deletes their state so the next batch replays once. Test incremental vs. full-replay equivalence, reordered batches, retries, and a version change; see `apps/playtests/test_ingestion_incremental.py` and [Ingestion internals](ingestion.md).
-
-### 4. Add review templates (optional)
-
-Every adapter uses five template hooks:
-
-- `cohort_template` — rendered inside the round overview (`templates/playtests/_round_content.html`).
-- `run_template` — rendered inside the run detail view (`templates/playtests/run.html`).
-- `timeline_template` — rendered for each event in `templates/playtests/_timeline.html`.
-- `row_template` — emits three `<td>` cells per run row (`labels[0]`, `labels[1]`, and outcome).
-- `run_heading_template` — short subtitle below `Run #<id>` in `templates/playtests/run.html`.
-
-You can start with the built-in generic templates under `templates/playtests/adapters/generic/` (the defaults on `Adapter`) and replace only the templates where your game needs custom tables or charts. Wrap all user-facing template text in `{% translate %}` / `{% blocktranslate %}` and register any new `registry.json` filter/column labels in `apps/playtests/forms.py` (`_REGISTRY_STRINGS`) and `locale/es/LC_MESSAGES/django.po`.
-
-### 5. Register in `contracts/playtests/registry.json`
-
-Add your adapter key under `"adapters"`:
-
-```json
-"synthetic-1": {
-  "label": "Synthetic 1",
-  "module": "apps.playtests.adapters.synthetic",
-  "schema": "synthetic-1/batch.schema.json",
-  "fixtures": "synthetic-1/fixtures/manifest.json",
+"starter-1": {
+  "label": "Starter 1",
+  "module": "apps.playtests.adapters.starter",
+  "schema": "starter/batch.schema.json",
+  "fixtures": "starter/manifest.json",
   "rulesets": ["test-rules"],
   "status": "active",
-  "templates": {
-    "cohort_template": "playtests/adapters/generic/cohort.html",
-    "run_template": "playtests/adapters/generic/run.html",
-    "timeline_template": "playtests/adapters/generic/event.html",
-    "row_template": "playtests/adapters/generic/row.html",
-    "run_heading_template": "playtests/adapters/generic/heading.html"
-  },
+  "templates": {},
   "labels": ["Observation", "Detail"],
   "filters": []
 }
 ```
 
-If your adapter adds round filters, each item in `"filters"` needs `name`, `label`, `choices` (list of `[value, label]` pairs; include `["", "All"]` and optionally `["unknown", "Unknown"]`), and `summary_key` (a top-level key in `RunSummary.result()`).
+Use a game-specific label and unique adapter identifier for a real integration. The registry validates `active`, `deprecated` and `retired` at load. New builds require an active adapter and an explicit ruleset; see [versioning](versioning.md).
 
-## Adapter PR checklist
+Add valid batches and adversarial invalid batches to the manifest. A manifest may also list `valid_streams` (JSON arrays of batches). The offline self-test discovers every registered adapter. Include rejection cases for identity fields at envelope/event/data levels, invalid UUIDs and clocks, negative sequences, unknown enums, duplicated events and cross-batch conflicts. Keep existing accepted and rejected fixtures unchanged.
 
-- [ ] **Schema:** `contracts/playtests/<adapter>/batch.schema.json` uses `$ref` to `urn:playtest-lab:envelope:1.0`, neutral `$id: urn:playtest-lab:<adapter>`, `"adapter": {"const": "<adapter>"}`, and `"unevaluatedProperties": false`.
-- [ ] **Fixtures & manifest:** `contracts/playtests/<adapter>/fixtures/manifest.json` includes valid batches/streams and adversarial invalid cases (no real player data or production IDs).
-- [ ] **Adapter module:** `apps/playtests/adapters/<name>.py` defines `SUMMARY_VERSION`, `validate_batch`, `validate_stream`, `RunSummary`, `summarize_cohort`; raises only `ContractViolation` (no HTTP status codes or Django imports).
-- [ ] **Templates & i18n:** All 5 template hooks exist and load cleanly; user-facing text is English source wrapped in `{% translate %}`/`{% blocktranslate %}` with Spanish translations compiled via `uv run python scripts/i18n.py compile`.
-- [ ] **Registry entry:** Added to `contracts/playtests/registry.json` with accurate `rulesets` and `status: "active"`.
-- [ ] **Short README:** `contracts/playtests/<adapter>/README.md` documents adapter ID, rulesets, schema, fixtures, and key events.
-- [ ] **Tests:** Contract tests, out-of-order ingestion + idempotency + conflict tests, and private review rendering tests pass.
-- [ ] **Verification commands pass:**
-  ```bash
-  uv run --script contracts/playtests/validate.py --self-test
-  DJANGO_DEBUG=true uv run python manage.py makemigrations --check --dry-run
-  uv run python manage.py test --noinput
-  uv run python scripts/i18n.py check
-  uv run ruff check . && uv run ruff format --check .
-  ```
+## Summary and incremental interfaces
+
+Every module exports `SUMMARY_VERSION`, `validate_batch`, `validate_stream`, `RunSummary` and `summarize_cohort`. `RunSummary(coverage).add(session_id, event)` receives a **string client session UUID**, independent of ingestion, import or rebuild. `result()` returns JSON-serializable observations. The starter returns only `events` and `coverage`; shared templates tolerate omitted outcome, timing and gap metrics.
+
+Keep stable IDs in persisted summaries and resolve translated labels during rendering. Bump `SUMMARY_VERSION` whenever the summary shape or semantics change. Run `rebuild_playtest_summaries --apply` to refresh summaries, `has_gaps` and resumable state together.
+
+### Optional incremental interface
+
+An adapter without `StreamValidator` uses full replay. To opt in, expose `StreamValidator(coverage)` with `feed(items)` and `incomplete() -> bool`; see the starter's subclass of `adapters.state.StreamFold`. Feed ascending events after the stored prefix, validate before updating the fold, and use bounded attributes. In inherited validators, run parent checks first to preserve error precedence. The summary's `add()` and `result()` must also do bounded work; `result()` must not mutate state.
+
+Both folds store plain attributes containing dicts, lists, sets, tuples, `Counter`s and JSON scalars. Bound every collection by a small schema domain or an explicit sample cap. Retain exact counters separately from display samples, and publish sample coverage/truncation. Detailed histories belong in the paginated event timeline/export. Bump `STATE_VERSION` (default `1`) when fold attributes or meaning change independently of the summary.
+
+`Adapter.state_version` is `<format>:<adapter>:<STATE_VERSION>:<SUMMARY_VERSION>`, or `None` for full replay. Missing, stale or unreadable state and out-of-order events invoke the same full replay used by import and rebuild. Current rebuilds persist fresh state. Test replay equivalence, gaps, retries, version changes and maximum-length serialized size.
+
+## Optional presentation and localization
+
+Five registry template hooks default to `templates/playtests/adapters/generic/`:
+
+- `cohort_template`: round overview.
+- `run_template`: run observations.
+- `timeline_template`: one raw event.
+- `row_template`: three table cells for the two adapter columns and outcome.
+- `run_heading_template`: run subtitle.
+
+Keep presentation optional; do not assume another game's summary fields exist. A filter entry contains `name`, `label`, `choices` (`[value, label]` pairs), and a top-level `summary_key`. Shared forms build filters from this metadata.
+
+`scripts/i18n.py` extracts registry labels, filter labels and choice labels directly. No registration in `forms.py` is needed. Wrap English template text in Django translation tags and Python UI text in gettext. Add Spanish translations for newly extracted messages to `locale/es/LC_MESSAGES/django.po`, then compile and check.
+
+## Verification
+
+```bash
+uv run --script contracts/playtests/validate.py --self-test
+DJANGO_DEBUG=true uv run python manage.py makemigrations --check --dry-run
+uv run python manage.py test --noinput
+uv run python scripts/i18n.py compile
+uv run python scripts/i18n.py check
+uv run ruff check .
+uv run ruff format --check .
+```
+
+Include a short contract README and tests for closed schemas, stream invariants, HTTP idempotency/conflicts, generic review rendering, and full-replay/rebuild equivalence. PostgreSQL must run the concurrency suite with zero skips before merge.

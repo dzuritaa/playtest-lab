@@ -17,7 +17,7 @@ from .models import (
     PlaytestRound,
     PlaytestRun,
 )
-from .tests import LabFixture
+from .tests import LabFixture, create_build
 
 ROOT = Path(__file__).resolve().parents[2] / "contracts/playtests"
 
@@ -66,9 +66,7 @@ class ReviewFixture(LabFixture):
         PlaytestRun.objects.filter(pk=cls.expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         _, _response = ingest(client, cls.other_round, cls.base_body)
         cls.foreign_run = PlaytestRun.objects.get(project=cls.other_lab)
-        cls.follow_build = PlaytestBuild.objects.create(
-            project=cls.lab, label="Build de seguimiento", source_revision="e5-next"
-        )
+        cls.follow_build = create_build(project=cls.lab, label="Build de seguimiento", source_revision="e5-next")
         cls.follow_round = PlaytestRound.objects.create(
             build=cls.follow_build, label="Ensayo siguiente", question="¿Mejoró el recorrido?"
         )
@@ -165,7 +163,7 @@ class ReviewAccessTests(ReviewFixture):
             self.assertEqual(response.status_code, 200)
             self.assertIn("no-store", response["Cache-Control"])
             self.assertIn("noindex", response["X-Robots-Tag"])
-            self.assertEqual(response["Referrer-Policy"], "same-origin")
+            self.assertEqual(response["Referrer-Policy"], "no-referrer")
             self.assertNotContains(response, "G-PRIVATE-TEST")
             if not headers:
                 self.assertContains(response, 'hx-history="false"')
@@ -336,7 +334,7 @@ class DecisionTests(ReviewFixture):
         response = self.client.get(self.route())
         self.assertContains(response, "Evidence expired or removed")
         self.assertNotContains(response, f'href="{self.route("run")}"')
-        # This is an isolated test of FK behavior, not implementation of E6 purge.
+        # This is an isolated test of FK behavior, not implementation of retention purge.
         self.base_run.delete()
         note = PlaytestDecision.objects.get()
         self.assertIsNone(note.evidence_run_id)

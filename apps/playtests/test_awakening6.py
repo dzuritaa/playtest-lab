@@ -264,8 +264,8 @@ class Awakening6ContractTests(SimpleTestCase):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-6", ruleset="alignment-7")
         build.clean_fields(exclude=["project"])
         build.clean()
-        self.assertEqual(get_adapter("awakening-6").SUMMARY_VERSION, "awakening-6:2")
-        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:3")
+        self.assertEqual(get_adapter("awakening-6").SUMMARY_VERSION, "awakening-6:3")
+        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-6", "alignment-6"), ("awakening-5", "alignment-7")):
             with self.assertRaises(ValidationError):
                 PlaytestBuild(adapter=adapter, ruleset=ruleset).clean()
@@ -303,7 +303,7 @@ class Awakening6ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual(run.summary_version, "awakening-6:2")
+        self.assertEqual(run.summary_version, "awakening-6:3")
         self.assertEqual(run.summary["rite_halted_count"], 2)
         self.assertEqual(run.summary["madness_mean"], 50)
         self.assertEqual(run.summary["grace_months_total"], 10)

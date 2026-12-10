@@ -17,14 +17,14 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `DJANGO_DEBUG` | `false` | Fail-closed. Enable only in local development. |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` in debug/test; empty in prod | Comma-separated hostnames. Required in production. |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` in debug/test; empty in prod | Canonical public URL; if `https://...`, its origin becomes the default `CSRF_TRUSTED_ORIGINS`. |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | Origin of `PUBLIC_BASE_URL` if `https://` | Comma-separated trusted HTTPS origins for CSRF checks. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Origin of `PUBLIC_BASE_URL` if `https://` | Comma-separated trusted HTTPS origins for CSRF checks. Blank values fall back to the HTTPS origin of `PUBLIC_BASE_URL`. |
 | `DJANGO_SECURE_SSL_REDIRECT` | `true` when hardened | Redirects HTTP to HTTPS. Exempts `/healthz/` and `/readyz/`. |
 | `DJANGO_SESSION_COOKIE_SECURE` | `true` when hardened | Marks session cookies `Secure`. |
 | `DJANGO_CSRF_COOKIE_SECURE` | `true` when hardened | Marks CSRF cookies `Secure`. |
 | `DJANGO_SECURE_HSTS_SECONDS` | `31536000` when hardened, `0` in debug/test | HSTS max-age in seconds. |
 | `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `true` when HSTS > 0 | Adds `includeSubDomains` to HSTS. |
 | `DJANGO_SECURE_HSTS_PRELOAD` | `true` when HSTS > 0 | Adds `preload` to HSTS. |
-| `DJANGO_SECURE_PROXY_SSL_HEADER` | `HTTP_X_FORWARDED_PROTO,https` when hardened | Format `HEADER_NAME,value`. Set empty string to disable when not behind a TLS proxy. |
+| `DJANGO_SECURE_PROXY_SSL_HEADER` | `HTTP_X_FORWARDED_PROTO,https` when hardened | Format `HEADER_NAME,value`. Only network isolation (`BIND_ADDRESS=127.0.0.1` + reverse proxy overwriting `X-Forwarded-Proto`) shields this header from spoofing—`GUNICORN_FORWARDED_ALLOW_IPS` does not. Set empty string (`DJANGO_SECURE_PROXY_SSL_HEADER=`) whenever Gunicorn is reachable without a TLS proxy. |
 | `DJANGO_LOG_LEVEL` | `INFO` | Root logger level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 
 *"Hardened" means `DJANGO_DEBUG=false` outside `manage.py test`.*
@@ -44,16 +44,17 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `GUNICORN_TIMEOUT` | `30` | Gunicorn worker timeout in seconds. |
 | `GUNICORN_GRACEFUL_TIMEOUT` | `30` | Gunicorn graceful shutdown timeout in seconds. |
 | `GUNICORN_KEEPALIVE` | `5` | Gunicorn keep-alive timeout in seconds. |
-| `GUNICORN_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Trusted proxy IP/CIDR for `X-Forwarded-*` headers. Never use `*` on an exposed port. |
+| `GUNICORN_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Trusted proxy IP/CIDR for Gunicorn's forwarded-header parsing (`wsgi.url_scheme`/`REMOTE_ADDR`). Never use `*` on an exposed port. When host Nginx proxies to Docker Compose's `web` container, set this to the Docker bridge gateway IP/subnet (for example `172.16.0.0/12` or the Compose network gateway), because bridge NAT replaces `127.0.0.1`. |
 
 ### Telemetry and retention
 
 | Variable | Default | Notes |
 |---|---|---|
 | `PLAYTESTS_COLLECTION_ENABLED` | `false` | Global ingestion kill switch. Keep `false` until TLS, proxy limits, and purge scheduling are verified. |
-| `PLAYTESTS_ALLOWED_ORIGINS` | `""` | Comma-separated exact HTTPS origins permitted to POST batches (no paths, no wildcards), e.g. `https://html-classic.itch.zone`. |
+| `PLAYTESTS_ALLOWED_ORIGINS` | `""` | Comma-separated exact HTTPS origins permitted to POST batches (no paths, trailing slashes, or wildcards), e.g. `https://html-classic.itch.zone`. Validated at startup by `apps/playtests/checks.py` (`playtests.E001`). |
 | `PLAYTESTS_OPERATOR_NAME` | `Playtest Lab operator` | Display name shown in review pages and permission messages. |
-| `MAINTENANCE_MAX_AGE_MINUTES` | `1500` when collection enabled, `0` when disabled | Max age (minutes) of the `purge_playtests` heartbeat before `/readyz/` returns `503 degraded`. |
+| `PLAYTESTS_INGESTION_LIMITS` | `{}` | Optional JSON object tightening contract/policy limits (for example `{"max_project_events_per_day": 10000}`). Must be a valid JSON object; `apps/playtests/policy.py` validates at startup that entries only tighten ceilings in `contracts/playtests/v1/limits.json`. |
+| `MAINTENANCE_MAX_AGE_MINUTES` | `1500` | Max age (minutes) of the `purge_playtests` heartbeat before `/readyz/` returns `503 degraded` and `playtest_status --check` fails. Applies whenever collection is enabled **or** stored runs/testers exist; set `0` explicitly only to disable readiness retention checks. |
 | `MAINTENANCE_INTERVAL_SECONDS` | `3600` | Interval (seconds) between purge cycles in the Compose `maintenance` service. |
 
 ## Deploying with Docker Compose
@@ -61,9 +62,9 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 `docker-compose.yml` defines four services:
 
 1. `db` — PostgreSQL 16 (`postgres:16-alpine`) with a `pg_isready` healthcheck and persistent `pgdata` volume.
-2. `migrate` — one-shot service that runs `python manage.py migrate --noinput` once `db` is healthy.
-3. `web` — non-root Gunicorn runtime (`Dockerfile`, built from `uv.lock`, excluding `.env*` and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck.
-4. `maintenance` — hourly loop running `purge_playtests --apply` (up to 20 bounded passes until complete) followed by `playtest_status --check`.
+2. `migrate` — builds the shared `playtest-lab:local` image once and runs `python manage.py migrate --noinput` once `db` is healthy.
+3. `web` — reuses `playtest-lab:local` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*` and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck.
+4. `maintenance` — reuses `playtest-lab:local` in an hourly loop running `purge_playtests --apply` (up to 20 bounded passes until complete) followed by `playtest_status --check` (logging a warning on failure while `/readyz/` reports `503 degraded`).
 
 Start the stack:
 
@@ -80,7 +81,7 @@ Create an initial superuser (operators need `is_staff=True` and `playtests.manag
 docker compose exec web python manage.py createsuperuser
 ```
 
-Place a TLS-terminating reverse proxy in front of `127.0.0.1:8000`. Use [deploy/nginx.conf](../deploy/nginx.conf) as the baseline for per-IP rate limits (`4 req/s` on ingestion, `5 req/m` on login), `64k` body cap, timeouts, and disabled access logs on private routes.
+Place a TLS-terminating reverse proxy in front of `127.0.0.1:8000`. Use [deploy/nginx.conf](../deploy/nginx.conf) as the baseline for per-IP rate limits (`4 req/s` on ingestion, `5 req/m` on login), `64k` body cap, timeouts, `Referrer-Policy: no-referrer`, and privacy-safe logging (`log_format playtest_safe` without query strings or `$http_referer`, disabled access logs on private paths, and `crit` error logging). When host Nginx proxies into Docker Compose's `web` container, set `GUNICORN_FORWARDED_ALLOW_IPS` to the Docker bridge gateway IP/subnet (see [deploy/README.md](../deploy/README.md)).
 
 ### Local HTTP testing with Compose
 
@@ -204,7 +205,8 @@ If you are migrating an existing deployment or live game client from `gtc-web`, 
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Startup fails with `ImproperlyConfigured: DJANGO_SECRET_KEY ...` | `DJANGO_DEBUG` is `false` and key is missing, short, or uses a placeholder (`dev-*`, `change-me`, `replace-with`, `insecure`). | Generate a 48+ char random secret and set `DJANGO_SECRET_KEY` in the runtime environment. |
-| `/readyz/` returns `503` with `playtest_purge_stale` | Collection is enabled (or data exists) and `purge_playtests --apply` has not completed within `MAINTENANCE_MAX_AGE_MINUTES`. | Check the `maintenance` container logs or host cron, then run `manage.py purge_playtests --apply` until `complete=true`. |
+| `/readyz/` returns `503` with `playtest_purge_stale` | Collection is enabled **or** stored runs/testers exist, and `purge_playtests --apply` has not completed within `MAINTENANCE_MAX_AGE_MINUTES` (default `1500`). | Check the `maintenance` container logs or host cron, then run `manage.py purge_playtests --apply` until `complete=true`. |
+| Startup or `manage.py check` fails with `playtests.E001` | An entry in `PLAYTESTS_ALLOWED_ORIGINS` is not an exact `https://host[:port]` origin (for example, trailing slash, path, `http://`, or wildcard). | Fix `PLAYTESTS_ALLOWED_ORIGINS` to contain only exact HTTPS origins such as `https://html-classic.itch.zone`. |
 | `purge_playtests` reports `accounting_mismatch` | `PlaytestBudget` retained counters drifted below the runs being purged. | Run `manage.py reconcile_playtest_budget --project <uuid> --dry-run`, inspect, back up, then `--apply`, and re-run `purge_playtests --apply`. |
 | `purge_playtests` reports `blocked_runs > 0` | A run expired while its round's upload window has not ended or been revoked. | Inspect the round dates in `/admin/` and close or revoke the round before retrying purge. |
 | Ingestion returns `503 collection_paused` | `PLAYTESTS_COLLECTION_ENABLED=false`, project disabled/archived, round is draft/paused, or current time is before `opened_at`. | Enable the global flag, enable the project, open the round, and uncheck `collection_paused`. |

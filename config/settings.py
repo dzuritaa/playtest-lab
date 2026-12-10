@@ -1,5 +1,6 @@
 """Standalone settings for Playtest Lab."""
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -57,11 +58,11 @@ def parse_proxy_ssl_header(raw_value):
     return (parts[0], parts[1])
 
 
-def default_maintenance_max_age(collection_enabled):
-    return DEFAULT_MAINTENANCE_MAX_AGE_MINUTES if collection_enabled else 0
+def default_maintenance_max_age(collection_enabled=False):
+    return DEFAULT_MAINTENANCE_MAX_AGE_MINUTES
 
 
-def resolve_maintenance_max_age(raw_value, *, collection_enabled):
+def resolve_maintenance_max_age(raw_value, *, collection_enabled=False):
     cleaned = "" if raw_value is None else str(raw_value).strip()
     if not cleaned:
         return default_maintenance_max_age(collection_enabled)
@@ -73,6 +74,24 @@ def default_csrf_trusted_origins(public_base_url_value):
     if parsed.scheme == "https" and parsed.netloc:
         return [f"{parsed.scheme}://{parsed.netloc}"]
     return []
+
+
+def resolve_csrf_trusted_origins(raw_origins, public_base_url_value):
+    cleaned = [str(origin).strip() for origin in (raw_origins or []) if str(origin).strip()]
+    return cleaned or default_csrf_trusted_origins(public_base_url_value)
+
+
+def parse_ingestion_limits(raw_value):
+    cleaned = "" if raw_value is None else str(raw_value).strip()
+    if not cleaned:
+        return {}
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        raise ImproperlyConfigured("PLAYTESTS_INGESTION_LIMITS must be valid JSON.") from exc
+    if not isinstance(parsed, dict):
+        raise ImproperlyConfigured("PLAYTESTS_INGESTION_LIMITS must be a JSON object.")
+    return parsed
 
 
 _IS_TEST_COMMAND = len(sys.argv) > 1 and Path(sys.argv[0]).name == "manage.py" and sys.argv[1] == "test"
@@ -201,7 +220,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+SECURE_REFERRER_POLICY = "no-referrer"
 X_FRAME_OPTIONS = "DENY"
 SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", default=31536000 if _HARDENED else 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
@@ -215,16 +234,16 @@ SECURE_HSTS_PRELOAD = env.bool(
 SECURE_PROXY_SSL_HEADER = parse_proxy_ssl_header(
     env.str("DJANGO_SECURE_PROXY_SSL_HEADER", default="HTTP_X_FORWARDED_PROTO,https" if _HARDENED else "")
 )
-CSRF_TRUSTED_ORIGINS = env.list(
-    "DJANGO_CSRF_TRUSTED_ORIGINS",
-    default=default_csrf_trusted_origins(PUBLIC_BASE_URL),
+CSRF_TRUSTED_ORIGINS = resolve_csrf_trusted_origins(
+    env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[]),
+    PUBLIC_BASE_URL,
 )
 
 # Playtest Lab collection defaults: disabled until explicitly configured.
 PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
-PLAYTESTS_INGESTION_LIMITS = {}
+PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(
     env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""),
     collection_enabled=PLAYTESTS_COLLECTION_ENABLED,

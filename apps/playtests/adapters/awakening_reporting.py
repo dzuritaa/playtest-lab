@@ -8,6 +8,7 @@ from collections import Counter
 from statistics import median
 
 from ..errors import ContractViolation
+from .history import coverage, record
 
 CLOCKS = ("elapsed_ms", "simulation_ms", "planning_ms", "background_ms", "excluded_ms")
 PHASES = ("placing", "playing", "alignment", "awakening")
@@ -48,6 +49,7 @@ class RunSummary:
         self.spent = spent_zero()
         self.last_month = None
         self.checkpoints = []
+        self.history_counts = Counter()
 
     def add(self, session_id, event):
         sequence, kind, phase = event["sequence"], event["type"], event["phase"]
@@ -110,13 +112,16 @@ class RunSummary:
             if self.prefix and previous and previous["phase"] in self.entered:
                 self.bounded.add(previous["phase"])
         if kind == "checkpoint_reached":
-            self.checkpoints.append(
+            record(
+                self.history_counts,
+                "checkpoints",
+                self.checkpoints,
                 {
                     "checkpoint": data["checkpoint"],
                     "region": data.get("region"),
                     "sequence": sequence,
                     "game_month": event["game_month"],
-                }
+                },
             )
         if "spent" in data:
             action = (
@@ -136,6 +141,7 @@ class RunSummary:
         observed_ms = self.clock["simulation_ms"] + self.clock["planning_ms"]
         return {
             "coverage": self.coverage,
+            "history_samples": coverage(self.history_counts),
             "difficulty": self.difficulty,
             "seed": self.seed,
             "starting_region": self.starting_region,
@@ -221,6 +227,9 @@ def summarize_cohort(reports):
     finished = [report for report in reports if report["outcome"] in ("won", "lost")]
     return {
         "runs": len(reports),
+        "history_sampled": any(
+            item["truncated"] for report in reports for item in report.get("history_samples", {}).values()
+        ),
         "testers": len({report["tester_id"] for report in reports}),
         "outcomes": [{"id": key, "count": outcomes[key]} for key in OUTCOMES],
         "finished": len(finished),

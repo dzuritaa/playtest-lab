@@ -8,7 +8,10 @@ timeout = int(os.environ.get("GUNICORN_TIMEOUT", "30"))
 graceful_timeout = int(os.environ.get("GUNICORN_GRACEFUL_TIMEOUT", "30"))
 keepalive = int(os.environ.get("GUNICORN_KEEPALIVE", "5"))
 
-# Restrict trusted proxy headers to the reverse proxy IP/CIDR (never '*' on an exposed port).
+# Trusted reverse-proxy IP/CIDR for Gunicorn's forwarded-header parsing (wsgi.url_scheme / REMOTE_ADDR).
+# In Docker bridge networking behind host Nginx, set this to the bridge gateway IP/subnet (not 127.0.0.1).
+# Note: forwarded_allow_ips does NOT shield Django's SECURE_PROXY_SSL_HEADER from spoofing; network isolation
+# (loopback bind + proxy overwriting X-Forwarded-Proto) is the real safeguard.
 forwarded_allow_ips = os.environ.get("GUNICORN_FORWARDED_ALLOW_IPS", "127.0.0.1")
 
 accesslog = "-"

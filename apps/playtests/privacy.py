@@ -24,7 +24,7 @@ def private(view):
                 response = HttpResponse(_("This resource is not available."), status=404)
         response["Cache-Control"] = "private, no-store"
         response["X-Robots-Tag"] = "noindex, nofollow"
-        response["Referrer-Policy"] = "same-origin"
+        response["Referrer-Policy"] = "no-referrer"
         patch_vary_headers(response, ("HX-Request", "HX-Target", "Cookie"))
         return response
 

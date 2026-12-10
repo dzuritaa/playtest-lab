@@ -4,8 +4,9 @@ from collections import Counter, defaultdict
 
 from ..errors import ContractViolation
 from . import awakening3
+from .history import record
 
-SUMMARY_VERSION = "awakening-4:3"
+SUMMARY_VERSION = "awakening-4:4"
 BRANCHES = ("congregation", "hidden_hand", "harbinger")
 
 
@@ -84,7 +85,7 @@ class RunSummary(awakening3.RunSummary):
         if kind == "talent_taken":
             self.talents.append(row)
         if kind == "threat_spawned" and data["cornered"]:
-            self.cornered.append(row)
+            record(self.history_counts, "cornered", self.cornered, row)
         if kind == "action_performed" and data["action"] in ("bury", "restore"):
             self.new_actions[data["action"]] += 1
 
@@ -100,7 +101,7 @@ class RunSummary(awakening3.RunSummary):
             branches=branch_rows(Counter(row["branch"] for row in self.talents)),
             unused_slot_months=[row["game_month"] for row in self.snapshots if row["unused_slots"] > 0],
             cornered_threats=self.cornered,
-            cornered_count=len(self.cornered),
+            cornered_count=self.history_counts["cornered"],
             bury_count=self.new_actions["bury"],
             restore_count=self.new_actions["restore"],
         )

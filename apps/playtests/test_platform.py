@@ -9,13 +9,17 @@ import subprocess
 import sys
 
 from django.conf import settings
+from django.core.checks import Tags, run_checks
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
+from django.urls import reverse
 
 from config.settings import (
     DEFAULT_MAINTENANCE_MAX_AGE_MINUTES,
     default_csrf_trusted_origins,
+    parse_ingestion_limits,
     parse_proxy_ssl_header,
+    resolve_csrf_trusted_origins,
     resolve_maintenance_max_age,
     resolve_secret_key,
     should_read_dotenv,
@@ -59,14 +63,15 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertTrue(should_read_dotenv({"DJANGO_ENV": "development"}))
         self.assertTrue(should_read_dotenv({"DJANGO_DEBUG": "true"}))
 
-    def test_maintenance_max_age_defaults_nonzero_when_collection_enabled(self):
+    def test_maintenance_max_age_defaults_nonzero_regardless_of_collection(self):
         self.assertEqual(resolve_maintenance_max_age("", collection_enabled=True), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
+        self.assertEqual(resolve_maintenance_max_age("", collection_enabled=False), DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
         self.assertGreater(DEFAULT_MAINTENANCE_MAX_AGE_MINUTES, 0)
-        self.assertEqual(resolve_maintenance_max_age("", collection_enabled=False), 0)
         self.assertEqual(resolve_maintenance_max_age("720", collection_enabled=True), 720)
         self.assertEqual(resolve_maintenance_max_age("0", collection_enabled=True), 0)
+        self.assertEqual(resolve_maintenance_max_age("0", collection_enabled=False), 0)
 
-    def test_proxy_ssl_header_and_csrf_defaults(self):
+    def test_proxy_ssl_header_csrf_and_ingestion_limits_parsing(self):
         self.assertIsNone(parse_proxy_ssl_header(""))
         self.assertEqual(parse_proxy_ssl_header("HTTP_X_FORWARDED_PROTO,https"), ("HTTP_X_FORWARDED_PROTO", "https"))
         with self.assertRaises(ImproperlyConfigured):
@@ -76,6 +81,65 @@ class PlatformSettingsTests(SimpleTestCase):
             ["https://playtests.example.com"],
         )
         self.assertEqual(default_csrf_trusted_origins("http://localhost:8000"), [])
+        self.assertEqual(
+            resolve_csrf_trusted_origins([], "https://playtests.example.com"),
+            ["https://playtests.example.com"],
+        )
+        self.assertEqual(
+            resolve_csrf_trusted_origins(["", "  "], "https://playtests.example.com"),
+            ["https://playtests.example.com"],
+        )
+        self.assertEqual(
+            resolve_csrf_trusted_origins(["https://custom.example.com"], "https://playtests.example.com"),
+            ["https://custom.example.com"],
+        )
+        self.assertEqual(parse_ingestion_limits(""), {})
+        self.assertEqual(parse_ingestion_limits("   "), {})
+        self.assertEqual(parse_ingestion_limits(None), {})
+        self.assertEqual(
+            parse_ingestion_limits('{"max_project_events_per_day": 1000}'),
+            {"max_project_events_per_day": 1000},
+        )
+        for bad_json in ("{bad", "[]", "123", '"text"'):
+            with self.subTest(bad_json=bad_json), self.assertRaises(ImproperlyConfigured):
+                parse_ingestion_limits(bad_json)
+
+    def test_empty_string_env_overrides_and_limits_in_clean_process(self):
+        probe = (
+            "import json, django; django.setup(); from django.conf import settings; "
+            "print(json.dumps({"
+            "'proxy_header': settings.SECURE_PROXY_SSL_HEADER, "
+            "'csrf_origins': settings.CSRF_TRUSTED_ORIGINS, "
+            "'referrer_policy': settings.SECURE_REFERRER_POLICY, "
+            "'maintenance_max_age': settings.MAINTENANCE_MAX_AGE_MINUTES, "
+            "'ingestion_limits': settings.PLAYTESTS_INGESTION_LIMITS, "
+            "}))"
+        )
+        prod_env = _clean_env(
+            DJANGO_ENV="production",
+            DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+            DJANGO_ALLOWED_HOSTS="playtests.example.com",
+            PUBLIC_BASE_URL="https://playtests.example.com",
+            DJANGO_CSRF_TRUSTED_ORIGINS="",
+            DJANGO_SECURE_PROXY_SSL_HEADER="",
+            PLAYTESTS_COLLECTION_ENABLED="false",
+            MAINTENANCE_MAX_AGE_MINUTES="",
+            PLAYTESTS_INGESTION_LIMITS='{"requests_per_project_per_minute": 30}',
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=REPO_ROOT,
+            env=prod_env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        data = json.loads(result.stdout)
+        self.assertIsNone(data["proxy_header"])
+        self.assertEqual(data["csrf_origins"], ["https://playtests.example.com"])
+        self.assertEqual(data["referrer_policy"], "no-referrer")
+        self.assertEqual(data["maintenance_max_age"], DEFAULT_MAINTENANCE_MAX_AGE_MINUTES)
+        self.assertEqual(data["ingestion_limits"], {"requests_per_project_per_minute": 30})
 
     def test_production_defaults_and_deploy_check_pass_in_clean_process(self):
         probe = (
@@ -181,3 +245,68 @@ class PlatformSettingsTests(SimpleTestCase):
                         node.module.startswith("apps.playtests"),
                         f"{path} imports from {node.module}",
                     )
+
+    @override_settings(PLAYTESTS_ALLOWED_ORIGINS=["https://html-classic.itch.zone", "https://play.example.com:8443"])
+    def test_allowed_origins_system_check_accepts_exact_https_origins(self):
+        errors = [item for item in run_checks(tags=[Tags.security]) if item.id == "playtests.E001"]
+        self.assertEqual(errors, [])
+
+    def test_allowed_origins_system_check_rejects_malformed_entries(self):
+        bad_values = (
+            ["https://html-classic.itch.zone/"],
+            ["http://html-classic.itch.zone"],
+            ["https://*.itch.zone"],
+            ["https://html-classic.itch.zone/game"],
+            ["https://html-classic.itch.zone?foo=bar"],
+            ["https://user:pass@html-classic.itch.zone"],
+            [" https://html-classic.itch.zone"],
+            ["not-an-origin"],
+            "https://html-classic.itch.zone",
+        )
+        for bad in bad_values:
+            with self.subTest(bad=bad), override_settings(PLAYTESTS_ALLOWED_ORIGINS=bad):
+                errors = [item for item in run_checks(tags=[Tags.security]) if item.id == "playtests.E001"]
+                self.assertTrue(errors, f"Expected playtests.E001 for {bad!r}")
+
+    def test_deploy_check_fails_on_invalid_allowed_origin_in_clean_process(self):
+        prod_env = _clean_env(
+            DJANGO_ENV="production",
+            DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+            DJANGO_ALLOWED_HOSTS="playtests.example.com",
+            PUBLIC_BASE_URL="https://playtests.example.com",
+            PLAYTESTS_ALLOWED_ORIGINS="https://html-classic.itch.zone/",
+        )
+        result = subprocess.run(
+            [sys.executable, "manage.py", "check", "--deploy", "--fail-level", "WARNING"],
+            cwd=REPO_ROOT,
+            env=prod_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("playtests.E001", result.stderr + result.stdout)
+
+    def test_unconfigured_password_reset_routes_are_not_exposed(self):
+        for name in ("login", "logout", "password_change", "password_change_done"):
+            self.assertTrue(reverse(name).startswith("/accounts/"))
+        login_response = self.client.get(reverse("login"))
+        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(login_response["Referrer-Policy"], "no-referrer")
+        for path in ("/accounts/password_reset/", "/accounts/password_reset/done/", "/accounts/reset/done/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_nginx_sample_enforces_privacy_safe_logging_and_no_referrer(self):
+        nginx_conf = (REPO_ROOT / "deploy" / "nginx.conf").read_text()
+        self.assertIn("map $uri $playtest_loggable", nginx_conf)
+        self.assertIn("~^/playtests/", nginx_conf)
+        self.assertIn("~^/api/playtests/", nginx_conf)
+        self.assertIn("log_format playtest_safe", nginx_conf)
+        log_format_section = nginx_conf.split("log_format playtest_safe", 1)[1].split(";", 1)[0]
+        self.assertNotIn("$http_referer", log_format_section)
+        self.assertNotIn("$request_uri", log_format_section)
+        self.assertNotIn("$args", log_format_section)
+        self.assertIn("playtest_safe if=$playtest_loggable;", nginx_conf)
+        self.assertIn("log_not_found off;", nginx_conf)
+        self.assertIn('add_header Referrer-Policy "no-referrer" always;', nginx_conf)
+        self.assertIn("error_log /var/log/nginx/playtest-lab.error.log crit;", nginx_conf)

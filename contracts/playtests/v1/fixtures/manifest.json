@@ -68,5 +68,11 @@
     },
     "expected_result": "won",
     "synthetic_timing": true
-  }
+  },
+  "invalid_batches": [
+    "surrogate-comment.json",
+    "surrogate-key.json",
+    "surrogate-event.json",
+    "surrogate-nested-key.json"
+  ]
 }

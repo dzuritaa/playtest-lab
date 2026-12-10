@@ -82,17 +82,21 @@ jobs:
       - run: uv run python scripts/i18n.py check --with-makemessages
 
   test-sqlite:
-    name: Tests (SQLite)
+    name: Tests (SQLite, Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
-      - run: uv python install ${{ env.PYTHON_VERSION }}
-      - run: uv sync --frozen
-      - run: uv run python manage.py test --noinput
+      - run: uv python install ${{ matrix.python-version }}
+      - run: uv sync --frozen --python ${{ matrix.python-version }}
+      - run: uv run --python ${{ matrix.python-version }} python manage.py test --noinput
 
   test-postgres:
     name: Tests (PostgreSQL 16, 0 skipped)
@@ -137,6 +141,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate docker-compose.yml config with dummy secrets
+        shell: bash
+        run: |
+          DJANGO_SECRET_KEY="ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
+          POSTGRES_PASSWORD="ci-compose-postgres-password" \
+          docker compose config -q
+          rendered="$(
+            DJANGO_SECRET_KEY="ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
+            POSTGRES_PASSWORD="ci-compose-postgres-password" \
+            DJANGO_SECURE_PROXY_SSL_HEADER="" \
+            docker compose config
+          )"
+          echo "$rendered" | grep -Eq 'DJANGO_SECURE_PROXY_SSL_HEADER: ""'
       - name: Build image with synthetic .env canary excluded
         shell: bash
         run: |

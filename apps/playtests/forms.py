@@ -1,24 +1,9 @@
 from django import forms
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, gettext_noop
+from django.utils.translation import gettext_lazy
 
 from .adapters import LEGACY_DEFAULT, descriptor
 from .models import PlaytestBuild, PlaytestDecision, PlaytestRound, PlaytestRun
-
-# Labels loaded from contracts/playtests/registry.json so makemessages extracts them.
-_REGISTRY_STRINGS = (
-    gettext_noop("Difficulty"),
-    gettext_noop("First power"),
-    gettext_noop("All"),
-    gettext_noop("Easy"),
-    gettext_noop("Normal"),
-    gettext_noop("Hard"),
-    gettext_noop("Unknown"),
-    gettext_noop("Attempt"),
-    gettext_noop("Swaps"),
-    gettext_noop("Observation"),
-    gettext_noop("Detail"),
-)
 
 
 class RoundFilterForm(forms.Form):
@@ -43,15 +28,20 @@ class BuildForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from .adapters import ADAPTERS
 
+        available = {
+            name: adapter
+            for name, adapter in ADAPTERS.items()
+            if adapter.status == "active" or (not self.instance._state.adding and name == self.instance.adapter)
+        }
         if "adapter" in self.fields:
             self.fields["adapter"] = forms.ChoiceField(
-                choices=[(name, adapter.label) for name, adapter in ADAPTERS.items()]
+                choices=[(name, _(adapter.label)) for name, adapter in available.items()]
             )
         if "ruleset" in self.fields:
             self.fields["ruleset"] = forms.ChoiceField(
                 choices=[
                     (rule, rule)
-                    for rule in dict.fromkeys(rule for adapter in ADAPTERS.values() for rule in adapter.rulesets)
+                    for rule in dict.fromkeys(rule for adapter in available.values() for rule in adapter.rulesets)
                 ]
             )
 
@@ -88,11 +78,25 @@ class DecisionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.instance.round = round_
         self.fields["question"].initial = round_.question
-        self.fields["evidence_run"].queryset = (
-            PlaytestRun.objects.visible_to(user).filter(round=round_, project_id=round_.build.project_id).order_by("pk")
+        self.evidence_runs = PlaytestRun.objects.visible_to(user).filter(
+            round=round_, project_id=round_.build.project_id
         )
-        self.fields["evidence_run"].label_from_instance = lambda run: _("Run #%(id)s") % {"id": run.pk}
+        self.fields["evidence_run"] = forms.IntegerField(
+            required=False,
+            min_value=1,
+            label=self.Meta.labels["evidence_run"],
+            widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+        )
         self.fields["follow_up_build"].queryset = PlaytestBuild.objects.filter(project_id=round_.build.project_id)
         self.fields["follow_up_round"].queryset = PlaytestRound.objects.filter(
             build__project_id=round_.build.project_id
         ).exclude(pk=round_.pk)
+
+    def clean_evidence_run(self):
+        pk = self.cleaned_data["evidence_run"]
+        if pk is None:
+            return None
+        run = self.evidence_runs.filter(pk=pk).first()
+        if run is None:
+            raise forms.ValidationError(_("Choose an unexpired run from this round."))
+        return run

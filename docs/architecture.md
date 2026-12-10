@@ -8,8 +8,8 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 
 | Path | Responsibility |
 |---|---|
-| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
-| `config/urls.py` | Root redirect (`/` -> `/playtests/`), `/healthz/`, `/readyz/`, `/admin/`, `/accounts/`, `/api/playtests/v1/`, `/playtests/`. |
+| `config/settings.py` | Fail-closed Django configuration, HTTPS/cookie hardening, `SECURE_REFERRER_POLICY = "no-referrer"`, JSON `PLAYTESTS_INGESTION_LIMITS` parsing, i18n (`en` source, `es` locale), `PlaytestPrivacyFilter` logging config. |
+| `config/urls.py` | Root redirect (`/` -> `/playtests/`), `/healthz/`, `/readyz/`, `/admin/`, `/accounts/{login,logout,password_change}/`, `/api/playtests/v1/`, `/playtests/`. Unconfigured password-reset routes are omitted. |
 | `config/gunicorn.conf.py` | Gunicorn worker timeouts, `forwarded_allow_ips`, and privacy-filtered access/error logging. |
 | `apps/core/` | Shared `TimeStampedModel` base and `MaintenanceHeartbeat` model. Never imports `apps.playtests`. |
 | `apps/registry/` | Minimal `Studio` and `Project` catalog linked 1:1 to `PlaytestProject`. Studio membership never grants Lab access. |
@@ -30,6 +30,8 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
 | `apps/playtests/retention.py` | Bounded physical purge (`purge()`) and retained-budget reconciliation (`reconcile()`). |
 | `apps/playtests/operations.py` | Aggregate hourly traffic recording (`observe()`), readiness checks (`retention_problems()`), and operator `snapshot()`. |
+| `apps/playtests/checks.py` | Django system checks validating `PLAYTESTS_ALLOWED_ORIGINS` exact HTTPS origins and warning on active rounds missing from the allowlist. |
+| `apps/playtests/policy.py` | Runtime enforcement and startup system check ensuring `PLAYTESTS_INGESTION_LIMITS` overrides can only tighten contract ceilings. |
 | `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
 | `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private paths, query strings, and exception details from HTTP logs. |
 | `apps/playtests/management/commands/` | `purge_playtests`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
@@ -91,7 +93,7 @@ Browser (authenticated session cookie)
         4. Uniform response headers on every response (including 302, 404, 405):
            Cache-Control: private, no-store
            X-Robots-Tag: noindex, nofollow
-           Referrer-Policy: same-origin
+           Referrer-Policy: no-referrer
            Vary: Cookie, HX-Request, HX-Target
 ```
 
@@ -102,7 +104,7 @@ All adapter metadata lives in `contracts/playtests/registry.json` and is loaded 
 - **Wire safety:** An incoming `adapter` string is looked up in `ADAPTERS` after checking `isinstance(name, str)`. Wire values never construct module import paths or file paths.
 - **No schema migrations for new games:** `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` do not set database `choices`. Validation runs in `PlaytestBuild.clean()` against `ADAPTERS`, and admin dropdowns are populated dynamically in `BuildForm`.
 - **Shared envelope:** `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`) defines the transport fields (`schema_version`, UUIDv4 `$defs`, `clock`, `comment`, `events`, and common lifecycle events). Each adapter's `batch.schema.json` composes it via `allOf: [{"$ref": "urn:playtest-lab:envelope:1.0"}]` and `unevaluatedProperties: false`.
-- **Shared limits:** `contracts/playtests/v1/limits.json` is the single source of truth for byte/depth/sequence/comment/rate/quota/window/retention limits read by `contract.py`, `models.py`, `comments.py`, and `ingestion.py`.
+- **Shared limits and tightening overrides:** `contracts/playtests/v1/limits.json` defines the published wire and default server ceilings. Operators can tighten server limits per deployment via the `PLAYTESTS_INGESTION_LIMITS` JSON environment variable; `apps/playtests/policy.py` validates at startup that overrides only lower ceilings and never relax the contract.
 - **Presentation hooks:** Each `Adapter` specifies five template paths (`cohort_template`, `run_template`, `timeline_template`, `row_template`, `run_heading_template`), two summary table column labels, and `filter_fields`. Built-in generic templates under `templates/playtests/adapters/generic/` serve as defaults.
 
 See [docs/adding-an-adapter.md](adding-an-adapter.md) and [docs/versioning.md](versioning.md) for details.
@@ -141,16 +143,18 @@ Separate operational tables with no player or project identifiers:
 - **No identity fields requested:** Closed schemas reject arbitrary keys (such as `email` or `username`). `tester_id` is a client-generated random UUIDv4 scoped to one round; it is not linked across rounds or devices.
 - **Optional free-text comments:** `apps/playtests/comments.py` runs `redact()` before storage, replacing emails, phone numbers, URLs, and UUIDs with `[redacted]`, truncating to `max_comment_characters` (1000), and setting `PlaytestComment.redacted = True`. Operators can disable comments per round via `PlaytestRound.comments_enabled = False` (batches with comments still have their events accepted without triggering client retries, and no comment is stored). Comments expire and are deleted with their run.
 - **Durable decisions:** `PlaytestDecision` validates free text with `validate_general_observation()` to reject UUIDs, email addresses, and raw telemetry JSON keys. When an attached `evidence_run` expires or is purged, the foreign key becomes `NULL` (`SET_NULL`) and the UI shows "Evidence expired or removed".
-- **Private response headers and client cache hygiene:** All private HTML and JSON routes carry `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: same-origin`, and `Vary: Cookie, HX-Request, HX-Target`. Review pages set `hx-history="false"`, load no third-party scripts (HTMX 2.0.4 is vendored in `static/js/htmx.min.js` with a checked SHA-256 hash), and omit analytics.
-- **Private HTTP logging:** `PlaytestPrivacyFilter` is attached to `django.request`, `django.server`, `django.security`, `gunicorn.error`, and `gunicorn.access` in `config/settings.py` and `config/gunicorn.conf.py`. Any log record touching `/playtests/` or `/api/playtests/` is rewritten to `playtest_http_response status=<code>` with exception tracebacks cleared.
+- **Private response headers and client cache hygiene:** All private HTML and JSON routes carry `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, and `Vary: Cookie, HX-Request, HX-Target` (`config/settings.py` also defaults `SECURE_REFERRER_POLICY = "no-referrer"` globally). Review pages set `hx-history="false"`, load no third-party scripts (HTMX 2.0.4 is vendored in `static/js/htmx.min.js` with a checked SHA-256 hash), and omit analytics.
+- **Private HTTP and proxy logging:** `PlaytestPrivacyFilter` is attached to `django.request`, `django.server`, `django.security`, `gunicorn.error`, and `gunicorn.access` in `config/settings.py` and `config/gunicorn.conf.py`. Any log record touching `/playtests/` or `/api/playtests/` (including via `Referer`) is rewritten to `playtest_http_response status=<code>` with exception tracebacks cleared. `deploy/nginx.conf` defines `log_format playtest_safe` (no query strings or `$http_referer`), suppresses access logs on private prefixes via `map $uri $playtest_loggable`, sets `log_not_found off`, and limits `error_log` to `crit` (so Nginx cannot append raw client `Referer` headers to upstream/file error lines).
 
 ## Security model
+
+For the full threat model—including why `collection_id` is a public write key in shipped builds, optional `Origin` behavior, and data-poisoning / quota-flooding mitigations—see [Threat Model & Data Integrity](threat-model.md).
 
 - **Roles:**
   - **Operator:** active user with `is_staff=True` and `playtests.manage_playtests`. Manages projects, memberships, builds, and rounds in `/admin/` and reads `/playtests/operations/`. Standard Django model permissions or studio membership alone never grant Lab administration.
   - **Reviewer:** active user with an active `PlaytestMembership(role="reviewer")` on a specific `PlaytestProject`. Can view/export that project's rounds and runs and record `PlaytestDecision` notes (POST with CSRF).
   - **Reader:** active user with an active `PlaytestMembership(role="reader")`. Read-only access to review pages and exports for that project.
-- **Write-only collection tokens:** `collection_id` authorizes ingestion to one round only; receipts never grant read access.
-- **Exact CORS:** Browser origins must be valid `https://host[:port]` strings without paths or wildcards, listed in both `PLAYTESTS_ALLOWED_ORIGINS` and the round's `browser_origin`.
-- **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, and every new round starts paused (`collection_paused=True`).
+- **Public write-only collection address (`collection_id`):** `collection_id` routes ingestion to one round and never grants read access. Because it is embedded in shipped game builds, it is **not** a secret; see [Threat Model & Data Integrity](threat-model.md).
+- **Exact CORS and `require_browser_origin`:** Browser origins must be valid `https://host[:port]` strings without paths or wildcards, validated at startup (`apps/playtests/checks.py`) and matched against both `PLAYTESTS_ALLOWED_ORIGINS` and the round's `browser_origin`. Non-browser clients without an `Origin` header are accepted by default so native engines work; web-only rounds can opt into `PlaytestRound.require_browser_origin = True` to reject requests missing `Origin`.
+- **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, every new round starts paused (`collection_paused=True`), and unconfigured password-reset routes are omitted from `config/urls.py`.
 - **Edge protection:** The database rate windows protect quota accounting and act as a last-resort circuit breaker, not front-door DDoS protection. Production deployments must place a reverse proxy (such as `deploy/nginx.conf`) in front of Gunicorn for TLS termination, per-IP rate limiting, request timeouts, and a 64 KB body cap.

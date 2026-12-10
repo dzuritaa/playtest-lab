@@ -29,7 +29,10 @@ Include:
 - **Triage & fix plan:** Within 7 business days once reproduced.
 - **Coordinated disclosure:** We will coordinate a fix and release advisory credit (if desired) before public disclosure.
 
-## Scope Notes
+## Threat Model & Scope Notes
+
+For the full threat model—including trust boundaries, why `collection_id` is a public write key in shipped builds, optional `Origin` handling (`require_browser_origin`), and mitigations against fabricated data and quota flooding—see [docs/threat-model.md](docs/threat-model.md).
 
 - Do not test against third-party hosted Playtest Lab deployments without permission—reproduce locally using this repository.
+- Because `collection_id`, `build_id`, and `round_id` are embedded in shipped game builds, discovering them in a build is expected behavior, not a secret leak; `collection_id` never grants read access.
 - Free-text player comments (`comment.text`) are conservatively redacted for emails, phone numbers, URLs, and UUIDs (`apps/playtests/comments.py`) and can be disabled per round (`comments_enabled=False`), but regex redaction cannot guarantee anonymous arbitrary prose. Reports about bypasses of the documented redaction patterns (emails, phone numbers, URLs, UUIDs) are welcome.

@@ -1,12 +1,12 @@
 """Unchanged Awakening v1 semantics, isolated from the shared receiver."""
 
-from ..contract import CLOCK_PARTS, LIMITS, compact
+from ..contract_limits import CLOCK_PARTS, LIMITS, compact
 from ..errors import ContractViolation
 from .awakening_reporting import RunSummary as RunSummary
 from .awakening_reporting import summarize_cohort as summarize_cohort
 from .state import StreamFold
 
-SUMMARY_VERSION = "awakening-1:2"
+SUMMARY_VERSION = "awakening-1:3"
 
 
 def validate_batch(value):

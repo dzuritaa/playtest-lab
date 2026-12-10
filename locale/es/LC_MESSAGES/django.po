@@ -1637,3 +1637,56 @@ msgstr "cuenta de usuario"
 
 msgid "limit: 1–1000; time-budget: greater than 0 and at most 120 seconds"
 msgstr "limit: 1–1000; time-budget: mayor que 0 y hasta 120 segundos"
+
+msgid ""
+"%(name)s: first %(sampled)s of %(received)s observations shown. Full history"
+" is available in the timeline and export."
+msgstr ""
+"%(name)s: se muestran las primeras %(sampled)s de %(received)s "
+"observaciones. El historial completo está disponible en el recorrido "
+"cronológico y la exportación."
+
+msgid "Choose an unexpired run from this round."
+msgstr "Elige un recorrido vigente de esta ronda."
+
+msgid ""
+"History charts use bounded observation samples. Exact counters cover all "
+"received events; use the timeline or export for full history."
+msgstr ""
+"Los gráficos del historial usan muestras acotadas de observaciones. Los "
+"contadores exactos cubren todos los eventos recibidos; consulta el recorrido"
+" cronológico o la exportación para ver el historial completo."
+
+msgid "Last received %(last_rec)s. Evidence available until %(expires)s."
+msgstr ""
+"Última recepción: %(last_rec)s. Evidencia disponible hasta %(expires)s."
+
+msgid "New builds require an active adapter."
+msgstr "Las compilaciones nuevas requieren un adaptador activo."
+
+msgid "Set an HTTPS origin when browser origin is required."
+msgstr "Configura un origen HTTPS cuando se requiera el origen del navegador."
+
+msgid "require browser origin"
+msgstr "requerir origen del navegador"
+
+msgid "Laneheroes 1"
+msgstr "Laneheroes 1"
+
+msgid "Awakening 1"
+msgstr "Awakening 1"
+
+msgid "Awakening 2"
+msgstr "Awakening 2"
+
+msgid "Awakening 3"
+msgstr "Awakening 3"
+
+msgid "Awakening 4"
+msgstr "Awakening 4"
+
+msgid "Awakening 5"
+msgstr "Awakening 5"
+
+msgid "Awakening 6"
+msgstr "Awakening 6"

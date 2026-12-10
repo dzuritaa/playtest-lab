@@ -3,11 +3,12 @@
 from collections import Counter
 from statistics import median
 
-from ..contract import CLOCK_PARTS, LIMITS, compact
+from ..contract_limits import CLOCK_PARTS, LIMITS, compact
 from ..errors import ContractViolation
+from .history import coverage, record
 from .state import StreamFold
 
-SUMMARY_VERSION = "laneheroes-1:2"
+SUMMARY_VERSION = "laneheroes-1:3"
 CLOCKS = ("elapsed_ms", *CLOCK_PARTS)
 PHASES = ("preparation", "battle")
 
@@ -205,6 +206,7 @@ class RunSummary:
         self.counts = Counter()
         self.ultimates = Counter()
         self.waves = []
+        self.history_counts = Counter()
         self.equipment = []
         self.fallen = []
         self.effects = {"damage": 0, "shield_granted": 0, "freeze_seconds": 0}
@@ -259,7 +261,7 @@ class RunSummary:
             for key in self.effects:
                 self.effects[key] += data[key]
         if kind == "wave_finished":
-            self.waves.append(data["wave"])
+            record(self.history_counts, "waves", self.waves, data["wave"])
         if kind == "reward_granted":
             self.counts["rewards"] += 1
         if kind == "run_finished":
@@ -291,6 +293,7 @@ class RunSummary:
             "ultimates": dict(self.ultimates),
             "effects": self.effects,
             "waves_completed": self.waves,
+            "history_samples": coverage(self.history_counts),
             "phases": [
                 {
                     "id": p,
@@ -312,6 +315,9 @@ def summarize_cohort(reports):
         counts.update(r["counts"])
     finished = [r for r in reports if r["outcome"] in ("won", "lost")]
     return {
+        "history_sampled": any(
+            item["truncated"] for report in reports for item in report.get("history_samples", {}).values()
+        ),
         "adapter": "laneheroes-1",
         "runs": len(reports),
         "testers": len({r["tester_id"] for r in reports}),

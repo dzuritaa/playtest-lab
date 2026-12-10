@@ -42,7 +42,7 @@ Two consequences drive the cutover:
 | `alumni.Project` | `registry.Project`, matched by studio and `slug` | `slug`, `title` |
 | `playtests.PlaytestProject` | `PlaytestProject` | Primary key, `is_enabled`, `is_archived` |
 | `playtests.PlaytestBuild` | `PlaytestBuild` | Primary key (`build_id`), `label`, `source_revision`, `adapter`, `ruleset`, `release_notes`. The adapter and ruleset must exist in `contracts/playtests/registry.json` |
-| `playtests.PlaytestRound` | `PlaytestRound` | Primary key (`round_id`), `collection_id`, question, profile, `browser_origin`, open/close/revoke dates. Created with **collection paused**; `comments_enabled` defaults to on |
+| `playtests.PlaytestRound` | `PlaytestRound` | Primary key (`round_id`), `collection_id`, question, profile, `browser_origin`, open/close/revoke dates (`opened_at`, `closes_at`, `collection_revoked_at`). Created with **collection paused**; `comments_enabled` defaults to on. **Note:** the imported window and `upload_deadline` (`closes_at + 7 days`) carry over unchanged and remain immutable once open. |
 
 With `--include-runs`, for every run whose `expires_at` is still in the future:
 
@@ -114,6 +114,8 @@ python manage.py import_playtest_config playtest-config.json --apply   # write
 
 Check the report: one `registry.studio`, `registry.project` and `playtests.playtestproject`, and every build and round of the game. All imported rounds are paused. Assign memberships in `/admin/`.
 
+> **Deadline pre-flight check:** The imported round keeps its original `opened_at`, `closes_at`, and `upload_deadline` (`closes_at + 7 days`, capped at 30 open days + 7 late days), and those dates are immutable once a round has opened. Once `upload_deadline` passes, Playtest Lab answers `410 collection_closed`, which the live Awakening client treats as fatal (permanently stopping runs on the device). Before switching the live build, check the imported round's `closes_at` and `upload_deadline` in `/admin/` (or the import output). Schedule the cutover—including drain and unpause—well before `closes_at`. If the live round is already near or past its deadline, **do not reuse it**: create a new build and round directly on Playtest Lab and ship a new build with those new IDs instead.
+
 ### 3. Verify with a synthetic receipt
 
 Never post synthetic data to the live round. In `/admin/`, create a throwaway project, build (`awakening-6`, `alignment-7`) and round on Playtest Lab, open it and unpause it. Then send a published fixture with that round's IDs:
@@ -138,7 +140,7 @@ Expect `201` with `Access-Control-Allow-Origin: https://html-classic.itch.zone` 
 5. Optional: export with runs (step 1) and import them: `import_playtest_config playtest-runs.json --include-runs`, then again with `--apply`. Runs keep their history for review; they cannot continue on the new endpoint (see above).
 6. Unpause the imported round on Playtest Lab in `/admin/`. Queued new-build batches arrive within about two minutes.
 
-Keep the gap between steps 2 and 6 well under 7 days, or new-build devices start dropping queued batches.
+Keep the gap between steps 2 and 6 well under 7 days **and well before the imported round's `upload_deadline` (`closes_at + 7 days`)**, or new-build devices will either drop queued batches locally or hit `410 collection_closed` and stop their runs permanently.
 
 What happens to queued batches, by where they were created:
 

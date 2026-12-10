@@ -31,6 +31,12 @@ def validate_file(path):
 
 
 def self_test():
+    envelope = json.loads((ROOT / "v1/envelope.schema.json").read_text())
+    assert envelope["properties"]["events"]["maxItems"] == LIMITS["max_events_per_batch"]
+    assert envelope["properties"]["comment"]["properties"]["text"]["maxLength"] == LIMITS["max_comment_characters"]
+    assert envelope["$defs"]["event"]["properties"]["sequence"]["maximum"] == LIMITS["max_sequence"]
+    for clock in envelope["$defs"]["clock"]["properties"].values():
+        assert clock["maximum"] == LIMITS["max_clock_ms"]
     fixtures = ROOT / "v1/fixtures"
     manifest = json.loads((fixtures / "manifest.json").read_text())
     for name in manifest["valid_batches"]:

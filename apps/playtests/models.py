@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
+from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -133,8 +134,8 @@ class PlaytestBuild(ValidatedConfiguration):
     )
     label = models.CharField(_("build"), max_length=120)
     source_revision = models.CharField(_("commit or export identifier"), max_length=128)
-    adapter = models.CharField(_("adapter"), max_length=40, default="awakening-1")
-    ruleset = models.CharField(_("ruleset"), max_length=40, default="alignment-1")
+    adapter = models.CharField(_("adapter"), max_length=40)
+    ruleset = models.CharField(_("ruleset"), max_length=40)
     # Editable after creation: notes describe the export, they do not identify it.
     release_notes = models.TextField(
         _("build changes"),
@@ -156,12 +157,22 @@ class PlaytestBuild(ValidatedConfiguration):
 
         if self.adapter not in ADAPTERS:
             raise ValidationError({"adapter": _("Unknown adapter.")})
+        if self._state.adding and ADAPTERS[self.adapter].status != "active" and not getattr(self, "_importing", False):
+            raise ValidationError({"adapter": _("New builds require an active adapter.")})
         if self.ruleset not in ADAPTERS[self.adapter].rulesets:
             raise ValidationError({"ruleset": _("The ruleset does not match this game's adapter.")})
         fields = ["project_id", "source_revision", "adapter", "ruleset"]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, fields)
+
+    def save(self, *args, importing=False, **kwargs):
+        """Only the explicit configuration import may create historical builds."""
+        self._importing = importing
+        try:
+            return super().save(*args, **kwargs)
+        finally:
+            self._importing = False
 
     def __str__(self):
         return f"{self.label} · {self.project}"
@@ -181,6 +192,7 @@ class PlaytestRound(ValidatedConfiguration):
     opened_at = models.DateTimeField(_("opened at"), null=True, blank=True, editable=False)
     closes_at = models.DateTimeField(_("scheduled close"), null=True, blank=True)
     closed_at = models.DateTimeField(_("early close"), null=True, blank=True, editable=False)
+    require_browser_origin = models.BooleanField(_("require browser origin"), default=False)
     comments_enabled = models.BooleanField(_("allow comments"), default=True)
     collection_paused = models.BooleanField(_("collection paused"), default=True)
     collection_revoked_at = models.DateTimeField(_("collection revoked at"), null=True, blank=True, editable=False)
@@ -213,6 +225,8 @@ class PlaytestRound(ValidatedConfiguration):
 
     def clean(self):
         super().clean()
+        if self.require_browser_origin and not self.browser_origin:
+            raise ValidationError({"browser_origin": _("Set an HTTPS origin when browser origin is required.")})
         if self.browser_origin:
             try:
                 parsed = urlsplit(self.browser_origin)
@@ -339,6 +353,7 @@ class PlaytestRun(models.Model):
     client_id = models.UUIDField()
     coverage = models.CharField(max_length=16, choices=[("from_start", _("From start")), ("partial", _("Partial"))])
     first_received_at = models.DateTimeField(default=timezone.now)
+    last_received_at = models.DateTimeField(default=timezone.now, db_default=Now())
     expires_at = models.DateTimeField(db_index=True)
     has_gaps = models.BooleanField(default=True)
     # Derived observations expire/delete with the run; never an independent archive.
@@ -360,6 +375,7 @@ class PlaytestRun(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["project", "client_id"], name="playtest_run_per_project")]
         indexes = [
+            models.Index(fields=["round", "first_received_at"], name="playtest_run_round_received"),
             models.Index(fields=["round", "expires_at"], name="playtest_run_round_expiry"),
             models.Index(fields=["project", "expires_at"], name="playtest_run_project_expiry"),
         ]

@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from .reporting import summarize_run
+from .adapters.awakening_reporting import summarize_run
 
 
 def event(sequence, kind, *, phase="playing", clock=0, simulation=0, background=0, excluded=0, data=None):
@@ -175,7 +175,7 @@ class ReportingTests(SimpleTestCase):
         self.assertEqual(no_start["unattributed_clock"]["elapsed_ms"], 2000)
 
     def test_cohort_median_declares_finished_sample_and_unfinished_runs(self):
-        from .reporting import summarize_cohort
+        from .adapters.awakening_reporting import summarize_cohort
 
         reports = []
         for status, duration in [("won", 1000), ("lost", 3000), ("unfinished", 100000), ("abandoned", 500)]:

@@ -155,8 +155,9 @@ class Awakening4ContractTests(SimpleTestCase):
     def test_adapter_and_ruleset_pairing_preserves_older_builds(self):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-4", ruleset="alignment-5")
         build.clean_fields(exclude=["project"])
+        build._importing = True  # Explicit historical configuration validation.
         build.clean()
-        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:3")
+        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-4", "alignment-4"), ("awakening-3", "alignment-5")):
             with self.assertRaises(ValidationError):
                 PlaytestBuild(adapter=adapter, ruleset=ruleset).clean()
@@ -184,7 +185,7 @@ class Awakening4ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-4:3")
+        self.assertEqual(run.summary_version, "awakening-4:4")
         self.assertTrue(run.summary["complete"])
         self.assertEqual(run.summary["cornered_count"], 1)
         count = PlaytestEvent.objects.count()

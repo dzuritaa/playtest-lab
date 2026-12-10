@@ -10,16 +10,16 @@
 ## Core Design Principles
 
 - **Explicit opt-in consent:** Players see what is collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
-- **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages disable third-party scripts (HTMX 2.0.4 is vendored locally), search indexing (`noindex, nofollow`), and browser caching (`private, no-store`), and strip private paths from HTTP logs.
-- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` fails closed when collection is enabled and the purge heartbeat is missing or stale.
-- **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (no wildcards or cookies), and `collection_id` grants write-only ingestion—never read access.
+- **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages send `Referrer-Policy: no-referrer`, disable third-party scripts (HTMX 2.0.4 is vendored locally), search indexing (`noindex, nofollow`), and browser caching (`private, no-store`), and strip private paths and referrers from HTTP/proxy logs.
+- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed, or stale.
+- **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (validated at startup, no wildcards or cookies), and `collection_id` is a public write-only round address—never read access (see [Threat Model](docs/threat-model.md)).
 - **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Summaries report sample size, partial coverage, and capture gaps instead of hiding missing data as zeros.
 
 ## What Is Included
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 191 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 195 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Pluggable Adapter Core** | `apps/playtests/adapters/` | Registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`). |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
@@ -35,7 +35,7 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 7 registered adapters against 97 valid batches, 191 rejected/adversarial cases, and reference streams.
+Checks all 7 registered adapters against 97 valid batches, 195 rejected/adversarial cases, and reference streams.
 
 ### 2. Run checks and the Django test suite
 
@@ -54,9 +54,12 @@ Set `DATABASE_URL=postgres://...` to include the PostgreSQL-only concurrency tes
 ```bash
 cp .env.example .env
 # Edit .env: set a random DJANGO_SECRET_KEY (48+ chars) and POSTGRES_PASSWORD.
-# For local HTTP without a reverse proxy, also set DJANGO_SECURE_SSL_REDIRECT=false,
-# DJANGO_SESSION_COOKIE_SECURE=false, DJANGO_CSRF_COOKIE_SECURE=false,
-# DJANGO_SECURE_HSTS_SECONDS=0, and DJANGO_SECURE_PROXY_SSL_HEADER=.
+# For local HTTP without a reverse proxy, also set:
+#   DJANGO_SECURE_SSL_REDIRECT=false
+#   DJANGO_SESSION_COOKIE_SECURE=false
+#   DJANGO_CSRF_COOKIE_SECURE=false
+#   DJANGO_SECURE_HSTS_SECONDS=0
+#   DJANGO_SECURE_PROXY_SSL_HEADER=
 docker compose up -d --build
 docker compose exec web python manage.py createsuperuser
 ```
@@ -83,6 +86,7 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 ## Documentation
 
 - [Architecture](docs/architecture.md) — module map, request flows, adapter registry, data model, retention, privacy, and security.
+- [Threat Model & Data Integrity](docs/threat-model.md) — assets, trust boundaries, public `collection_id`, optional `Origin` / `require_browser_origin`, poisoning and quota-flooding mitigations.
 - [Ingestion Internals](docs/ingestion.md) — lock hierarchy, incremental state, and concurrency guarantees.
 - [Operations](docs/operations.md) — environment variables, Docker and non-Docker deployment, scheduled purge, readiness, and troubleshooting.
 - [Adding an Adapter](docs/adding-an-adapter.md) — step-by-step guide and PR checklist for registering a new game.

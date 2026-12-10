@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "adapter": "starter-1",
+  "collection_id": "00000000-0000-4000-8000-000000000001",
+  "build_id": "00000000-0000-4000-8000-000000000002",
+  "round_id": "00000000-0000-4000-8000-000000000003",
+  "tester_id": "00000000-0000-4000-8000-000000000004",
+  "run_id": "00000000-0000-4000-8000-00000000000b",
+  "session_id": "00000000-0000-4000-8000-000000000015",
+  "batch_id": "00000000-0000-4000-8000-00000000001f",
+  "participation_version": "playtests-v1",
+  "coverage": "from_start",
+  "events": [
+    {
+      "event_id": "00000000-0000-4000-8000-0000000003e9",
+      "sequence": 1,
+      "type": "ping",
+      "phase": "test",
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {}
+    }
+  ]
+}

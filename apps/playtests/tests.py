@@ -34,6 +34,14 @@ class StreamingClient(Client):
         return super()._parse_json(response, **extra)
 
 
+def create_build(**kwargs):
+    kwargs.setdefault("adapter", "awakening-1")
+    kwargs.setdefault("ruleset", "alignment-1")
+    build = PlaytestBuild(**kwargs)
+    build.save(importing=True)
+    return build
+
+
 class LabFixture(TestCase):
     client_class = StreamingClient
 
@@ -44,23 +52,25 @@ class LabFixture(TestCase):
         cls.reviewer = User.objects.create_user("reviewer", "reviewer@example.invalid")
         cls.stranger = User.objects.create_user("stranger", "stranger@example.invalid")
         cls.owner = User.objects.create_user("owner", "owner@example.invalid")
-        cls.studio = Studio.objects.create(name="Estudio A", slug="studio-a", owner=cls.owner)
+        cls.studio = Studio.objects.create(name="Studio A", slug="studio-a", owner=cls.owner)
         cls.studio.members.add(cls.reader)
-        cls.project = Project.objects.create(studio=cls.studio, title="Juego A", slug="game-a")
-        cls.other_project = Project.objects.create(studio=cls.studio, title="Juego B", slug="game-b")
-        other_studio = Studio.objects.create(name="Estudio B", slug="studio-b", owner=cls.stranger)
-        cls.third_project = Project.objects.create(studio=other_studio, title="Juego C", slug="game-c")
+        cls.project = Project.objects.create(studio=cls.studio, title="Game A", slug="game-a")
+        cls.other_project = Project.objects.create(studio=cls.studio, title="Game B", slug="game-b")
+        other_studio = Studio.objects.create(name="Studio B", slug="studio-b", owner=cls.stranger)
+        cls.third_project = Project.objects.create(studio=other_studio, title="Game C", slug="game-c")
         cls.lab = PlaytestProject.objects.create(project=cls.project, is_enabled=True)
         cls.other_lab = PlaytestProject.objects.create(project=cls.other_project)
         cls.third_lab = PlaytestProject.objects.create(project=cls.third_project)
         cls.membership = PlaytestMembership.objects.create(project=cls.lab, user=cls.reader)
         PlaytestMembership.objects.create(project=cls.lab, user=cls.reviewer, role="reviewer")
-        cls.build = PlaytestBuild.objects.create(project=cls.lab, label="Build A", source_revision="fixture-commit-a")
-        cls.other_build = PlaytestBuild.objects.create(
-            project=cls.other_lab, label="Build B", source_revision="fixture-commit-b"
+        cls.build = create_build(project=cls.lab, label="Build A", source_revision="fixture-commit-a")
+        cls.other_build = create_build(project=cls.other_lab, label="Build B", source_revision="fixture-commit-b")
+        cls.round = PlaytestRound.objects.create(
+            build=cls.build, label="Round A", question="What happens at the start?"
         )
-        cls.round = PlaytestRound.objects.create(build=cls.build, label="Ronda A", question="¿Qué hacen al empezar?")
-        cls.other_round = PlaytestRound.objects.create(build=cls.other_build, label="Ronda B", question="¿Qué usan?")
+        cls.other_round = PlaytestRound.objects.create(
+            build=cls.other_build, label="Round B", question="What do players use?"
+        )
 
     def detail(self, project=None):
         return reverse("playtests:project", args=[(project or self.lab).pk])
@@ -273,31 +283,31 @@ class AdminAccessTests(LabFixture):
             reverse("admin:playtests_playtestbuild_add"),
             {
                 "project": self.lab.pk,
-                "label": "Build creada",
+                "label": "Created build",
                 "source_revision": "export-fixture-2",
-                "adapter": "awakening-1",
-                "ruleset": "alignment-1",
-                "_save": "Guardar",
+                "adapter": "awakening-6",
+                "ruleset": "alignment-7",
+                "_save": "Save",
             },
         )
         self.assertEqual(response.status_code, 302)
-        build = PlaytestBuild.objects.get(label="Build creada")
+        build = PlaytestBuild.objects.get(label="Created build")
         closes = timezone.localtime(timezone.now() + timedelta(days=3))
         response = self.client.post(
             reverse("admin:playtests_playtestround_add"),
             {
                 "build": build.pk,
-                "label": "Ronda creada",
-                "question": "¿Cuál es el primer poder?",
-                "player_profile": "Equipo interno",
+                "label": "Created round",
+                "question": "What is the first power?",
+                "player_profile": "Internal team",
                 "closes_at_0": closes.strftime("%Y-%m-%d"),
                 "closes_at_1": closes.strftime("%H:%M:%S"),
                 "collection_paused": "on",
-                "_save": "Guardar",
+                "_save": "Save",
             },
         )
         self.assertEqual(response.status_code, 302)
-        round_ = PlaytestRound.objects.get(label="Ronda creada")
+        round_ = PlaytestRound.objects.get(label="Created round")
         for action, expected in (("open_rounds", "open"), ("close_rounds", "closed")):
             response = self.client.post(
                 reverse("admin:playtests_playtestround_changelist"),
@@ -350,13 +360,13 @@ class AdminAccessTests(LabFixture):
         self.client.force_login(self.operator)
         game = Project.objects.create(studio=self.studio, title="Nuevo", slug="new")
         response = self.client.post(
-            reverse("admin:playtests_playtestproject_add"), {"project": game.pk, "is_enabled": "on", "_save": "Guardar"}
+            reverse("admin:playtests_playtestproject_add"), {"project": game.pk, "is_enabled": "on", "_save": "Save"}
         )
         self.assertEqual(response.status_code, 302)
         lab = PlaytestProject.objects.get(project=game)
         response = self.client.post(
             reverse("admin:playtests_playtestmembership_add"),
-            {"project": lab.pk, "user": self.stranger.pk, "role": "reader", "is_active": "on", "_save": "Guardar"},
+            {"project": lab.pk, "user": self.stranger.pk, "role": "reader", "is_active": "on", "_save": "Save"},
         )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(PlaytestProject.objects.visible_to(self.stranger).filter(pk=lab.pk).exists())

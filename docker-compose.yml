@@ -18,7 +18,7 @@ x-app-env: &app-env
   DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-31536000}
   DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-true}
   DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-true}
-  DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER:-HTTP_X_FORWARDED_PROTO,https}
+  DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER-HTTP_X_FORWARDED_PROTO,https}
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
   DATABASE_URL: postgres://${POSTGRES_USER:-playtest}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}@db:5432/${POSTGRES_DB:-playtest_lab}
   GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
@@ -27,6 +27,7 @@ x-app-env: &app-env
   PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
   PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
   PLAYTESTS_OPERATOR_NAME: ${PLAYTESTS_OPERATOR_NAME:-Playtest Lab operator}
+  PLAYTESTS_INGESTION_LIMITS: ${PLAYTESTS_INGESTION_LIMITS:-}
   MAINTENANCE_MAX_AGE_MINUTES: ${MAINTENANCE_MAX_AGE_MINUTES:-}
 
 services:
@@ -46,6 +47,7 @@ services:
       retries: 10
 
   migrate:
+    image: playtest-lab:local
     build: .
     restart: "no"
     depends_on:
@@ -56,7 +58,8 @@ services:
     command: ["python", "manage.py", "migrate", "--noinput"]
 
   web:
-    build: .
+    image: playtest-lab:local
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       db:
@@ -81,7 +84,8 @@ services:
       retries: 3
 
   maintenance:
-    build: .
+    image: playtest-lab:local
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       db:
@@ -105,7 +109,7 @@ services:
               break
             fi
           done
-          python manage.py playtest_status --check || true
+          python manage.py playtest_status --check || echo "WARNING: playtest_status --check failed" >&2
           sleep "$$interval"
         done
 

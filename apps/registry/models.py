@@ -11,7 +11,7 @@ class Studio(TimeStampedModel):
     slug = models.SlugField(max_length=80, unique=True)
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         related_name="owned_studios",
         null=True,
         blank=True,

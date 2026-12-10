@@ -45,7 +45,7 @@ def consume_rate(key, limit, *, burst=False, now=None):
 
 
 def cleanup_rate_windows(now=None):
-    """Bound cleanup to 32 expired keys; no UUID-key accumulation before E6."""
+    """Bound cleanup to 32 expired keys; no accumulation of expired UUID keys."""
     now = now or timezone.now()
     keys = list(PlaytestRateWindow.objects.filter(expires_at__lt=now).values_list("pk", flat=True)[:32])
     PlaytestRateWindow.objects.filter(pk__in=keys, expires_at__lt=now).delete()

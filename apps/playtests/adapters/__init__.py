@@ -38,6 +38,10 @@ class Adapter:
     filter_fields: tuple[FilterField, ...] = ()
     labels: tuple[str, ...] = ("Observation", "Detail")
 
+    def __post_init__(self):
+        if self.status not in {"active", "deprecated", "retired"}:
+            raise ValueError(f"Invalid adapter status: {self.status!r}")
+
     @property
     def implementation(self):
         return import_module(self.module) if isinstance(self.module, str) else self.module

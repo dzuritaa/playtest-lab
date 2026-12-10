@@ -6,7 +6,7 @@ from statistics import median
 from ..errors import ContractViolation
 from . import awakening4
 
-SUMMARY_VERSION = "awakening-5:3"
+SUMMARY_VERSION = "awakening-5:4"
 BLOCKERS = ("scattered", "unsupported", "dormant", "destroyed", "unprepared")
 
 

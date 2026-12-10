@@ -186,9 +186,10 @@ class Awakening5ContractTests(SimpleTestCase):
     def test_adapter_pairing_keeps_history_and_uses_open_talent_ids(self):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-5", ruleset="alignment-6")
         build.clean_fields(exclude=["project"])
+        build._importing = True  # Explicit historical configuration validation.
         build.clean()
-        self.assertEqual(get_adapter("awakening-5").SUMMARY_VERSION, "awakening-5:3")
-        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:3")
+        self.assertEqual(get_adapter("awakening-5").SUMMARY_VERSION, "awakening-5:4")
+        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-5", "alignment-5"), ("awakening-4", "alignment-6")):
             with self.assertRaises(ValidationError):
                 PlaytestBuild(adapter=adapter, ruleset=ruleset).clean()
@@ -226,7 +227,7 @@ class Awakening5ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual(run.summary_version, "awakening-5:3")
+        self.assertEqual(run.summary_version, "awakening-5:4")
         self.assertEqual(run.summary["rite_halted_count"], 2)
         count = PlaytestEvent.objects.count()
         self.assertEqual(self.send("batch-03.json").status_code, 200)

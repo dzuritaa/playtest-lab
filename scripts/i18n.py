@@ -98,6 +98,13 @@ def extract_messages() -> set[tuple[str | None, str]]:
             found.update(_extract_from_python(text, str(path)))
         else:
             found.update(_extract_from_template(text, str(path)))
+    catalog = json.loads((REPO_ROOT / "contracts/playtests/registry.json").read_text())
+    for entry in catalog["adapters"].values():
+        found.add((None, entry["label"]))
+        found.update((None, label) for label in entry.get("labels", []))
+        for field in entry.get("filters", []):
+            found.add((None, field["label"]))
+            found.update((None, label) for _, label in field["choices"])
     return found
 
 

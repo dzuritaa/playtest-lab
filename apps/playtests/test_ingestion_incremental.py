@@ -23,9 +23,9 @@ from .adapters.state import StateMismatch, decode, encode
 from .contract import LIMITS, compact
 from .errors import ContractViolation
 from .ingestion import load_batch, receive_batch, replay, stored_items
-from .models import PlaytestBudget, PlaytestBuild, PlaytestEvent, PlaytestRun, PlaytestRunState
+from .models import PlaytestBudget, PlaytestEvent, PlaytestRun, PlaytestRunState
 from .summaries import rebuild
-from .tests import LabFixture
+from .tests import LabFixture, create_build
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts/playtests"
 
@@ -112,7 +112,7 @@ def as_stored(value):
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
 class IncrementalTestCase(LabFixture):
     def collection(self, adapter, ruleset):
-        build = PlaytestBuild.objects.create(
+        build = create_build(
             project=self.lab, label=f"{adapter} build", source_revision="test", adapter=adapter, ruleset=ruleset
         )
         round_ = type(self.round).objects.create(
@@ -196,13 +196,13 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
                 self.assertEqual(loaded.call_count, 1)
                 self.assert_matches_full_replay(run)
 
-    def test_rebuild_discards_state_and_next_batch_restores_it(self):
+    def test_rebuild_refreshes_state_and_next_batch_resumes_it(self):
         envelope, events = load_stream(STREAMS["awakening-5"][1])
         round_ = self.collection("awakening-5", ruleset_of("awakening-5", events))
         receive_batch(self.batch(envelope, round_, events[:30]))
         run = PlaytestRun.objects.get(round=round_)
         self.assertEqual(rebuild(apply=True, force=True)["rebuilt"], 1)
-        self.assertFalse(PlaytestRunState.objects.filter(run=run).exists())
+        self.assertTrue(PlaytestRunState.objects.filter(run=run).exists())
         receive_batch(self.batch(envelope, round_, events[30:40]))
         self.assert_matches_full_replay(run)
 
@@ -223,7 +223,7 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
         output = StringIO()
         call_command("rebuild_playtest_summaries", "--apply", stdout=output)
         self.assertEqual(json.loads(output.getvalue())["rebuilt"], len(runs))
-        self.assertFalse(PlaytestRunState.objects.exists())
+        self.assertEqual(PlaytestRunState.objects.count(), len(runs))
         for run in runs:
             run.refresh_from_db()
             adapter = run.round.build.adapter
@@ -286,14 +286,13 @@ class StateCodecTests(TestCase):
 
 
 def long_run_events(count):
-    """A valid awakening-1 run: the fixture start, then repeated actions."""
-    start = json.loads((CONTRACTS / "v1/fixtures/new-run.json").read_text())
-    events = start["events"][:4]
-    template = events[3]
-    for sequence in range(5, count + 1):
-        event = deepcopy(template)
-        event.update(event_id=str(uuid.uuid4()), sequence=sequence)
-        event["clock"]["elapsed_ms"] = event["clock"]["planning_ms"] = 6000 + sequence * 10
+    """A valid active-adapter run with speed transitions up to max_sequence."""
+    start = json.loads((CONTRACTS / "awakening-6/fixtures/batch-alignment7-normal-01.json").read_text())
+    events = deepcopy(start["events"][:3])
+    for sequence in range(4, count + 1):
+        event = deepcopy(events[2])
+        event.update(event_id=str(uuid.uuid4()), sequence=sequence, type="speed_changed")
+        event["data"] = {"previous": sequence % 2, "new": (sequence + 1) % 2}
         events.append(event)
     return start, events
 
@@ -302,10 +301,10 @@ def long_run_events(count):
 class LongRunBenchmarkTests(IncrementalTestCase):
     def test_per_batch_work_does_not_grow_with_run_length(self):
         size = LIMITS["max_events_per_batch"]
-        total = (LIMITS["max_sequence"] // size - 1) * size
+        total = LIMITS["max_sequence"]
         envelope, events = long_run_events(total)
         envelope = {key: value for key, value in envelope.items() if key != "events"}
-        round_ = self.collection("awakening-1", "alignment-1")
+        round_ = self.collection("awakening-6", "alignment-7")
         session = envelope["session_id"]
         parts = [[(session, event) for event in events[index : index + size]] for index in range(0, total, size)]
 
@@ -325,6 +324,9 @@ class LongRunBenchmarkTests(IncrementalTestCase):
 
         receive_batch(self.batch(envelope, round_, parts[0]))
         short = measured(parts[1])
+        early = PlaytestRun.objects.get(round=round_)
+        early_bytes = len(compact(early.summary))
+        early_state_bytes = len(compact(PlaytestRunState.objects.get(run=early).summary))
         for part in parts[2:-1]:
             # Filler batches are slices of a schema-valid stream; skip re-checking the schema.
             receive_batch(self.batch(envelope, round_, part, validate=False))
@@ -339,3 +341,29 @@ class LongRunBenchmarkTests(IncrementalTestCase):
         self.assertEqual(PlaytestBudget.objects.get(project=self.lab).retained_events, total)
         self.assertEqual(PlaytestEvent.objects.filter(run=run).count(), total)
         self.assert_matches_full_replay(run)
+
+        state = PlaytestRunState.objects.get(run=run)
+        self.assertLess(len(compact(run.summary)), 12000)
+        self.assertLess(len(compact(state.summary)), 16000)
+        self.assertLess(len(compact(run.summary)) - early_bytes, 100)
+        self.assertLess(len(compact(state.summary)) - early_state_bytes, 100)
+        self.assertEqual(
+            run.summary["history_samples"]["speeds"], {"received": total - 3, "sampled": 32, "truncated": True}
+        )
+        self.assertEqual(sum(row["count"] for row in run.summary["speed_transitions"]), total - 3)
+        self.client.force_login(self.reader)
+        from django.urls import reverse
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("playtests:run", args=[self.lab.pk, round_.pk, run.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "first 32 of 19997 observations shown")
+        self.assertEqual(len(response.context["events"]), LIMITS["page_size"])
+        self.assertLess(len(response.content), 100000)
+        self.assertTrue(
+            all(
+                "LIMIT" in q["sql"] or "COUNT" in q["sql"]
+                for q in queries
+                if "SELECT" in q["sql"] and "playtestevent" in q["sql"]
+            )
+        )

@@ -5,8 +5,10 @@ import logging
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core.checks import Tags, run_checks
 from django.core.management import call_command
-from django.db import DatabaseError
+from django.core.management.base import CommandError
+from django.db import DatabaseError, connection
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -14,8 +16,15 @@ from django.utils import timezone
 from apps.core.models import MaintenanceHeartbeat
 
 from .log_filters import PlaytestPrivacyFilter
-from .models import PlaytestRun, PlaytestTrafficHour
-from .operations import observe, snapshot
+from .models import (
+    PlaytestRateWindow,
+    PlaytestReceipt,
+    PlaytestRun,
+    PlaytestRunState,
+    PlaytestTester,
+    PlaytestTrafficHour,
+)
+from .operations import observe, postgres_relation_tables, snapshot
 from .tests import LabFixture
 
 
@@ -126,6 +135,45 @@ class PrivacyLoggingTests(SimpleTestCase):
                 if logger_name == "gunicorn.access":
                     self.assertIn("status=201", capture.messages[0])
 
+    def test_private_referer_on_static_or_non_private_request_is_scrubbed(self):
+        proj_id = "11111111-2222-4333-8444-555555555555"
+        tester_id = "99999999-8888-4777-8666-555555555555"
+        private_referer = f"https://playtests.example.com/playtests/review/projects/{proj_id}/?tester={tester_id}"
+
+        gunicorn_logger = logging.getLogger("gunicorn.access")
+        configured_filters = [f for handler in gunicorn_logger.handlers for f in handler.filters]
+        capture = _MemoryHandler(configured_filters)
+        original_handlers = list(gunicorn_logger.handlers)
+        gunicorn_logger.handlers = [capture]
+        try:
+            gunicorn_logger.info(
+                '%(h)s "%(r)s" %(s)s "%(f)s"',
+                {
+                    "h": "127.0.0.1",
+                    "U": "/static/css/playtests.css",
+                    "r": "GET /static/css/playtests.css HTTP/1.1",
+                    "s": "200",
+                    "f": private_referer,
+                },
+            )
+        finally:
+            gunicorn_logger.handlers = original_handlers
+
+        self.assertEqual(len(capture.messages), 1)
+        self.assertEqual(capture.messages[0], "playtest_http_response status=200")
+        self.assertNotIn(proj_id, capture.messages[0])
+        self.assertNotIn(tester_id, capture.messages[0])
+
+        record = logging.LogRecord(
+            "django.request", logging.WARNING, __file__, 1, "Not Found: %s", ("/static/x.css",), None
+        )
+        record.request = RequestFactory().get("/static/x.css", HTTP_REFERER=private_referer)
+        record.status_code = 404
+        PlaytestPrivacyFilter().filter(record)
+        self.assertEqual(record.getMessage(), "playtest_http_response status=404")
+        self.assertNotIn(proj_id, record.getMessage())
+        self.assertNotIn(tester_id, record.getMessage())
+
 
 class OperationalAccessTests(LabFixture):
     def test_diagnostics_require_operator_not_just_assignment(self):
@@ -222,6 +270,73 @@ class OperationalAccessTests(LabFixture):
         ok_response = self.client.get(reverse("readyz"))
         self.assertEqual(ok_response.status_code, 200)
         self.assertEqual(ok_response.json(), {"status": "ok", "problems": []})
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=False, MAINTENANCE_MAX_AGE_MINUTES=1500)
+    def test_readyz_and_status_check_guard_retention_when_collection_disabled_with_stored_data(self):
+        # Empty instance with collection disabled stays healthy.
+        empty_response = self.client.get(reverse("readyz"))
+        self.assertEqual(empty_response.status_code, 200)
+        call_command("playtest_status", check=True, stdout=StringIO())
+
+        # As soon as a tester or run exists, missing purge heartbeat degrades readiness even with collection off.
+        tester = PlaytestTester.objects.create(round=self.round, client_id="00000000-0000-4000-8000-000000000001")
+        tester_only = self.client.get(reverse("readyz"))
+        self.assertEqual(tester_only.status_code, 503)
+        self.assertEqual(tester_only.json()["problems"], ["playtest_purge_stale"])
+
+        PlaytestRun.objects.create(
+            project=self.lab,
+            round=self.round,
+            tester=tester,
+            client_id="00000000-0000-4000-8000-000000000002",
+            coverage="partial",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        degraded = self.client.get(reverse("readyz"))
+        self.assertEqual(degraded.status_code, 503)
+        self.assertEqual(degraded.json()["problems"], ["playtest_purge_stale"])
+        with self.assertRaises(CommandError):
+            call_command("playtest_status", check=True, stdout=StringIO())
+
+        now = timezone.now()
+        MaintenanceHeartbeat.objects.create(name="purge_playtests", last_run_at=now, last_success_at=now)
+        recovered = self.client.get(reverse("readyz"))
+        self.assertEqual(recovered.status_code, 200)
+        call_command("playtest_status", check=True, stdout=StringIO())
+
+        # Expired run older than cutoff still triggers retention backlog even with collection disabled.
+        PlaytestRun.objects.update(expires_at=now - timedelta(days=3))
+        backlog = self.client.get(reverse("readyz"))
+        self.assertEqual(backlog.status_code, 503)
+        self.assertIn("playtest_retention_backlog", backlog.json()["problems"])
+
+    def test_snapshot_postgres_size_metrics_include_run_state_and_internal_tables(self):
+        tables = postgres_relation_tables()
+        for model in (PlaytestRun, PlaytestRunState, PlaytestReceipt, PlaytestRateWindow):
+            self.assertIn(model._meta.db_table, tables)
+        if connection.vendor == "postgresql":
+            data = snapshot()
+            self.assertIsInstance(data["stored"]["postgres_relations_bytes"], int)
+            self.assertGreater(data["stored"]["postgres_relations_bytes"], 0)
+
+    def test_open_round_origin_system_check_warns_when_missing_from_allowlist(self):
+        self.round.collection_paused = False
+        self.round.browser_origin = "https://html-classic.itch.zone"
+        self.round.save()
+        with override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PLAYTESTS_ALLOWED_ORIGINS=[]):
+            warnings = [
+                item for item in run_checks(databases=["default"], tags=[Tags.security]) if item.id == "playtests.W001"
+            ]
+            self.assertEqual(len(warnings), 1)
+            self.assertIn("https://html-classic.itch.zone", warnings[0].msg)
+        with override_settings(
+            PLAYTESTS_COLLECTION_ENABLED=True,
+            PLAYTESTS_ALLOWED_ORIGINS=["https://html-classic.itch.zone"],
+        ):
+            warnings = [
+                item for item in run_checks(databases=["default"], tags=[Tags.security]) if item.id == "playtests.W001"
+            ]
+            self.assertEqual(warnings, [])
 
     def test_root_redirects_to_playtests(self):
         response = self.client.get("/")

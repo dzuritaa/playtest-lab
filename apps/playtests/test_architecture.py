@@ -33,7 +33,7 @@ class AdapterResourceTests(SimpleTestCase):
         for name, adapter in ADAPTERS.items():
             with self.subTest(adapter=name):
                 self.assertTrue(adapter.rulesets)
-                self.assertIn(adapter.status, ("active", "deprecated"))
+                self.assertIn(adapter.status, ("active", "deprecated", "retired"))
                 self.assertTrue(adapter.summary_version)
                 validator_for(adapter.schema_path)
                 manifest = json.loads(adapter.fixtures_path.read_text())
@@ -175,7 +175,7 @@ class AdmissionPrivacyTests(LabFixture):
                 self.assertNotIn(str(self.round.pk), response["Location"])
                 self.assertNotIn("tester", response["Location"])
                 self.assertEqual(response["Cache-Control"], "private, no-store")
-                self.assertEqual(response["Referrer-Policy"], "same-origin")
+                self.assertEqual(response["Referrer-Policy"], "no-referrer")
                 self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
                 self.assertIn("Cookie", response["Vary"])
                 self.client.force_login(self.stranger)
@@ -330,6 +330,9 @@ class SyntheticAdapterTests(LabFixture):
 
 class ReviewScalingTests(LabFixture):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         from .reporting import summarize_for
 
         self.tester = PlaytestTester.objects.create(round=self.round, client_id=uuid.uuid4())

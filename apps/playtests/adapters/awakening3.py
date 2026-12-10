@@ -7,8 +7,9 @@ from ..errors import ContractViolation
 from . import awakening
 from .awakening_reporting import RunSummary as BaseSummary
 from .awakening_reporting import summarize_cohort as base_cohort
+from .history import record
 
-SUMMARY_VERSION = "awakening-3:2"
+SUMMARY_VERSION = "awakening-3:3"
 RESPONSES = ("counter", "scatter", "silence", "ignored")
 THREATS = ("investigation", "raid", "occult")
 
@@ -47,15 +48,15 @@ def validate_batch(value, extra_responses=()):
 class StreamValidator(awakening.StreamValidator):
     def __init__(self, coverage):
         super().__init__(coverage)
-        self.annual_months = set()
+        self.last_annual_month = None
 
     def feed(self, items):
         super().feed(items)
         for _, event in items:
             if event["type"] == "month_snapshot":
-                if event["game_month"] in self.annual_months:
+                if event["game_month"] == self.last_annual_month:
                     raise ContractViolation("content_conflict", "conflict")
-                self.annual_months.add(event["game_month"])
+                self.last_annual_month = event["game_month"]
 
 
 def validate_stream(items, coverage):
@@ -88,6 +89,7 @@ class RunSummary(BaseSummary):
         self.threat_decisions = []
         self.snapshots = []
         self.speeds = []
+        self.speed_transitions = Counter()
 
     def add(self, session_id, event):
         super().add(session_id, event)
@@ -97,11 +99,12 @@ class RunSummary(BaseSummary):
             self.spawned[data["kind"]] += 1
         if kind == "threat_resolved":
             self.resolved[data["kind"], data["response"]] += 1
-            self.threat_decisions.append(row)
+            record(self.history_counts, "threat_decisions", self.threat_decisions, row)
         if kind == "month_snapshot":
-            self.snapshots.append(row)
+            record(self.history_counts, "snapshots", self.snapshots, row)
         if kind == "speed_changed":
-            self.speeds.append(row)
+            self.speed_transitions[data["previous"], data["new"]] += 1
+            record(self.history_counts, "speeds", self.speeds, row)
 
     def result(self):
         result = super().result()
@@ -113,6 +116,10 @@ class RunSummary(BaseSummary):
             awareness_curve=self.snapshots,
             awareness_points=curve_points(self.snapshots),
             speed_changes=self.speeds,
+            speed_transitions=[
+                {"previous": before, "new": after, "count": count}
+                for (before, after), count in sorted(self.speed_transitions.items())
+            ],
         )
         return result
 
@@ -128,8 +135,8 @@ def summarize_cohort(reports):
             spawned[row["kind"]] += row["spawned"]
             for response in RESPONSES:
                 resolved[row["kind"], response] += row[response]
-        for row in report["speed_changes"]:
-            speeds[row["previous"], row["new"]] += 1
+        for row in report["speed_transitions"]:
+            speeds[row["previous"], row["new"]] += row["count"]
         for row in report["snapshots"]:
             annual[row["game_month"]].append(row["awareness"])
     curve = [

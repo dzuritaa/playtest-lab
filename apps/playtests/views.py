@@ -1,4 +1,4 @@
-"""E2 configuration JSON retained alongside the separate E5 review interface."""
+"""Collection configuration JSON retained alongside the separate review interface."""
 
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -72,7 +72,7 @@ def project_data(project, user):
 @require_safe
 def projects(request):
     visible = PlaytestProject.objects.visible_to(request.user).select_related("project__studio")
-    # Configuration-only bounded listing. The review interface is phase 5.
+    # Configuration-only bounded listing. The review interface is review.
     return private_json({"projects": [project_data(item, request.user) for item in visible[:100]]})
 
 
