@@ -253,7 +253,7 @@ namespace PlaytestLab
                 }
                 string json = "{\"format_version\":1,\"configuration\":" + TelemetryProtocol.ConfigurationJson(config)
                     + ",\"history_omitted\":" + journal.history_omitted + ",\"batches\":[" + string.Join(",", batches) + "]}";
-                using (var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write), Encoding.UTF8)) file.Write(json);
+                using (var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write), new UTF8Encoding(false))) file.Write(json);
                 return true;
             }
             catch (Exception) { LastError = "Export failed. Choose a new writable file path."; return false; }

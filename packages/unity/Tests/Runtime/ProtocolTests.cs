@@ -142,6 +142,9 @@ namespace PlaytestLab.Tests
                 while (client.PendingEvents != 0 && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 Assert.That(client.PendingEvents, Is.Zero, client.LastError);
                 Assert.That(client.ExportLocal(export), Is.True);
+                byte[] exported = File.ReadAllBytes(export);
+                Assert.That(exported.Length >= 3 && exported[0] == 0xEF && exported[1] == 0xBB && exported[2] == 0xBF,
+                    Is.False, "JSON exports must not begin with a UTF-8 BOM.");
                 Assert.That(File.ReadAllText(export), Does.Contain("run_finished"));
                 string evidence = Environment.GetEnvironmentVariable("PLAYTEST_LAB_TEST_OUTPUT");
                 if (!string.IsNullOrEmpty(evidence))

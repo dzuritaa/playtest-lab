@@ -144,6 +144,10 @@ def connect(request, project_id, round_id):
             with transaction.atomic():
                 locked = PlaytestRound.objects.select_for_update().get(pk=round_.pk)
                 if request.POST.get("action") == "open":
+                    if locked.collection_revoked_at is not None or locked.status == "closed":
+                        raise ValidationError(
+                            _("This round is closed or revoked. Create another round to enable uploads.")
+                        )
                     if not locked.opened_at:
                         locked.open()
                     locked.collection_paused = False
@@ -178,6 +182,8 @@ def connect(request, project_id, round_id):
 def client_config(request, project_id, round_id):
     lab = project_for(request.user, project_id)
     round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
+    if round_.closes_at is None:
+        return HttpResponseBadRequest(_("Set a scheduled close before downloading client configuration."))
     return private_json(
         {
             "format_version": 1,
@@ -186,7 +192,7 @@ def client_config(request, project_id, round_id):
             "build_id": str(round_.build_id),
             "round_id": str(round_.pk),
             "collection_id": str(round_.collection_id),
-            "closes_at": round_.closes_at.isoformat() if round_.closes_at else "",
+            "closes_at": round_.closes_at.isoformat(),
             "is_test": round_.is_test,
             "definition": round_.build.telemetry_definition,
         },

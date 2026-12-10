@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHON_VERSION: "3.12"
+
 jobs:
   cli:
     strategy:
@@ -31,8 +35,10 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
         with:
           version: "0.12.18"
-      - run: uv run python -m unittest discover -s tests -v
-      - run: uv run --with pyinstaller==6.17.0 python scripts/build_cli.py
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --python ${{ env.PYTHON_VERSION }}
+      - run: uv run --python ${{ env.PYTHON_VERSION }} python -m unittest discover -s tests -v
+      - run: uv run --python ${{ env.PYTHON_VERSION }} --with pyinstaller==6.17.0 python scripts/build_cli.py
       - name: Smoke-test executable (Unix)
         if: runner.os != 'Windows'
         run: |
@@ -60,7 +66,9 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
         with:
           version: "0.12.18"
-      - run: uv run python manage.py test --noinput
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen --python ${{ env.PYTHON_VERSION }}
+      - run: uv run --python ${{ env.PYTHON_VERSION }} python manage.py test --noinput
       - run: docker build --tag "ghcr.io/${GITHUB_REPOSITORY}:${GITHUB_REF_NAME}" .
       - name: Push versioned image
         env:

@@ -185,6 +185,41 @@ class StandardTests(LabFixture):
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_client_config_requires_a_scheduled_close(self):
+        round_ = self.standard_build.rounds.create(label="Unscheduled", question="Ready?")
+        self.client.force_login(self.operator)
+        response = self.client.get(reverse("playtests:client_config", args=[self.lab.pk, round_.pk]))
+        self.assertContains(response, "Set a scheduled close before downloading client configuration.", status_code=400)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+
+    def test_operator_cannot_enable_uploads_for_a_revoked_round(self):
+        self.standard_round.revoke()
+        self.client.force_login(self.operator)
+        response = self.client.post(
+            reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk]), {"action": "open"}
+        )
+        self.assertContains(response, "This round is closed or revoked. Create another round to enable uploads.")
+        self.assertContains(response, 'role="alert"')
+        self.assertNotContains(response, "Uploads enabled")
+        self.standard_round.refresh_from_db()
+        self.assertTrue(self.standard_round.collection_paused)
+
+    def test_operator_cannot_enable_uploads_for_a_closed_round(self):
+        self.standard_round.close()
+        self.standard_round.collection_paused = True
+        self.standard_round.save()
+        self.client.force_login(self.operator)
+        response = self.client.post(
+            reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk]), {"action": "open"}
+        )
+        self.assertContains(response, "This round is closed or revoked. Create another round to enable uploads.")
+        self.assertContains(response, 'role="alert"')
+        self.assertNotContains(response, "Uploads enabled")
+        self.standard_round.refresh_from_db()
+        self.assertTrue(self.standard_round.collection_paused)
+
     def test_operator_can_configure_build_and_open_separate_synthetic_round_with_csrf(self):
         url = reverse("playtests:new_build", args=[self.lab.pk])
         self.client.force_login(self.reviewer)

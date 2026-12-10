@@ -2088,3 +2088,9 @@ msgstr "ronda de prueba sintética"
 
 msgid "telemetry definition"
 msgstr "definición de telemetría"
+
+msgid "This round is closed or revoked. Create another round to enable uploads."
+msgstr "Esta ronda está cerrada o revocada. Crea otra ronda para habilitar los envíos."
+
+msgid "Set a scheduled close before downloading client configuration."
+msgstr "Programa el cierre de la ronda antes de descargar la configuración del cliente."
