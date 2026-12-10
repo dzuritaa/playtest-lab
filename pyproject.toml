@@ -22,7 +22,7 @@ dependencies = [
     "Django>=5.2,<5.3",
     "django-environ>=0.11,<1.0",
     "django-htmx>=1.21,<2.0",
-    "jsonschema==4.23.0",
+    "jsonschema==4.26.0",
     "psycopg[binary]>=3.2,<4.0",
     "whitenoise>=6.8,<7.0",
     "gunicorn>=23.0,<24.0",
