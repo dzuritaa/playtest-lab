@@ -34,3 +34,6 @@ tests
 
 # Historical validation evidence (kept in git, excluded from runtime image)
 contracts/playtests/evidence
+
+*.token
+playtest.spec.json

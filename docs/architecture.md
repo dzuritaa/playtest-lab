@@ -18,12 +18,15 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/contract.py` | Pure-Python JSON Schema 2020-12 and strict-JSON validation shared by the HTTP receiver and the offline CLI validator (no Django/DB imports). |
 | `apps/playtests/contract_limits.py` | Zero-Django loader for the published ceilings in `contracts/playtests/v1/limits.json`. |
 | `apps/playtests/origins.py` | Canonical exact HTTPS origin validator (`valid_origin()`) shared by `models.py`, `receiver.py`, and `checks.py`. |
-| `apps/playtests/adapters/` | Generic registry descriptors, resource loading/validation, executable starter, and resumable state encoding. Reference games live in `adapters_builtin`. |
+| `apps/playtests/adapters/` | Generic registry descriptors, resource loading/validation, executable starter, and resumable state encoding. Reference games live in optional `adapters_builtin` packages. The core registry contains `standard-1` only. |
 | `apps/playtests/templatetags/adapter_tags.py` | Generic `{% load adapter_tags %}` entry point combining adapter-owned template libraries; rejects duplicate filter names. |
 | `adapters_builtin/*_tags.py` | Reference-game template libraries registered through each adapter's `TEMPLATE_LIBRARY`; external games provide their own libraries. |
 | `apps/playtests/errors.py` | Domain `ContractViolation(code, kind)` (no HTTP status codes) and transport `IngestionError(code, status, retry_after)`. |
 | `apps/playtests/adapter_api.py` | Versioned public adapter API (`ADAPTER_API_VERSION`, `AdapterModule`, contract errors, limits, stream/sample helpers). |
-| `adapters_builtin/` | Reference-game modules, registry, template libraries and namespaced templates, installed and loaded by the same mechanisms as external packages. |
+| `adapters_builtin/` | Optional reference-game modules, registries and assets; loaded only when explicitly configured. |
+| `playtest_lab/manifest.py`, `apps/playtests/configuration.py` | Closed versioned manifest and shared panel/API operations; stable build/round IDs, transactional idempotent apply and immutable definitions. |
+| `apps/playtests/remote.py` | Bearer-only project API for apply/dry-run, round controls, configuration, status and bounded reports; expiring hash-only credentials with read/configure scopes. |
+| `apps/playtests/cohorts.py` | Shared panel/API cohort aggregation preserving summary availability and bounded coverage. |
 | `apps/playtests/receiver.py` | Cookie-independent `POST /api/playtests/v1/batches/` endpoint, exact-origin CORS, bounded read, admission checks, and error mapping. |
 | `apps/playtests/collection.py` | Single admission rule (`collection_error`) shared by configuration endpoints and ingestion. |
 | `apps/playtests/rates.py` | SQL-backed fixed/burst rate windows with reserved per-project admission (`PlaytestRateWindow`) and expired-key cleanup. |
@@ -179,5 +182,7 @@ For the full threat model—including why `collection_id` is a public write key 
 - **Exact CORS and `require_browser_origin`:** Browser origins must be valid `https://host[:port]` strings without paths or wildcards, validated at WSGI startup (`config/wsgi.py`) and `manage.py check` (`apps/playtests/checks.py`, `playtests.E001`) and matched against both `PLAYTESTS_ALLOWED_ORIGINS` and the round's `browser_origin`. Non-browser clients without an `Origin` header are accepted by default so native engines work; web-only rounds can opt into `PlaytestRound.require_browser_origin = True` to reject requests missing `Origin`.
 - **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, every new round starts paused (`collection_paused=True`), and unconfigured password-reset routes are omitted from `config/urls.py`.
 - **Edge protection:** The database rate windows protect quota accounting and act as a last-resort circuit breaker, not front-door DDoS protection. Production deployments must place a reverse proxy (such as `deploy/nginx.conf`) in front of Gunicorn for TLS termination, per-IP rate limiting, request timeouts, and a 64 KB body cap.
+
+WSGI startup checks stored build adapter IDs against the configured registry (`E012`). New installations load only the core registry; see [optional packages and upgrade preflight](reference-adapters.md).
 
 Adapter registries optionally declare `django_app`; settings install that app and its locale directory automatically for built-in and external assets. E011 rejects summary-version collisions across different modules. Pending/stale/failed summaries contain no observations: aggregate denominators use current summaries only, tables/exports mark absence, and summary filters disclose exclusions. Wire ceilings are separate from server policy defaults and operator project rate/budget overrides; see [ingestion](ingestion.md).

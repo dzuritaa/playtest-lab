@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
 from django.core.exceptions import ImproperlyConfigured
-from django.db import OperationalError, ProgrammingError
+from django.db import OperationalError, ProgrammingError, connections
 from django.utils import timezone
 
 from .adapters import load_adapters, validate_adapters, validate_registry_apps
@@ -92,9 +92,43 @@ def check_adapter_registries(app_configs, **kwargs):
     return []
 
 
+@register(Tags.database)
+def check_stored_adapters(app_configs, databases=None, **kwargs):
+    """Fail before serving existing builds whose optional implementation is absent."""
+    from .models import PlaytestBuild
+
+    if not databases:
+        return []
+    try:
+        known = load_adapters(getattr(settings, "PLAYTESTS_ADAPTER_REGISTRIES", []))
+    except Exception:
+        return []  # E011 owns invalid trusted registries; do not replace it with a traceback.
+    errors = []
+    for alias in databases or []:
+        try:
+            if PlaytestBuild._meta.db_table not in connections[alias].introspection.table_names():
+                continue
+            required = set(PlaytestBuild.objects.using(alias).values_list("adapter", flat=True).distinct())
+        except (OperationalError, ProgrammingError):
+            # Unreachable DB at boot: /readyz/ reports it and `migrate` still enforces E012 before deploy.
+            continue
+        missing = sorted(required - set(known))
+        if missing:
+            errors.append(
+                Error(
+                    "Stored builds require missing adapters: " + ", ".join(missing),
+                    hint="Install their reference/external packages and set PLAYTESTS_ADAPTER_REGISTRIES before restarting. Do not delete historical records.",
+                    id="playtests.E012",
+                )
+            )
+    return errors
+
+
 def validate_startup_config():
-    """Enforce non-DB deployment checks during WSGI startup so Gunicorn fails fast."""
+    """Validate deployment resources and required stored adapters before serving traffic."""
     errors = [*check_allowed_origins(None), *ingestion_policy_check(None), *check_adapter_registries(None)]
+    if not errors:
+        errors.extend(check_stored_adapters(None, databases=["default"]))
     if errors:
         detail = "; ".join(f"{item.id}: {item.msg}" for item in errors)
         raise ImproperlyConfigured(detail)

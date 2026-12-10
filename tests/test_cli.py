@@ -119,3 +119,49 @@ class CliTests(unittest.TestCase):
         status, _, err = self.call("validate", export)
         self.assertEqual(status, 1)
         self.assertNotIn("private", err)
+
+    def test_manifest_init_schema_validation_and_structured_errors(self):
+        destination = self.folder / "playtest.spec.json"
+        status, _, err = self.call(
+            "init",
+            "--manifest",
+            "--server-url",
+            "https://example.invalid",
+            "--project-id",
+            "00000000-0000-4000-8000-000000000001",
+            "--output",
+            destination,
+        )
+        self.assertEqual(status, 0, err)
+        self.assertEqual(self.call("validate", destination)[0], 0)
+        status, output, _ = self.call("schema")
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(output)["$id"], "urn:playtest-lab:manifest:1")
+        document = json.loads(destination.read_text())
+        document["round"]["is_test"] = "false"
+        destination.write_text(json.dumps(document))
+        status, _, err = self.call("validate", destination)
+        self.assertEqual(status, 1)
+        self.assertEqual(json.loads(err)["error"]["path"], "/round/is_test")
+
+    def test_remote_client_never_follows_redirects_or_prints_response_secrets(self):
+        from email.message import Message
+        from urllib.error import HTTPError
+
+        from playtest_lab.manifest import new_manifest
+        from playtest_lab.remote_client import NoRedirect, RemoteError, request
+
+        manifest = new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")
+        token = self.folder / "agent.token"
+        token.write_text("ptl_" + "a" * 43)
+        with patch("playtest_lab.remote_client.build_opener") as opener:
+            opener.return_value.open.side_effect = HTTPError(
+                "https://example.invalid", 302, "sensitive", Message(), None
+            )
+            with self.assertRaisesRegex(RemoteError, "remote_request_failed") as error:
+                request(manifest, "apply/", token_file=token, payload=manifest)
+            self.assertNotIn("sensitive", str(error.exception))
+            self.assertIsInstance(opener.call_args.args[0], NoRedirect)
+        token.write_text("bad\nheader")
+        with self.assertRaisesRegex(RemoteError, "token_file_invalid"):
+            request(manifest, "report/", token_file=token)

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 1,
+  "server_url": "https://playtests.example.invalid",
+  "project_id": "c80cd52c-b101-4d1e-8cdf-6b960f4c7837",
+  "build": {
+    "id": "edecce4e-8626-4a4d-82ae-75872075086a",
+    "label": "Signal Garden prototype",
+    "source_revision": "signal-garden-1",
+    "release_notes": "Synthetic integration example; not an external pilot.",
+    "definition": {
+      "version": 1,
+      "checkpoints": ["workshop_entered", "relay_repaired", "garden_powered"],
+      "events": [
+        {"name": "relay_attempt", "fields": [
+          {"name": "solved", "type": "boolean"},
+          {"name": "rotations", "type": "integer", "min": 0, "max": 100},
+          {"name": "tool", "type": "enum", "choices": ["prism", "mirror"]}
+        ]}
+      ]
+    }
+  },
+  "round": {
+    "id": "78a37591-1b34-4c27-8a86-082d232db605",
+    "label": "Relay integration check",
+    "question": "Which tool is used when repairing the relay?",
+    "closes_at": "2030-01-01T00:00:00+00:00",
+    "is_test": true,
+    "browser_origin": ""
+  }
+}

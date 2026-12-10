@@ -54,7 +54,7 @@ Install your Python adapter package in the server environment (or add its direct
 PLAYTESTS_ADAPTER_REGISTRIES = ["/opt/games/mygame/registry.json", "other_game.registry"]
 ```
 
-A registry module exports `REGISTRY_PATH = "registry.json"`, relative to that module's directory. A JSON registry contains `{"envelope_version": "1.0", "django_app": "mygame.apps.MyGameConfig", "adapters": {...}}` (`django_app` is optional) using the entry format above. Schema and fixture paths resolve relative to its JSON file. The adapter `module` must be importable. Registries merge with the built-in catalog; duplicate IDs, including duplicates between external registries, fail loading and produce system check `playtests.E011`. These are trusted operator resources and may load Python code; request payloads never select module paths. Restart workers after changing registries.
+A registry module exports `REGISTRY_PATH = "registry.json"`, relative to that module's directory. A JSON registry contains `{"envelope_version": "1.0", "django_app": "mygame.apps.MyGameConfig", "adapters": {...}}` (`django_app` is optional) using the entry format above. Schema and fixture paths resolve relative to its JSON file. The adapter `module` must be importable. Registries merge with the standard core catalog; reference packages are opt-in. duplicate IDs, including duplicates between external registries, fail loading and produce system check `playtests.E011`. These are trusted operator resources and may load Python code; request payloads never select module paths. Restart workers after changing registries.
 
 The standalone tools require no Django setup. Pass each external registry explicitly with repeatable `--registry` options, using the same list as the server:
 

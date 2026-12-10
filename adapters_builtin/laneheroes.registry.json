@@ -1,0 +1,30 @@
+{
+  "envelope_version": "1.0",
+  "django_app": "adapters_builtin",
+  "legacy_default": "awakening-1",
+  "adapters": {
+    "laneheroes-1": {
+      "label": "Laneheroes 1",
+      "module": "adapters_builtin.laneheroes",
+      "schema": "../contracts/playtests/laneheroes-1/batch.schema.json",
+      "fixtures": "../contracts/playtests/laneheroes-1/fixtures/manifest.json",
+      "rulesets": [
+        "prototype-1"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "adapters_builtin/lane/cohort.html",
+        "run_template": "adapters_builtin/lane/run.html",
+        "timeline_template": "adapters_builtin/lane/event.html",
+        "row_template": "adapters_builtin/lane/row.html",
+        "run_heading_template": "adapters_builtin/lane/heading.html"
+      },
+      "labels": [
+        "Attempt",
+        "Swaps"
+      ],
+      "filters": [],
+      "api_version": 1
+    }
+  }
+}

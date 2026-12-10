@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add versioned developer manifests, local schema/validation, authenticated CLI apply/dry-run, round controls, public configuration exports, status and aggregate reports.
+- Add hash-only, expiring and revocable project credentials (migration `0010`) and shared panel/API configuration operations.
+- Ship standard telemetry independently; package reference games as optional archives and block missing historical adapters with a read-only preflight and startup check.
+- Add independent synthetic CLI/HTTP integration, package isolation and PostgreSQL apply-concurrency checks. External studio/LLM acceptance remains pending.
+
 All notable changes to Playtest Lab are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).

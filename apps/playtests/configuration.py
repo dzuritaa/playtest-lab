@@ -1,0 +1,139 @@
+"""Shared panel/API configuration operations. No HTTP dependencies."""
+
+from datetime import datetime, timedelta
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from apps.registry.models import Project, Studio
+from playtest_lab.manifest import ManifestError, validate_manifest
+
+from .models import PlaytestBuild, PlaytestProject, PlaytestRound
+
+
+@transaction.atomic
+def create_game(title, *, studio=None, studio_name=""):
+    if studio is None:
+        studio = Studio(name=studio_name, slug=f"studio-{uuid.uuid4().hex}")
+        studio.full_clean()
+        studio.save()
+    game = Project(studio=studio, title=title, slug=f"game-{uuid.uuid4().hex}")
+    game.full_clean()
+    game.save()
+    return PlaytestProject.objects.create(project=game, is_enabled=True)
+
+
+def create_build(project, definition, **values):
+    return PlaytestBuild.objects.create(
+        project=project, adapter="standard-1", ruleset="standard-1", telemetry_definition=definition, **values
+    )
+
+
+def create_round(build, **values):
+    return PlaytestRound.objects.create(build=build, **values)
+
+
+@transaction.atomic
+def set_collection(round_, action):
+    locked = PlaytestRound.objects.select_for_update().select_related("build__project").get(pk=round_.pk)
+    if action == "open":
+        if locked.collection_revoked_at is not None or locked.status == "closed":
+            raise ValidationError(_("This round is closed or revoked. Create another round to enable uploads."))
+        if not locked.opened_at:
+            locked.open()
+        locked.collection_paused = False
+    elif action == "pause":
+        locked.collection_paused = True
+    else:
+        raise ValidationError(_("Unknown collection action."))
+    locked.save()
+    return locked
+
+
+def client_configuration(round_):
+    if round_.closes_at is None:
+        raise ValidationError("Set a scheduled close before downloading client configuration.")
+    return {
+        "format_version": 1,
+        "server_url": settings.PUBLIC_BASE_URL.rstrip("/"),
+        "adapter": "standard-1",
+        "build_id": str(round_.build_id),
+        "round_id": str(round_.pk),
+        "collection_id": str(round_.collection_id),
+        "closes_at": round_.closes_at.isoformat(),
+        "is_test": round_.is_test,
+        "definition": round_.build.telemetry_definition,
+    }
+
+
+@transaction.atomic
+def apply_manifest(project, manifest, *, dry_run=False):
+    validate_manifest(manifest)
+    if manifest["project_id"] != str(project.pk):
+        raise ManifestError("project_mismatch", "/project_id")
+    # One lock for all configuration writes to this project, including first creation.
+    project = PlaytestProject.objects.select_for_update().get(pk=project.pk)
+    build_spec, round_spec = manifest["build"], manifest["round"]
+    build_values = {
+        "project_id": project.pk,
+        "adapter": "standard-1",
+        "ruleset": "standard-1",
+        "label": build_spec["label"],
+        "source_revision": build_spec["source_revision"],
+        "release_notes": build_spec["release_notes"],
+        "telemetry_definition": build_spec["definition"],
+    }
+    build = PlaytestBuild.objects.filter(pk=build_spec["id"]).first()
+    new_build = build is None
+    if build is None:
+        build = PlaytestBuild(id=build_spec["id"], **build_values)
+        try:
+            build.full_clean()
+        except ValidationError as exc:
+            field = next(iter(getattr(exc, "message_dict", {})), "")
+            raise ManifestError(
+                "configuration_invalid", "/build/" + field, "Check build fields and definition."
+            ) from exc
+    elif any(getattr(build, key) != value for key, value in build_values.items()):
+        raise ManifestError("build_conflict", "/build", "Use a new build ID when changing its definition or context.")
+    round_values = {
+        "build_id": build.pk,
+        "label": round_spec["label"],
+        "question": round_spec["question"],
+        "closes_at": datetime.fromisoformat(round_spec["closes_at"]),
+        "is_test": round_spec["is_test"],
+        "browser_origin": round_spec["browser_origin"],
+    }
+    round_ = PlaytestRound.objects.filter(pk=round_spec["id"]).first()
+    new_round = round_ is None
+    if round_ is None:
+        if (
+            not timezone.now()
+            < round_values["closes_at"]
+            <= timezone.now() + timedelta(days=PlaytestRound.MAX_OPEN_DAYS)
+        ):
+            raise ManifestError(
+                "round_window_invalid", "/round/closes_at", "A new round must close in the next 30 days."
+            )
+        round_ = PlaytestRound(id=round_spec["id"], **round_values)
+        try:
+            round_.full_clean(exclude=["build"] if new_build else None)
+        except ValidationError as exc:
+            field = next(iter(getattr(exc, "message_dict", {})), "")
+            raise ManifestError("configuration_invalid", "/round/" + field, "Check round fields and dates.") from exc
+    elif any(getattr(round_, key) != value for key, value in round_values.items()):
+        raise ManifestError("round_conflict", "/round", "Use a new round ID when changing its context.")
+    if not dry_run:
+        if new_build:
+            build.save()
+        if new_round:
+            round_.save()
+    return {
+        "dry_run": dry_run,
+        "build": {"id": str(build.pk), "action": "create" if new_build else "unchanged"},
+        "round": {"id": str(round_.pk), "action": "create_paused" if new_round else "unchanged"},
+    }

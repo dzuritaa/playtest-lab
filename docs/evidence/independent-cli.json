@@ -1,0 +1,143 @@
+{
+  "fixture": "Signal Garden (fictional synthetic integration)",
+  "external_pilot_completed": false,
+  "server_adapters": [
+    "standard-1"
+  ],
+  "sdk": "Unity 6 desktop",
+  "unity_editor": "6000.3.25f1",
+  "unity_result": "Passed",
+  "cli": "native Linux executable",
+  "received_runs": 1,
+  "report": {
+    "runs": 1,
+    "testers": 1,
+    "started": 1,
+    "finished": 1,
+    "unfinished": 0,
+    "outcomes": [
+      {
+        "id": "completed",
+        "count": 1
+      }
+    ],
+    "event_counts": [
+      {
+        "name": "checkpoint:garden_powered",
+        "count": 1,
+        "runs": 1
+      },
+      {
+        "name": "checkpoint:relay_repaired",
+        "count": 1,
+        "runs": 1
+      },
+      {
+        "name": "checkpoint:workshop_entered",
+        "count": 1,
+        "runs": 1
+      },
+      {
+        "name": "custom_event:relay_attempt",
+        "count": 1,
+        "runs": 1
+      }
+    ],
+    "checkpoints": [
+      {
+        "name": "workshop_entered",
+        "runs": 1
+      },
+      {
+        "name": "relay_repaired",
+        "runs": 1
+      },
+      {
+        "name": "garden_powered",
+        "runs": 1
+      }
+    ],
+    "transitions": [
+      {
+        "name": "relay_repaired \u2192 garden_powered",
+        "observations": 1,
+        "median_ms": 14
+      },
+      {
+        "name": "workshop_entered \u2192 relay_repaired",
+        "observations": 1,
+        "median_ms": 21
+      }
+    ],
+    "metrics": [
+      {
+        "name": "relay_attempt.rotations",
+        "count": 1,
+        "sum": 3,
+        "min": 3,
+        "max": 3,
+        "values": {},
+        "options": []
+      },
+      {
+        "name": "relay_attempt.solved",
+        "count": 1,
+        "sum": 0,
+        "min": null,
+        "max": null,
+        "values": {
+          "true": 1
+        },
+        "options": [
+          {
+            "value": "true",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "name": "relay_attempt.tool",
+        "count": 1,
+        "sum": 0,
+        "min": null,
+        "max": null,
+        "values": {
+          "prism": 1
+        },
+        "options": [
+          {
+            "value": "prism",
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "observed_runs": 1,
+    "summary_unavailable": 0,
+    "total_runs": 1,
+    "truncated": false,
+    "aggregation_limit": 1000
+  },
+  "local_export_validation": {
+    "ok": true,
+    "command": "validate",
+    "events": 6,
+    "batches": 6,
+    "runs_with_gaps": 0,
+    "history_omitted": 0,
+    "uploaded": false
+  },
+  "checked_on": "2026-12-10",
+  "validation": {
+    "postgresql_tests": 399,
+    "postgresql_skipped": 0,
+    "cli_and_distribution_tests": 9,
+    "coverage_percent": 92,
+    "lint": "passed",
+    "format": "passed",
+    "types": "passed",
+    "translations": "passed",
+    "core_docker_build_and_startup": "passed",
+    "external_developer_pilot": "pending"
+  }
+}

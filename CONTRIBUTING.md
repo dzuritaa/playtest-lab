@@ -34,7 +34,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self
 Expected output (including stream checks and adapter hooks):
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 99, "rejected_cases": 226, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1", "standard-1"], "streams": 28, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 2, "rejected_cases": 9, "adapters": ["standard-1"], "streams": 2, "adapter_checks": []}
 ```
 
 ### 2. Django checks and migration consistency
@@ -49,14 +49,14 @@ PYTHONDONTWRITEBYTECODE=1 DJANGO_DEBUG=true uv run python manage.py makemigratio
 SQLite (fast local loop; skips PostgreSQL-only row-lock concurrency tests):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
+PYTHONDONTWRITEBYTECODE=1 PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin uv run python manage.py test --noinput
 ```
 
 PostgreSQL (full suite with 0 skipped tests and coverage floor check, matching CI):
 
 ```bash
 DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
-  PYTHONDONTWRITEBYTECODE=1 uv run coverage run manage.py test --noinput && \
+  PYTHONDONTWRITEBYTECODE=1 PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin uv run coverage run manage.py test --noinput && \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage run --append -m unittest discover -s tests -v && \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage report
 ```

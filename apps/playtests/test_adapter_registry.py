@@ -74,7 +74,7 @@ class ExternalRegistryTests(LabFixture):
         self.addCleanup(lambda: sys.path.remove(str(self.root)))
         sys.path.insert(0, str(self.root))
         self.addCleanup(lambda: sys.modules.pop("external_game", None))
-        self.addCleanup(lambda: configure_registries([]))
+        self.addCleanup(lambda: configure_registries(["adapters_builtin"]))
         (self.root / "external_game.py").write_text(
             "from apps.playtests.adapters.starter import (SUMMARY_VERSION, validate_batch, validate_stream, "
             "RunSummary, summarize_cohort)\n"
@@ -338,7 +338,7 @@ class ExternalRegistryTests(LabFixture):
             self.assertEqual(check_adapter_registries(None)[0].id, "playtests.E011")
 
     def test_duplicate_ids_fail_loading_system_check_and_startup(self):
-        self.catalog["adapters"]["awakening-1"] = self.catalog["adapters"].pop("external-1")
+        self.catalog["adapters"]["standard-1"] = self.catalog["adapters"].pop("external-1")
         self.path.write_text(json.dumps(self.catalog))
         with self.assertRaisesRegex(ValueError, "Duplicate adapter id"):
             load_adapters([str(self.path)])
@@ -363,7 +363,7 @@ class ExternalRegistryTests(LabFixture):
         self.assertIn("playtests.E011", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         # JSON duplicate keys cannot silently replace an earlier adapter either.
-        entry = json.dumps(self.catalog["adapters"]["awakening-1"])
+        entry = json.dumps(self.catalog["adapters"]["standard-1"])
         self.path.write_text(
             '{"envelope_version":"1.0","adapters":{"external-1":' + entry + ',"external-1":' + entry + "}}"
         )
