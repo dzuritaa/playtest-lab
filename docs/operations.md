@@ -22,10 +22,12 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `DJANGO_SESSION_COOKIE_SECURE` | `true` when hardened | Marks session cookies `Secure`. |
 | `DJANGO_CSRF_COOKIE_SECURE` | `true` when hardened | Marks CSRF cookies `Secure`. |
 | `DJANGO_SECURE_HSTS_SECONDS` | `31536000` when hardened, `0` in debug/test | HSTS max-age in seconds. |
-| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `true` when HSTS > 0 | Adds `includeSubDomains` to HSTS. |
-| `DJANGO_SECURE_HSTS_PRELOAD` | `true` when HSTS > 0 | Adds `preload` to HSTS. |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `false` | Opt in only after every subdomain supports HTTPS. |
+| `DJANGO_SECURE_HSTS_PRELOAD` | `false` | Opt in only after reviewing preload eligibility and the long-lived browser commitment. |
 | `DJANGO_SECURE_PROXY_SSL_HEADER` | `HTTP_X_FORWARDED_PROTO,https` when hardened | Format `HEADER_NAME,value`. Only network isolation (`BIND_ADDRESS=127.0.0.1` + reverse proxy overwriting `X-Forwarded-Proto`) shields this header from spoofing—`GUNICORN_FORWARDED_ALLOW_IPS` does not. Set empty string (`DJANGO_SECURE_PROXY_SSL_HEADER=`) whenever Gunicorn is reachable without a TLS proxy. |
 | `DJANGO_LOG_LEVEL` | `INFO` | Root logger level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+
+HSTS still protects the configured host by default. Subdomain coverage and preload are separate opt-ins: automatically enabling them can make other subdomains inaccessible or commit the domain to browser preload lists. Set both flags to `true` only when the whole domain is ready; adding the preload header does not itself submit a domain. CI explicitly enables both flags for its warning-free `check --deploy` profile. Django deploy checks warn while these flags remain disabled; evaluate those warnings for your deployment.
 
 *"Hardened" means `DJANGO_DEBUG=false` outside `manage.py test`.*
 
@@ -41,6 +43,7 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `POSTGRES_USER` | `playtest` | Used by `docker-compose.yml`. |
 | `POSTGRES_PASSWORD` | Required in Compose | No insecure fallback in `docker-compose.yml`. |
 | `BIND_ADDRESS` | `127.0.0.1` | Host interface bound by Compose `web` service (keep loopback behind a reverse proxy). |
+| `PLAYTEST_LAB_IMAGE_TAG` | `local` | Compose image tag shared by migrate, web and maintenance; set a release-specific tag for deployment. |
 | `WEB_PORT` | `8000` | Host port bound by Compose `web` service. |
 | `GUNICORN_BIND` | `0.0.0.0:8000` | Bind address inside the container/process. |
 | `GUNICORN_WORKERS` | `2` | Gunicorn worker count. |
@@ -64,16 +67,18 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `PURGE_BATCH_SIZE` | `1` | Runs per transaction in each Compose purge pass (`1`–`10`). |
 | `PURGE_TIME_BUDGET` | `15` | Per-pass time budget in seconds in Compose (`> 0` up to `120`). |
 | `PURGE_MAX_PASSES` | `20` | Maximum `purge_playtests --apply` passes per maintenance cycle in Compose. |
-| `SUMMARY_MAX_PASSES` | `20` | Maximum summary rebuild passes per maintenance cycle; each uses `--limit 100 --time-budget 15`. |
+| `SUMMARY_LIMIT` | `100` | Maximum runs per bounded summary pass. |
+| `SUMMARY_TIME_BUDGET` | `15` | Seconds per bounded summary pass. |
+| `SUMMARY_MAX_PASSES` | `20` | Maximum summary rebuild passes per maintenance cycle; bounded by `SUMMARY_LIMIT` and `SUMMARY_TIME_BUDGET`. |
 
 ## Deploying with Docker Compose
 
 `docker-compose.yml` defines four services:
 
 1. `db` — PostgreSQL 16 (`postgres:16-alpine`) with a `pg_isready` healthcheck and persistent `pgdata` volume.
-2. `migrate` — builds the shared `playtest-lab:local` image once, disables healthchecks (`healthcheck: { disable: true }`) and DDL timeouts, and runs `python manage.py migrate --noinput` once `db` is healthy.
-3. `web` — reuses `playtest-lab:local` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*`, `.mypy_cache`, and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
-4. `maintenance` — reuses `playtest-lab:local` with a real `python manage.py playtest_status --check` healthcheck in an hourly loop running `purge_playtests --apply` (default `PURGE_LIMIT=25` runs/pass × `PURGE_MAX_PASSES=20` passes/cycle = up to 500 runs/hour; continues silently on exit code `3` when progressing, stops on `0`, logs warnings only on real failures with retry backoff and clean `SIGTERM` handling), followed by bounded cursor passes of `rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$after"` (carrying `next_after` between passes and stopping as soon as `next_after` is `null` or `complete` is `true`), and `playtest_status --check`. Pending or permanently failed summaries warn without failing readiness.
+2. `migrate` — builds the shared `playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}` image once, disables healthchecks (`healthcheck: { disable: true }`) and DDL timeouts, and runs `python manage.py migrate --noinput` once `db` is healthy.
+3. `web` — reuses `playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*`, `.mypy_cache`, and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
+4. `maintenance` runs `python manage.py playtest_maintenance --loop` hourly: bounded purge passes, cursor-based summary rebuilds and the shared retention readiness check. See the [command options](#playtest_maintenance). Pending or permanently failed summaries warn without failing readiness.
 
 Start the stack:
 
@@ -131,9 +136,28 @@ export GUNICORN_BIND="127.0.0.1:8000"
 
 Configure the hourly cron job documented in [deploy/README.md](../deploy/README.md#2-scheduled-retention-purge-6-month-expiry) so expired runs are physically purged and `/readyz/` stays green.
 
+The default 30-second cohort cache uses Django’s per-process `LocMemCache`. With multiple workers, each process keeps its own cached cohort results. Operators who need shared caching can configure a shared Django cache backend through `CACHES`; no shared cache service is required by default.
+
 ## Scheduled retention purge and management commands
 
 Purge, reconcile and summary rebuild default to a dry-run. Purge and reconcile emit aggregate JSON; rebuild may report failed internal run IDs and a `next_after` cursor. Keep command output private. `import_playtest_config` also defaults to a dry-run; its conflict errors can include IDs from the supplied export. See [Upgrading from gtc-web](upgrading-from-gtc-web.md).
+
+### `playtest_maintenance`
+
+`python manage.py playtest_maintenance --once` applies one bounded maintenance cycle (also the default); use `--loop` for a worker. It calls purge, rebuild and `retention_problems()` directly. Purge stops on complete, continues on progressing with a one-second pause, and warns/backs off two seconds on hard failures. Rebuild carries `next_after` across passes, stops on null or `complete=true`, and warns on errors or an exhausted scan. Failed summaries do not fail retention readiness. The final retention check runs even after purge/rebuild errors.
+
+`--once` exits `1` on any hard purge failure or retention check failure and `0` otherwise, including a bounded progressing backlog that is still ready. `--loop` logs failures and waits until the next cycle; `SIGTERM`/`SIGINT` interrupt waits and stop after the current bounded operation. Existing purge/rebuild commands retain their dry-run defaults; this scheduler always applies changes.
+
+| Option | Environment default | Bounds |
+|---|---|---|
+| `--purge-limit` | `PURGE_LIMIT=25` | 1–1000 runs/pass |
+| `--purge-batch-size` | `PURGE_BATCH_SIZE=1` | 1–10 runs/group |
+| `--purge-time-budget` | `PURGE_TIME_BUDGET=15` | >0–120 seconds/pass |
+| `--purge-max-passes` | `PURGE_MAX_PASSES=20` | 1–1000 passes/cycle |
+| `--summary-max-passes` | `SUMMARY_MAX_PASSES=20` | 1–1000 passes/cycle |
+| `--limit` | `SUMMARY_LIMIT=100` | 1–1000 runs/summary pass |
+| `--time-budget` | `SUMMARY_TIME_BUDGET=15` | >0–120 seconds/summary pass |
+| `--interval-seconds` | `MAINTENANCE_INTERVAL_SECONDS=3600` | 1–86400 seconds between cycles |
 
 ### `purge_playtests`
 

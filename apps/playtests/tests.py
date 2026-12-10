@@ -76,6 +76,26 @@ class LabFixture(TestCase):
 
 
 class ProjectAccessTests(LabFixture):
+    def test_project_rounds_are_paginated_and_preserve_build_filter(self):
+        PlaytestRound.objects.bulk_create(
+            [PlaytestRound(build=self.build, label=f"Round {n}", question="Question?") for n in range(50)]
+        )
+        other_build = create_build(project=self.lab, label="Another build", source_revision="other")
+        PlaytestRound.objects.create(build=other_build, label="Excluded", question="Question?")
+        self.client.force_login(self.reader)
+        url = reverse("playtests:review_project", args=[self.lab.pk])
+        response = self.client.get(url, {"build": str(self.build.pk), "page": 1})
+        page = response.context["rounds"]
+        self.assertEqual(len(page), 50)
+        self.assertEqual(page.paginator.count, 51)
+        self.assertContains(response, f"?build={self.build.pk}&amp;page=2")
+        self.assertNotContains(response, "Excluded")
+        second = self.client.get(url, {"build": str(self.build.pk), "page": 2})
+        self.assertEqual(len(second.context["rounds"]), 1)
+        self.assertTrue(set(r.pk for r in page).isdisjoint(r.pk for r in second.context["rounds"]))
+        self.assertContains(second, f"?build={self.build.pk}&amp;page=1")
+        self.assertEqual(self.client.get(url, {"page": 0}).status_code, 404)
+
     def test_assignment_is_required_even_for_studio_owner_and_members(self):
         self.assertQuerySetEqual(PlaytestProject.objects.visible_to(self.owner), [])
         self.assertEqual(list(PlaytestProject.objects.visible_to(self.reader)), [self.lab])

@@ -1,5 +1,7 @@
 # Versioning and Compatibility
 
+Machine-readable response contracts: [`v1/receipt.schema.json`](../contracts/playtests/v1/receipt.schema.json) describes the `201`/`200` receipt body, including UTC `Z` expiry; [`v1/errors.json`](../contracts/playtests/v1/errors.json) maps API error codes to allowed HTTP `statuses`, client `action` (`retry`, `split`, `stop`) and whether `Retry-After` is expected. The catalog includes Nginx storage errors (`502`/`503`/`504`) and starter adapter conflicts. External adapters that introduce new conflict codes must document their extensions; invalid/too-large adapter failures still map to `schema_invalid`/`payload_too_large`. Split oversized batches; quarantine a single oversized event rather than retrying it forever.
+
 Playtest Lab separates four independent version axes so games can evolve without breaking transport or rewriting stored runs.
 
 ## Version axes

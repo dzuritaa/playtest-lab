@@ -1,0 +1,129 @@
+"""Bounded retention and summary maintenance for cron and long-running workers."""
+
+import json
+import os
+import signal
+from threading import Event
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import close_old_connections
+from django.utils.translation import gettext as _
+
+from apps.playtests import operations, retention, summaries
+
+
+class Command(BaseCommand):
+    help = _("Apply bounded purge and summary passes, then check retention readiness. Defaults to --once.")
+
+    def add_arguments(self, parser):
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument("--once", action="store_true", help=_("Run one maintenance cycle (default)."))
+        mode.add_argument("--loop", action="store_true", help=_("Repeat cycles until SIGTERM or SIGINT."))
+        for flag, env, default, kind in (
+            ("purge-limit", "PURGE_LIMIT", 25, int),
+            ("purge-batch-size", "PURGE_BATCH_SIZE", 1, int),
+            ("purge-time-budget", "PURGE_TIME_BUDGET", 15, float),
+            ("purge-max-passes", "PURGE_MAX_PASSES", 20, int),
+            ("summary-max-passes", "SUMMARY_MAX_PASSES", 20, int),
+            ("limit", "SUMMARY_LIMIT", 100, int),
+            ("time-budget", "SUMMARY_TIME_BUDGET", 15, float),
+            ("interval-seconds", "MAINTENANCE_INTERVAL_SECONDS", 3600, float),
+        ):
+            parser.add_argument(
+                f"--{flag}",
+                type=kind,
+                default=os.environ.get(env) or default,
+                help=_("Default: %(env)s or %(default)s.") % {"env": env, "default": default},
+            )
+
+    def handle(self, *args, **options):
+        bounds = {
+            "purge_limit": (1, 1000),
+            "purge_batch_size": (1, 10),
+            "purge_time_budget": (0, 120),
+            "purge_max_passes": (1, 1000),
+            "summary_max_passes": (1, 1000),
+            "limit": (1, 1000),
+            "time_budget": (0, 120),
+            "interval_seconds": (1, 86400),
+        }
+        for name, (low, high) in bounds.items():
+            value = options[name]
+            if not low <= value <= high or (low == 0 and value == 0):
+                raise CommandError(f"{name}: out of bounds ({low}, {high})")
+        stop = Event()
+        previous = {}
+        if options["loop"]:
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                previous[sig] = signal.signal(sig, lambda *_: stop.set())
+        try:
+            while not stop.is_set():
+                close_old_connections()
+                try:
+                    failed = self.cycle(options, stop)
+                finally:
+                    close_old_connections()
+                if not options["loop"]:
+                    if failed:
+                        raise CommandError("playtest_maintenance_failed; inspect warnings and playtest_status.")
+                    return
+                stop.wait(options["interval_seconds"])
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+
+    def warning(self, code):
+        self.stderr.write(f"WARNING: {code}")
+
+    def cycle(self, options, stop):
+        failed = False
+        for _pass in range(options["purge_max_passes"]):
+            if stop.is_set():
+                return failed
+            try:
+                result = retention.purge(
+                    apply=True,
+                    limit=options["purge_limit"],
+                    batch_size=options["purge_batch_size"],
+                    time_budget=options["purge_time_budget"],
+                )
+                self.stdout.write(json.dumps(result))
+                if result["complete"]:
+                    break
+                if result.get("progressing"):
+                    stop.wait(1)
+                    continue
+                self.warning("playtest_purge_failed")
+            except Exception as exc:
+                self.warning(f"playtest_purge_unavailable type={type(exc).__name__}")
+            failed = True
+            stop.wait(2)
+        after = 0
+        for _pass in range(options["summary_max_passes"]):
+            if stop.is_set():
+                return failed
+            try:
+                result = summaries.rebuild(
+                    apply=True, limit=options["limit"], time_budget=options["time_budget"], after=after
+                )
+                self.stdout.write(json.dumps(result))
+                if result.get("failed") or result.get("failed_total"):
+                    self.warning("playtest_summary_rebuild_failed")
+                if result["next_after"] is None or result["complete"] is True:
+                    break
+                after = result["next_after"]
+            except Exception as exc:
+                self.warning(f"playtest_summary_rebuild_unavailable type={type(exc).__name__}")
+                stop.wait(2)
+        else:
+            self.warning("playtest_summary_rebuild_incomplete")
+        try:
+            problems = operations.retention_problems()
+            if problems:
+                failed = True
+                for problem in problems:
+                    self.warning(problem)
+        except Exception as exc:
+            failed = True
+            self.warning(f"playtest_retention_unavailable type={type(exc).__name__}")
+        return failed

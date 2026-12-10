@@ -8,10 +8,8 @@ telemetry window so scheduled purge and backup restores re-delete erased testers
 Time is captured once per job.
 """
 
-import calendar
 from collections import defaultdict
 from datetime import timedelta
-from datetime import timezone as datetime_timezone
 import logging
 import re
 from time import monotonic
@@ -26,7 +24,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.models import MaintenanceHeartbeat
 
-from .contract_limits import LIMITS
+from .contract_limits import six_months_after as retention_expiry
 from .erasure_keys import tester_erasure_hash
 from .models import (
     PlaytestBudget,
@@ -64,15 +62,6 @@ class PurgeRefused(Exception):
         self.code = code
         self.result = None
         super().__init__(code)
-
-
-def retention_expiry(value):
-    """Add the contract retention calendar months in UTC, clamping end-of-month days."""
-    value = value.astimezone(datetime_timezone.utc)
-    month_index = value.year * 12 + value.month - 1 + LIMITS["retention_calendar_months"]
-    year, month_zero = divmod(month_index, 12)
-    month = month_zero + 1
-    return value.replace(year=year, month=month, day=min(value.day, calendar.monthrange(year, month)[1]))
 
 
 @transaction.atomic

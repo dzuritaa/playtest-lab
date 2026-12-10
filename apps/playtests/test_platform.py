@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -263,8 +264,8 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertTrue(data["session_secure"])
         self.assertTrue(data["csrf_secure"])
         self.assertEqual(data["hsts"], 31536000)
-        self.assertTrue(data["hsts_subdomains"])
-        self.assertTrue(data["hsts_preload"])
+        self.assertFalse(data["hsts_subdomains"])
+        self.assertFalse(data["hsts_preload"])
         self.assertEqual(data["proxy_header"], ["HTTP_X_FORWARDED_PROTO", "https"])
         self.assertEqual(data["csrf_origins"], ["https://playtests.example.com"])
         self.assertEqual(data["static_backend"], "whitenoise.storage.CompressedManifestStaticFilesStorage")
@@ -275,7 +276,7 @@ class PlatformSettingsTests(SimpleTestCase):
         deploy_check = subprocess.run(
             [sys.executable, "manage.py", "check", "--deploy", "--fail-level", "WARNING"],
             cwd=REPO_ROOT,
-            env=prod_env,
+            env={**prod_env, "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS": "true", "DJANGO_SECURE_HSTS_PRELOAD": "true"},
             capture_output=True,
             text=True,
         )
@@ -470,12 +471,14 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertNotIn("\nDJANGO_ENV=development\n", env_example)
         self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES", env_example)
         compose_yml = (REPO_ROOT / "docker-compose.yml").read_text()
-        self.assertIn("exit 1", compose_yml)
-        self.assertIn("trap 'exit 0' TERM INT", compose_yml)
+        self.assertIn('"playtest_maintenance", "--loop"', compose_yml)
+        self.assertIn("playtest_maintenance --once", compose_yml)
         self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES:", compose_yml)
         self.assertIn("GUNICORN_GRACEFUL_TIMEOUT:", compose_yml)
         self.assertIn("GUNICORN_KEEPALIVE:", compose_yml)
         self.assertIn("DJANGO_CONN_MAX_AGE:", compose_yml)
+        self.assertIn("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-false", compose_yml)
+        self.assertIn("DJANGO_SECURE_HSTS_PRELOAD:-false", compose_yml)
         self.assertIn("disable: true", compose_yml)
         self.assertIn('"playtest_status", "--check"', compose_yml)
         dockerfile = (REPO_ROOT / "Dockerfile").read_text()
@@ -484,7 +487,7 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn(".mypy_cache", dockerignore)
         deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
         self.assertIn("exit 1", deploy_readme)
-        self.assertIn("--after", deploy_readme)
+        self.assertIn("next_after", deploy_readme)
         self.assertNotIn("until python manage.py purge_playtests", deploy_readme)
         self.assertIn("reconcile_playtest_budget", deploy_readme)
         self.assertIn("playtest_erasures export", deploy_readme)
@@ -518,6 +521,25 @@ class PlatformSettingsTests(SimpleTestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
+    def test_nginx_private_prefixes_include_slashless_requests(self):
+        nginx = (REPO_ROOT / "deploy/nginx.conf").read_text()
+        map_body = nginx.split("map $uri $playtest_loggable {", 1)[1].split("}", 1)[0]
+        patterns = re.findall(r"~(\S+)\s+0;", map_body)
+        for prefix in ("/playtests", "/api/playtests", "/admin/playtests", "/healthz", "/readyz"):
+            for suffix in ("", "/"):
+                self.assertTrue(any(re.search(p, prefix + suffix) for p in patterns))
+            self.assertFalse(any(re.search(p, prefix + "-public") for p in patterns))
+        ingestion = nginx.split("location ~ ^/api/playtests(/|$) {", 1)[1].split("}", 1)[0]
+        for path in ("/api/playtests", "/api/playtests/", "/api/playtests/v1/batches", "/api/playtests/v1/batches/"):
+            self.assertRegex(path, r"^/api/playtests(/|$)")
+        for directive in (
+            "access_log off;",
+            "error_log /var/log/nginx/playtest-lab.error.log crit;",
+            "client_max_body_size 64k;",
+            "limit_req zone=playtest_ingest burst=16 nodelay;",
+        ):
+            self.assertIn(directive, ingestion)
+
     def test_nginx_sample_enforces_privacy_safe_logging_csp_edge_sizing_and_error_cors(self):
         nginx_conf = (REPO_ROOT / "deploy" / "nginx.conf").read_text()
         self.assertIn("zone=playtest_ingest:10m rate=2r/s;", nginx_conf)
@@ -534,10 +556,10 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("proxy_hide_header Content-Security-Policy;", nginx_conf)
         self.assertIn(f'add_header Content-Security-Policy "{CONTENT_SECURITY_POLICY}" always;', nginx_conf)
         self.assertIn("map $uri $playtest_loggable", nginx_conf)
-        self.assertIn("~^/playtests/", nginx_conf)
-        self.assertIn("~^/api/playtests/", nginx_conf)
-        self.assertIn("~^/admin/playtests/", nginx_conf)
-        self.assertIn("location /admin/playtests/", nginx_conf)
+        self.assertIn("~^/playtests(/|$)", nginx_conf)
+        self.assertIn("~^/api/playtests(/|$)", nginx_conf)
+        self.assertIn("~^/admin/playtests(/|$)", nginx_conf)
+        self.assertIn("location ~ ^/admin/playtests(/|$)", nginx_conf)
         self.assertIn("log_format playtest_safe", nginx_conf)
         log_format_section = nginx_conf.split("log_format playtest_safe", 1)[1].split(";", 1)[0]
         self.assertNotIn("$http_referer", log_format_section)
@@ -705,229 +727,6 @@ class ImportLayeringContractTests(SimpleTestCase):
         self.assertEqual(
             {path.name for path in directory.glob("*.py")}, {"__init__.py", "adapter_tags.py", "playtest_tags.py"}
         )
-
-
-class MaintenanceLoopTests(SimpleTestCase):
-    @staticmethod
-    def _compose_maintenance_script():
-        compose = (REPO_ROOT / "docker-compose.yml").read_text()
-        command = compose.split("        set -u\n", 1)[1].split("\nvolumes:", 1)[0]
-        script = "set -u\n" + "\n".join(line[8:] for line in command.splitlines())
-        return script.replace("$$", "$").replace("while true; do", "for cycle in 1; do")
-
-    def test_summary_rebuild_carries_next_after_and_stops_on_null_or_pass_limit(self):
-        script = self._compose_maintenance_script()
-        cases = (
-            # (next_after sequence, complete sequence, max_passes, expected --after args)
-            ([100, None], [False, False], 5, ["0", "100"]),
-            ([100, 200, 300], [False, False, False], 2, ["0", "100"]),
-            ([0, None], [False, True], 5, ["0", "0"]),
-        )
-        for cursors, completes, maximum, expected_afters in cases:
-            with self.subTest(cursors=cursors, maximum=maximum), TemporaryDirectory() as folder:
-                root = Path(folder)
-                runner = root / "python"
-                runner.write_text(
-                    f"#!{sys.executable}\n"
-                    "import json, os, pathlib, sys\n"
-                    "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
-                    "log = pathlib.Path(os.environ['MAINTENANCE_TEST_LOG'])\n"
-                    "entries = json.loads(log.read_text()) if log.exists() else []\n"
-                    "name = sys.argv[2]\n"
-                    "after = sys.argv[sys.argv.index('--after') + 1] if '--after' in sys.argv else None\n"
-                    "idx = sum(1 for item in entries if item['name'] == name)\n"
-                    "entries.append({'name': name, 'after': after})\n"
-                    "log.write_text(json.dumps(entries))\n"
-                    "if name == 'rebuild_playtest_summaries':\n"
-                    "    cursors = json.loads(os.environ['CURSORS'])\n"
-                    "    completes = json.loads(os.environ['COMPLETES'])\n"
-                    "    print(json.dumps({'next_after': cursors[idx], 'complete': completes[idx]}))\n"
-                    "else:\n"
-                    "    print(json.dumps({'complete': True}))\n"
-                )
-                runner.chmod(0o755)
-                sleeper = root / "sleep"
-                sleeper.write_text("#!/bin/sh\nexit 0\n")
-                sleeper.chmod(0o755)
-                log = root / "calls.json"
-                result = subprocess.run(
-                    ["sh", "-c", script],
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                    env={
-                        **os.environ,
-                        "PATH": f"{root}:{os.environ['PATH']}",
-                        "MAINTENANCE_TEST_LOG": str(log),
-                        "CURSORS": json.dumps(cursors),
-                        "COMPLETES": json.dumps(completes),
-                        "SUMMARY_MAX_PASSES": str(maximum),
-                    },
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                entries = json.loads(log.read_text())
-                self.assertEqual(
-                    [item["name"] for item in entries],
-                    ["purge_playtests", *["rebuild_playtest_summaries"] * len(expected_afters), "playtest_status"],
-                )
-                self.assertEqual(
-                    [item["after"] for item in entries if item["name"] == "rebuild_playtest_summaries"],
-                    expected_afters,
-                )
-
-    def test_maintenance_loop_treats_exit_3_as_progressing_and_logs_real_failures(self):
-        script = self._compose_maintenance_script()
-        with TemporaryDirectory() as folder:
-            root = Path(folder)
-            runner = root / "python"
-            log = root / "purge_calls.txt"
-            runner.write_text(
-                f"#!{sys.executable}\n"
-                "import os, pathlib, sys\n"
-                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
-                "cmd = sys.argv[2]\n"
-                "if cmd == 'purge_playtests':\n"
-                "    log = pathlib.Path(os.environ['PURGE_LOG'])\n"
-                "    n = int(log.read_text()) + 1 if log.exists() else 1\n"
-                "    log.write_text(str(n))\n"
-                "    sys.exit(3 if n < 3 else 0)\n"
-                'print(\'{"next_after": null, "complete": true}\')\n'
-            )
-            runner.chmod(0o755)
-            sleeper = root / "sleep"
-            sleeper.write_text("#!/bin/sh\nexit 0\n")
-            sleeper.chmod(0o755)
-            ok = subprocess.run(
-                ["sh", "-c", script],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={
-                    **os.environ,
-                    "PATH": f"{root}:{os.environ['PATH']}",
-                    "PURGE_LOG": str(log),
-                    "PURGE_MAX_PASSES": "5",
-                    "SUMMARY_MAX_PASSES": "1",
-                },
-            )
-            self.assertEqual(ok.returncode, 0, ok.stderr)
-            self.assertEqual(log.read_text(), "3")
-            self.assertNotIn("purge_playtests failed", ok.stderr)
-
-            runner.write_text(
-                f"#!{sys.executable}\n"
-                "import os, sys\n"
-                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
-                "codes = {'purge_playtests': 1, 'rebuild_playtest_summaries': 4, 'playtest_status': 5}\n"
-                "sys.exit(codes[sys.argv[2]])\n"
-            )
-            runner.chmod(0o755)
-            result = subprocess.run(
-                ["sh", "-c", script],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={
-                    **os.environ,
-                    "PATH": f"{root}:{os.environ['PATH']}",
-                    "PURGE_MAX_PASSES": "1",
-                    "SUMMARY_MAX_PASSES": "1",
-                },
-            )
-            self.assertEqual(result.returncode, 0)
-            self.assertIn("purge_playtests failed (exit=1", result.stderr)
-            self.assertIn("rebuild_playtest_summaries failed (exit=4", result.stderr)
-            self.assertIn("playtest_status --check failed (exit=5)", result.stderr)
-
-    def test_cron_purge_and_rebuild_snippets_handle_exit_codes_and_cursors(self):
-        deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
-        cron_block = deploy_readme.split("```cron\n", 1)[1].split("\n```", 1)[0]
-        cron_lines = [line.strip() for line in cron_block.splitlines() if line.strip()]
-        self.assertEqual(len(cron_lines), 2)
-        for line in cron_lines:
-            self.assertNotIn("%", line, "Raw '%' in crontab lines breaks cron execution.")
-        purge_cmd = cron_lines[0].split("cd /srv/playtest-lab && ", 1)[1]
-        rebuild_cmd = cron_lines[1].split("cd /srv/playtest-lab && ", 1)[1]
-
-        with TemporaryDirectory() as folder:
-            root = Path(folder)
-            venv_bin = root / ".venv" / "bin"
-            venv_bin.mkdir(parents=True)
-            runner = venv_bin / "python"
-            # Test cron purge loop: exit 3 continues silently until 0, exit 1 alerts and exits 1.
-            runner.write_text(
-                f"#!{sys.executable}\n"
-                "import os, pathlib, sys\n"
-                "if sys.argv[2] == 'playtest_status': sys.exit(0)\n"
-                "if os.environ.get('FORCE_EXIT'): sys.exit(int(os.environ['FORCE_EXIT']))\n"
-                "log = pathlib.Path(os.environ['PURGE_LOG'])\n"
-                "n = int(log.read_text()) + 1 if log.exists() else 1\n"
-                "log.write_text(str(n))\n"
-                "sys.exit(3 if n < 3 else 0)\n"
-            )
-            runner.chmod(0o755)
-            purge_log = root / "purge_count.txt"
-            purge_ok = subprocess.run(
-                ["sh", "-c", purge_cmd],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={**os.environ, "PURGE_LOG": str(purge_log)},
-            )
-            self.assertEqual(purge_ok.returncode, 0, purge_ok.stderr)
-            self.assertEqual(purge_log.read_text(), "3")
-            self.assertNotIn("purge_playtests failed", purge_ok.stderr)
-
-            purge_fail = subprocess.run(
-                ["sh", "-c", purge_cmd],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={**os.environ, "FORCE_EXIT": "1"},
-            )
-            self.assertEqual(purge_fail.returncode, 1)
-            self.assertIn("purge_playtests failed (exit=1", purge_fail.stderr)
-
-            runner.write_text(
-                f"#!{sys.executable}\n"
-                "import json, os, pathlib, sys\n"
-                "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
-                "if os.environ.get('FORCE_EXIT'):\n"
-                "    sys.exit(int(os.environ['FORCE_EXIT']))\n"
-                "log = pathlib.Path(os.environ['CRON_TEST_LOG'])\n"
-                "seen = json.loads(log.read_text()) if log.exists() else []\n"
-                "after = sys.argv[sys.argv.index('--after') + 1]\n"
-                "cursors = json.loads(os.environ['CURSORS'])\n"
-                "idx = len(seen)\n"
-                "seen.append(after)\n"
-                "log.write_text(json.dumps(seen))\n"
-                "print(json.dumps({'next_after': cursors[idx], 'complete': False}))\n"
-            )
-            runner.chmod(0o755)
-            log = root / "seen.json"
-            ok = subprocess.run(
-                ["sh", "-c", rebuild_cmd],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={**os.environ, "CRON_TEST_LOG": str(log), "CURSORS": json.dumps([100, 200, None])},
-            )
-            self.assertEqual(ok.returncode, 0, ok.stderr)
-            self.assertEqual(json.loads(log.read_text()), ["0", "100", "200"])
-
-            failed = subprocess.run(
-                ["sh", "-c", rebuild_cmd],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={**os.environ, "FORCE_EXIT": "7"},
-            )
-            self.assertNotEqual(failed.returncode, 0)
-            self.assertIn("rebuild_playtest_summaries failed (exit=7", failed.stderr)
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "PostgreSQL lock_timeout test requires PostgreSQL")

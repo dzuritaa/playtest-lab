@@ -19,7 +19,7 @@ from .models import (
     PlaytestRun,
     PlaytestTester,
 )
-from .retention import purge
+from .retention import purge, retention_expiry
 from .test_ingestion import FIXTURES
 from .tests import LabFixture
 
@@ -47,6 +47,12 @@ class RetentionTests(LabFixture):
         self.assertFalse(PlaytestRun.objects.exists())
         self.assertFalse(PlaytestEvent.objects.exists())
         self.assertFalse(PlaytestTester.objects.exists())
+
+    def test_expiry_aliases_share_month_end_clamping_in_utc(self):
+        self.assertIs(retention_expiry, six_months_after)
+        for year, expected_day in ((2023, 29), (2024, 28)):
+            first = datetime(year, 8, 31, 12, tzinfo=UTC)
+            self.assertEqual(retention_expiry(first), datetime(year + 1, 2, expected_day, 12, tzinfo=UTC))
 
     def test_boundary_is_calendar_months_and_not_a_fixed_day_count(self):
         self.assertEqual(self.deadline, datetime(2025, 2, 28, 12, tzinfo=UTC))
