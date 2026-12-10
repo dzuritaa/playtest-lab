@@ -14,7 +14,21 @@
   ],
   "not_batches": [
     "legacy-report.json",
-    "legacy-save.json"
+    "legacy-save.json",
+    "adapter-object.json",
+    "adapter-list.json",
+    "adapter-null.json",
+    "adapter-number.json",
+    "adapter-boolean.json",
+    "adapter-newline.json",
+    "collection_id-newline.json",
+    "build_id-newline.json",
+    "round_id-newline.json",
+    "tester_id-newline.json",
+    "run_id-newline.json",
+    "session_id-newline.json",
+    "batch_id-newline.json",
+    "event_id-newline.json"
   ],
   "ordered_stream": [
     "new-run.json",
@@ -54,5 +68,17 @@
     },
     "expected_result": "won",
     "synthetic_timing": true
-  }
+  },
+  "invalid_batches": [
+    "surrogate-comment.json",
+    "surrogate-key.json",
+    "surrogate-event.json",
+    "surrogate-nested-key.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json",
+    "nul-comment.json",
+    "nul-nested-value.json",
+    "nul-nested-key.json"
+  ]
 }

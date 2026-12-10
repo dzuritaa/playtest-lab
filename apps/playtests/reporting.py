@@ -1,5 +1,5 @@
-"""Adapter-selected reports; the original Awakening API remains compatible."""
-from .adapters.awakening_reporting import *  # noqa: F401,F403
+"""Adapter-selected report dispatch, with no game vocabulary."""
+
 from .adapters import get_adapter
 
 

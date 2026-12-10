@@ -1,0 +1,41 @@
+name: Adapter request
+description: Propose a new game adapter or contract version.
+title: "[Adapter]: "
+labels: ["adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read `docs/adding-an-adapter.md` and `docs/versioning.md` before proposing a new adapter.
+  - type: input
+    id: adapter_id
+    attributes:
+      label: Proposed adapter ID and ruleset(s)
+      placeholder: "mygame-1 / ruleset-1"
+    validations:
+      required: true
+  - type: textarea
+    id: design_questions
+    attributes:
+      label: Design questions this adapter answers
+      description: What gameplay decisions do you need to observe during playtests?
+    validations:
+      required: true
+  - type: textarea
+    id: events
+    attributes:
+      label: Proposed events and phases
+      description: List the core event types, phases, and any adapter-specific summary metrics.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy & compatibility checks
+      options:
+        - label: No player identity fields (names, emails, device IDs) are included in the schema.
+          required: true
+        - label: Schema composes `urn:playtest-lab:envelope:1.0` with `unevaluatedProperties: false`.
+          required: true
+        - label: I can supply synthetic valid and invalid fixtures (no real player data).
+          required: true

@@ -1,35 +1,184 @@
+# Production-oriented Compose stack for Playtest Lab.
+# Place a reverse proxy (see deploy/nginx.conf) in front of 127.0.0.1:8000 for TLS,
+# per-client-IP rate limiting, and 64 KB ingestion body caps.
+#
+# Non-Docker hosts: schedule hourly retention purge, bounded cursor summary rebuilds and readiness checks:
+#   15 * * * * cd /srv/playtest-lab && p=0; while [ $p -lt 20 ]; do p=$((p+1)); rc=0; .venv/bin/python manage.py purge_playtests --apply || rc=$?; [ $rc -eq 0 ] && break; [ $rc -eq 3 ] && continue; echo "WARNING: purge_playtests failed (exit=$rc, pass=$p/20)" >&2; exit 1; done && .venv/bin/python manage.py playtest_status --check
+#   20 * * * * cd /srv/playtest-lab && a=0; p=0; while [ $p -lt 20 ]; do p=$((p+1)); out=$(.venv/bin/python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$a") || { rc=$?; echo "WARNING: rebuild_playtest_summaries failed (exit=$rc, pass=$p/20)" >&2; exit 1; }; a=$(OUT="$out" .venv/bin/python -c 'import json,os; d=json.loads(os.environ["OUT"]); na=d.get("next_after"); print("" if (na is None or d.get("complete") is True) else na)') || { rc=$?; echo "WARNING: rebuild_playtest_summaries output parse failed (exit=$rc, pass=$p/20)" >&2; exit 1; }; [ -z "$a" ] && exit 0; done; echo "WARNING: rebuild_playtest_summaries incomplete after 20 passes (next_after=$a)" >&2; exit 1
+
+x-app-env: &app-env
+  DJANGO_ENV: production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env or environment}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+  DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-true}
+  DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-true}
+  DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-true}
+  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-31536000}
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-true}
+  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-true}
+  DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER-HTTP_X_FORWARDED_PROTO,https}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  DATABASE_URL: postgres://${POSTGRES_USER:-playtest}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}@db:5432/${POSTGRES_DB:-playtest_lab}
+  DJANGO_CONN_MAX_AGE: ${DJANGO_CONN_MAX_AGE:-60}
+  DJANGO_DB_LOCK_TIMEOUT_MS: ${DJANGO_DB_LOCK_TIMEOUT_MS:-2000}
+  DJANGO_DB_STATEMENT_TIMEOUT_MS: ${DJANGO_DB_STATEMENT_TIMEOUT_MS:-10000}
+  GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+  GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-30}
+  GUNICORN_GRACEFUL_TIMEOUT: ${GUNICORN_GRACEFUL_TIMEOUT:-30}
+  GUNICORN_KEEPALIVE: ${GUNICORN_KEEPALIVE:-5}
+  GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}
+  PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
+  PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
+  PLAYTESTS_OPERATOR_NAME: ${PLAYTESTS_OPERATOR_NAME:-Playtest Lab operator}
+  PLAYTESTS_INGESTION_LIMITS: ${PLAYTESTS_INGESTION_LIMITS:-}
+  PLAYTESTS_ADAPTER_REGISTRIES: ${PLAYTESTS_ADAPTER_REGISTRIES:-}
+  MAINTENANCE_MAX_AGE_MINUTES: ${MAINTENANCE_MAX_AGE_MINUTES:-}
+
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: playtest_lab
-      POSTGRES_USER: playtest
-      POSTGRES_PASSWORD: playtest-dev-change-me
+      POSTGRES_DB: ${POSTGRES_DB:-playtest_lab}
+      POSTGRES_USER: ${POSTGRES_USER:-playtest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U playtest -d playtest_lab"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-playtest}\" -d \"$${POSTGRES_DB:-playtest_lab}\""]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  web:
+  migrate:
+    image: playtest-lab:local
     build: .
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-change-me}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-      DATABASE_URL: postgres://playtest:playtest-dev-change-me@db:5432/playtest_lab
-      PLAYTESTS_COLLECTION_ENABLED: ${PLAYTESTS_COLLECTION_ENABLED:-false}
-      PLAYTESTS_ALLOWED_ORIGINS: ${PLAYTESTS_ALLOWED_ORIGINS:-}
+      <<: *app-env
+      DJANGO_CONN_MAX_AGE: "0"
+      DJANGO_DB_LOCK_TIMEOUT_MS: "0"
+      DJANGO_DB_STATEMENT_TIMEOUT_MS: "0"
+    healthcheck:
+      disable: true
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  web:
+    image: playtest-lab:local
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-env
     ports:
-      - "8000:8000"
-    command: >
-      sh -c "python manage.py migrate --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2"
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; host = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '127.0.0.1').split(',')[0].strip() or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/readyz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  maintenance:
+    image: playtest-lab:local
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *app-env
+      DJANGO_CONN_MAX_AGE: "0"
+      MAINTENANCE_INTERVAL_SECONDS: ${MAINTENANCE_INTERVAL_SECONDS:-3600}
+      PURGE_LIMIT: ${PURGE_LIMIT:-25}
+      PURGE_BATCH_SIZE: ${PURGE_BATCH_SIZE:-1}
+      PURGE_TIME_BUDGET: ${PURGE_TIME_BUDGET:-15}
+      PURGE_MAX_PASSES: ${PURGE_MAX_PASSES:-20}
+      SUMMARY_MAX_PASSES: ${SUMMARY_MAX_PASSES:-20}
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "playtest_status", "--check"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    command:
+      - sh
+      - -c
+      - |
+        set -u
+        trap 'exit 0' TERM INT
+        interval="$${MAINTENANCE_INTERVAL_SECONDS:-3600}"
+        max_passes="$${PURGE_MAX_PASSES:-20}"
+        summary_max_passes="$${SUMMARY_MAX_PASSES:-20}"
+        while true; do
+          attempt=0
+          while [ "$$attempt" -lt "$$max_passes" ]; do
+            attempt=$$((attempt + 1))
+            rc=0
+            python manage.py purge_playtests --apply \
+              --limit "$${PURGE_LIMIT:-25}" \
+              --batch-size "$${PURGE_BATCH_SIZE:-1}" \
+              --time-budget "$${PURGE_TIME_BUDGET:-15}" || rc=$$?
+            if [ "$$rc" -eq 0 ]; then
+              break
+            elif [ "$$rc" -eq 3 ]; then
+              sleep 1 &
+              wait "$$!"
+              continue
+            fi
+            echo "WARNING: purge_playtests failed (exit=$$rc, pass=$$attempt/$$max_passes)" >&2
+            sleep 2 &
+            wait "$$!"
+          done
+          after=0
+          attempt=0
+          while [ "$$attempt" -lt "$$summary_max_passes" ]; do
+            attempt=$$((attempt + 1))
+            rc=0
+            result=$$(python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15 --after "$$after") || rc=$$?
+            if [ "$$rc" -eq 0 ]; then
+              echo "$$result"
+              parse_rc=0
+              next_after=$$(OUT="$$result" python -c 'import json,os,sys; d=json.loads(os.environ["OUT"]); na=d.get("next_after"); sys.exit(0) if (na is None or d.get("complete") is True) else (print(na), sys.exit(2))') || parse_rc=$$?
+              if [ "$$parse_rc" -eq 0 ]; then
+                break
+              elif [ "$$parse_rc" -eq 2 ]; then
+                after="$$next_after"
+              else
+                echo "WARNING: rebuild_playtest_summaries output parse failed (exit=$$parse_rc, pass=$$attempt/$$summary_max_passes)" >&2
+              fi
+            else
+              echo "WARNING: rebuild_playtest_summaries failed (exit=$$rc, pass=$$attempt/$$summary_max_passes)" >&2
+            fi
+            sleep 2 &
+            wait "$$!"
+          done
+          rc=0
+          python manage.py playtest_status --check || rc=$$?
+          if [ "$$rc" -ne 0 ]; then
+            echo "WARNING: playtest_status --check failed (exit=$$rc)" >&2
+          fi
+          sleep "$$interval" &
+          wait "$$!"
+        done
 
 volumes:
   pgdata:

@@ -1,16 +1,21 @@
 """Private configuration and durable, project-scoped telemetry records."""
+
 from datetime import timedelta
 import uuid
-from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
+from django.db.models.functions import Now
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
 
+from .contract_limits import LIMITS
+from .erasure_keys import tester_erasure_hash
+from .origins import valid_origin
 from .permissions import is_active_user, is_operator
 
 
@@ -23,13 +28,13 @@ class ValidatedConfiguration(TimeStampedModel):
             return None
         old = type(self).objects.filter(pk=self.pk).values(*fields).first()
         if old is None:
-            raise ValidationError("No se puede cambiar el identificador de esta configuración.")
+            raise ValidationError(_("The identifier of this configuration cannot be changed."))
         return old
 
     def require_unchanged(self, old, fields):
         changed = [field for field in fields if old[field] != getattr(self, field)]
         if changed:
-            raise ValidationError("La identidad y el contexto de esta configuración no se pueden cambiar.")
+            raise ValidationError(_("The identity and context of this configuration cannot be changed."))
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -48,30 +53,55 @@ class ProjectQuerySet(models.QuerySet):
 class PlaytestProject(ValidatedConfiguration):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.OneToOneField(
-        "alumni.Project", on_delete=models.PROTECT, related_name="playtest_lab",
-        verbose_name="juego",
+        "registry.Project",
+        on_delete=models.PROTECT,
+        related_name="playtest_lab",
+        verbose_name=_("game"),
     )
-    is_enabled = models.BooleanField("habilitado", default=False)
-    is_archived = models.BooleanField("archivado", default=False)
+    ingestion_limits = models.JSONField(
+        _("ingestion policy overrides"),
+        default=dict,
+        blank=True,
+        help_text=_("Optional JSON rate and budget overrides for this project; empty values use server policy."),
+    )
+    is_enabled = models.BooleanField(_("enabled"), default=False)
+    is_archived = models.BooleanField(_("archived"), default=False)
 
     objects = ProjectQuerySet.as_manager()
 
     class Meta:
-        verbose_name = "proyecto de Playtest Lab"
-        verbose_name_plural = "proyectos de Playtest Lab"
+        verbose_name = _("Playtest Lab project")
+        verbose_name_plural = _("Playtest Lab projects")
         ordering = ["project__title", "pk"]
-        permissions = [("manage_playtests", "Puede administrar Playtest Lab")]
-        constraints = [models.CheckConstraint(
-            condition=~Q(is_enabled=True, is_archived=True), name="playtest_archive_disables_project",
-        )]
+        permissions = [("manage_playtests", _("Can manage Playtest Lab"))]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(is_enabled=True, is_archived=True),
+                name="playtest_archive_disables_project",
+            )
+        ]
 
     def clean(self):
         super().clean()
+        from .policy import limits
+
+        try:
+            limits(self)
+        except ImproperlyConfigured as exc:
+            raise ValidationError({"ingestion_limits": str(exc)}) from exc
         if self.is_enabled and self.is_archived:
-            raise ValidationError({"is_enabled": "Deshabilita el proyecto antes de archivarlo."})
+            raise ValidationError({"is_enabled": _("Disable the project before archiving it.")})
         old = self.previous_values(["project_id"])
         if old:
             self.require_unchanged(old, ["project_id"])
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        result = super().save(*args, **kwargs)
+        if adding:
+            # Ingestion only updates this row; creating it here keeps that insert off the batch path.
+            PlaytestBudget.objects.get_or_create(project=self)
+        return result
 
     def __str__(self):
         return str(self.project)
@@ -79,96 +109,150 @@ class PlaytestProject(ValidatedConfiguration):
 
 class PlaytestMembership(TimeStampedModel):
     class Role(models.TextChoices):
-        READER = "reader", "Lector"
-        REVIEWER = "reviewer", "Revisor"
+        READER = "reader", _("Reader")
+        REVIEWER = "reviewer", _("Reviewer")
 
-    project = models.ForeignKey(PlaytestProject, on_delete=models.CASCADE, related_name="memberships", verbose_name="proyecto")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="playtest_memberships", verbose_name="cuenta GTC")
-    role = models.CharField("rol", max_length=16, choices=Role.choices, default=Role.READER)
-    is_active = models.BooleanField("acceso activo", default=True)
+    project = models.ForeignKey(
+        PlaytestProject, on_delete=models.CASCADE, related_name="memberships", verbose_name=_("project")
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="playtest_memberships",
+        verbose_name=_("user account"),
+    )
+    role = models.CharField(_("role"), max_length=16, choices=Role.choices, default=Role.READER)
+    is_active = models.BooleanField(_("active access"), default=True)
 
     class Meta:
-        verbose_name = "asignación de Playtest Lab"
-        verbose_name_plural = "asignaciones de Playtest Lab"
+        verbose_name = _("Playtest Lab membership")
+        verbose_name_plural = _("Playtest Lab memberships")
         constraints = [
             models.UniqueConstraint(fields=["project", "user"], name="playtest_one_assignment_per_user"),
             models.CheckConstraint(condition=Q(role__in=["reader", "reviewer"]), name="playtest_valid_membership_role"),
         ]
 
     def __str__(self):
-        return f"Cuenta {self.user_id} · {self.project} · {self.get_role_display()}"
+        return _("Account %(user)s · %(project)s · %(role)s") % {
+            "user": self.user_id,
+            "project": self.project,
+            "role": self.get_role_display(),
+        }
 
 
 class PlaytestBuild(ValidatedConfiguration):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    project = models.ForeignKey(PlaytestProject, on_delete=models.PROTECT, related_name="builds", verbose_name="proyecto")
-    label = models.CharField("build", max_length=120)
-    source_revision = models.CharField("commit o identificador de exportación", max_length=128)
-    adapter = models.CharField("adaptador", max_length=40, choices=[("awakening-1", "The Awakening v1"), ("awakening-2", "The Awakening v2"), ("awakening-3", "The Awakening v3"), ("awakening-4", "The Awakening v4"), ("awakening-5", "The Awakening v5"), ("awakening-6", "The Awakening v6"), ("laneheroes-1", "Lane Heroes v1")], default="awakening-1")
-    ruleset = models.CharField("reglas", max_length=40, choices=[("alignment-1", "Alignment v1"), ("alignment-2", "Alignment v2"), ("alignment-3", "Alignment v3"), ("alignment-4", "Alignment v4"), ("alignment-5", "Alignment v5"), ("alignment-6", "Alignment v6"), ("alignment-7", "Alignment v7"), ("prototype-1", "Lane Heroes prototipo v1")], default="alignment-1")
+    project = models.ForeignKey(
+        PlaytestProject, on_delete=models.PROTECT, related_name="builds", verbose_name=_("project")
+    )
+    label = models.CharField(_("build"), max_length=120)
+    source_revision = models.CharField(_("commit or export identifier"), max_length=128)
+    adapter = models.CharField(_("adapter"), max_length=40)
+    ruleset = models.CharField(_("ruleset"), max_length=40)
     # Editable after creation: notes describe the export, they do not identify it.
     release_notes = models.TextField(
-        "cambios de esta build", max_length=4000, blank=True,
-        help_text="Versión, fecha, qué cambió respecto de la build anterior y por qué. Se muestra a quienes revisan sus rondas.",
+        _("build changes"),
+        max_length=4000,
+        blank=True,
+        help_text=_(
+            "Version, date, what changed since the previous build and why. Shown to people reviewing its rounds."
+        ),
     )
 
     class Meta:
-        verbose_name = "build de playtest"
-        verbose_name_plural = "builds de playtest"
+        verbose_name = _("playtest build")
+        verbose_name_plural = _("playtest builds")
         ordering = ["-created_at"]
 
     def clean(self):
         super().clean()
         from .adapters import ADAPTERS
-        if self.adapter in ADAPTERS and self.ruleset not in ADAPTERS[self.adapter][1]:
-            raise ValidationError({"ruleset": "Las reglas no corresponden al adaptador de este juego."})
+
+        if self.adapter not in ADAPTERS:
+            raise ValidationError({"adapter": _("Unknown adapter.")})
+        if self._state.adding and ADAPTERS[self.adapter].status != "active" and not getattr(self, "_importing", False):
+            raise ValidationError({"adapter": _("New builds require an active adapter.")})
+        if self.ruleset not in ADAPTERS[self.adapter].rulesets:
+            raise ValidationError({"ruleset": _("The ruleset does not match this game's adapter.")})
         fields = ["project_id", "source_revision", "adapter", "ruleset"]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, fields)
+
+    def save(self, *args, importing=False, **kwargs):
+        """Only the explicit configuration import may create historical builds."""
+        self._importing = importing
+        try:
+            return super().save(*args, **kwargs)
+        finally:
+            self._importing = False
 
     def __str__(self):
         return f"{self.label} · {self.project}"
 
 
 class PlaytestRound(ValidatedConfiguration):
-    MAX_OPEN_DAYS = 30
-    LATE_UPLOAD_DAYS = 7
+    MAX_OPEN_DAYS = LIMITS["max_round_open_days"]
+    LATE_UPLOAD_DAYS = LIMITS["late_upload_days"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    build = models.ForeignKey(PlaytestBuild, on_delete=models.PROTECT, related_name="rounds", verbose_name="build")
-    collection_id = models.UUIDField("identificador público de recolección", default=uuid.uuid4, unique=True, editable=False)
-    label = models.CharField("ronda", max_length=120)
-    question = models.CharField("pregunta de diseño", max_length=2000)
-    player_profile = models.CharField("perfil de jugador buscado", max_length=1000, blank=True)
-    browser_origin = models.URLField("origen HTTPS de la build", blank=True, max_length=200)
-    opened_at = models.DateTimeField("apertura", null=True, blank=True, editable=False)
-    closes_at = models.DateTimeField("cierre previsto", null=True, blank=True)
-    closed_at = models.DateTimeField("cierre anticipado", null=True, blank=True, editable=False)
-    collection_paused = models.BooleanField("recepción pausada", default=True)
-    collection_revoked_at = models.DateTimeField("recolección revocada", null=True, blank=True, editable=False)
+    build = models.ForeignKey(PlaytestBuild, on_delete=models.PROTECT, related_name="rounds", verbose_name=_("build"))
+    collection_id = models.UUIDField(_("public collection identifier"), default=uuid.uuid4, unique=True, editable=False)
+    label = models.CharField(_("round"), max_length=120)
+    question = models.CharField(_("design question"), max_length=2000)
+    player_profile = models.CharField(_("target player profile"), max_length=1000, blank=True)
+    browser_origin = models.URLField(_("build HTTPS origin"), blank=True, max_length=200)
+    opened_at = models.DateTimeField(_("opened at"), null=True, blank=True, editable=False)
+    closes_at = models.DateTimeField(_("scheduled close"), null=True, blank=True)
+    closed_at = models.DateTimeField(_("early close"), null=True, blank=True, editable=False)
+    require_browser_origin = models.BooleanField(_("require browser origin"), default=False)
+    comments_enabled = models.BooleanField(_("allow comments"), default=True)
+    collection_paused = models.BooleanField(_("collection paused"), default=True)
+    collection_revoked_at = models.DateTimeField(_("collection revoked at"), null=True, blank=True, editable=False)
 
     class Meta:
-        verbose_name = "ronda de playtest"
-        verbose_name_plural = "rondas de playtest"
+        verbose_name = _("playtest round")
+        verbose_name_plural = _("playtest rounds")
         ordering = ["-created_at"]
         constraints = [
-            models.CheckConstraint(condition=Q(opened_at=None) | (Q(closes_at__isnull=False) & Q(closes_at__gt=F("opened_at"))), name="playtest_round_closes_after_open"),
-            models.CheckConstraint(condition=Q(opened_at=None) | Q(closes_at__lte=F("opened_at") + timedelta(days=30)), name="playtest_round_max_30_days"),
-            models.CheckConstraint(condition=Q(closed_at=None) | (Q(opened_at__isnull=False) & Q(closes_at__isnull=False) & Q(closed_at__gte=F("opened_at")) & Q(closed_at__lte=F("closes_at"))), name="playtest_valid_early_close"),
+            models.CheckConstraint(
+                condition=Q(opened_at=None) | (Q(closes_at__isnull=False) & Q(closes_at__gt=F("opened_at"))),
+                name="playtest_round_closes_after_open",
+            ),
+            models.CheckConstraint(
+                condition=Q(opened_at=None)
+                | Q(closes_at__lte=F("opened_at") + timedelta(days=LIMITS["max_round_open_days"])),
+                name="playtest_round_max_30_days",
+            ),
+            models.CheckConstraint(
+                condition=Q(closed_at=None)
+                | (
+                    Q(opened_at__isnull=False)
+                    & Q(closes_at__isnull=False)
+                    & Q(closed_at__gte=F("opened_at"))
+                    & Q(closed_at__lte=F("closes_at"))
+                ),
+                name="playtest_valid_early_close",
+            ),
         ]
 
     def clean(self):
         super().clean()
-        if self.browser_origin:
-            try:
-                parsed = urlsplit(self.browser_origin)
-                parsed.port
-            except ValueError:
-                raise ValidationError({"browser_origin": "El origen HTTPS no es válido."}) from None
-            if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
-                raise ValidationError({"browser_origin": "Usa solo el origen HTTPS, sin ruta ni barra final."})
-        fields = ["build_id", "collection_id", "opened_at", "closes_at", "closed_at", "collection_revoked_at", "question", "player_profile", "browser_origin"]
+        if self.require_browser_origin and not self.browser_origin:
+            raise ValidationError({"browser_origin": _("Set an HTTPS origin when browser origin is required.")})
+        if self.browser_origin and not valid_origin(self.browser_origin):
+            raise ValidationError({"browser_origin": _("Use only the HTTPS origin, without a path or trailing slash.")})
+        fields = [
+            "build_id",
+            "collection_id",
+            "opened_at",
+            "closes_at",
+            "closed_at",
+            "collection_revoked_at",
+            "question",
+            "player_profile",
+            "browser_origin",
+        ]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, ["build_id", "collection_id"])
@@ -178,10 +262,16 @@ class PlaytestRound(ValidatedConfiguration):
                 if old[field] is not None:
                     self.require_unchanged(old, [field])
         if self.opened_at:
-            if not self.closes_at or not self.opened_at < self.closes_at <= self.opened_at + timedelta(days=self.MAX_OPEN_DAYS):
-                raise ValidationError({"closes_at": "El cierre debe ocurrir después de abrir y dentro de los siguientes 30 días."})
-        if self.closed_at and (not self.opened_at or not self.closes_at or not self.opened_at <= self.closed_at <= self.closes_at):
-            raise ValidationError("El cierre anticipado debe estar dentro de la ventana de la ronda.")
+            if not self.closes_at or not self.opened_at < self.closes_at <= self.opened_at + timedelta(
+                days=self.MAX_OPEN_DAYS
+            ):
+                raise ValidationError(
+                    {"closes_at": _("The close must follow the opening and be within the next 30 days.")}
+                )
+        if self.closed_at and (
+            not self.opened_at or not self.closes_at or not self.opened_at <= self.closed_at <= self.closes_at
+        ):
+            raise ValidationError(_("The early close must be within the round's window."))
 
     @property
     def status(self):
@@ -199,15 +289,20 @@ class PlaytestRound(ValidatedConfiguration):
     @property
     def accepts_collection(self):
         from .collection import collection_error
+
         return collection_error(self) is None
 
     def open(self):
         with transaction.atomic():
-            current = type(self).objects.select_for_update(of=("self",)).select_related("build__project").get(pk=self.pk)
+            current = (
+                type(self).objects.select_for_update(of=("self",)).select_related("build__project").get(pk=self.pk)
+            )
             if current.opened_at is not None or current.collection_revoked_at is not None:
-                raise ValidationError("Esta ronda ya se abrió o fue revocada. Crea otra ronda para continuar.")
+                raise ValidationError(
+                    _("This round has already opened or been revoked. Create another round to continue.")
+                )
             if not current.build.project.is_enabled or current.build.project.is_archived:
-                raise ValidationError("Habilita el proyecto antes de abrir la ronda.")
+                raise ValidationError(_("Enable the project before opening the round."))
             current.opened_at = timezone.now()
             current.save()
         self.refresh_from_db()
@@ -216,7 +311,7 @@ class PlaytestRound(ValidatedConfiguration):
         with transaction.atomic():
             current = type(self).objects.select_for_update().get(pk=self.pk)
             if current.opened_at is None:
-                raise ValidationError("La ronda todavía no está abierta.")
+                raise ValidationError(_("The round is not open yet."))
             if current.closed_at is None:
                 current.closed_at = min(timezone.now(), current.closes_at)
                 current.save()
@@ -238,9 +333,18 @@ class PlaytestRound(ValidatedConfiguration):
 class PlaytestTester(models.Model):
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="testers")
     client_id = models.UUIDField()
+    erasure_hash = models.CharField(max_length=64, editable=False)
+
+    def save(self, *args, **kwargs):
+        self.erasure_hash = tester_erasure_hash(self.round_id, self.client_id)
+        return super().save(*args, **kwargs)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["round", "client_id"], name="playtest_tester_per_round")]
+        indexes = [
+            models.Index(fields=["client_id"], name="playtest_tester_client_id"),
+            models.Index(fields=["round", "erasure_hash"], name="playtest_tester_erasure"),
+        ]
 
 
 class RunQuerySet(models.QuerySet):
@@ -253,17 +357,63 @@ class PlaytestRun(models.Model):
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="runs")
     tester = models.ForeignKey(PlaytestTester, on_delete=models.PROTECT, related_name="runs")
     client_id = models.UUIDField()
-    coverage = models.CharField(max_length=16, choices=[("from_start", "Desde inicio"), ("partial", "Parcial")])
+    coverage = models.CharField(max_length=16, choices=[("from_start", _("From start")), ("partial", _("Partial"))])
     first_received_at = models.DateTimeField(default=timezone.now)
+    last_received_at = models.DateTimeField(default=timezone.now, db_default=Now())
     expires_at = models.DateTimeField(db_index=True)
     has_gaps = models.BooleanField(default=True)
     # Derived observations expire/delete with the run; never an independent archive.
     summary = models.JSONField(default=dict, db_default={}, editable=False)
     summary_version = models.CharField(max_length=40, blank=True, db_default="", editable=False)
+    # Set when a rebuild fails permanently; scheduled rebuilds skip the run until a
+    # successful rebuild or an explicit `rebuild_playtest_summaries --retry-failed`.
+    rebuild_failed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    rebuild_error = models.CharField(max_length=64, blank=True, db_default="", editable=False)
     objects = RunQuerySet.as_manager()
+
+    def clean(self):
+        super().clean()
+        if self.round_id and self.project_id != self.round.build.project_id:
+            raise ValidationError({"project": _("Run and round must belong to the same project.")})
+        if self.tester_id and self.tester.round_id != self.round_id:
+            raise ValidationError({"tester": _("Tester and run must belong to the same round.")})
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["project", "client_id"], name="playtest_run_per_project")]
+        indexes = [
+            models.Index(fields=["round", "first_received_at"], name="playtest_run_round_received"),
+            models.Index(fields=["round", "expires_at"], name="playtest_run_round_expiry"),
+            models.Index(fields=["project", "expires_at"], name="playtest_run_project_expiry"),
+            models.Index(
+                fields=["summary_version", "expires_at", "id"],
+                condition=Q(rebuild_failed_at__isnull=True),
+                name="playtest_run_summary_active",
+            ),
+            models.Index(
+                fields=["summary_version", "expires_at", "id"],
+                condition=Q(rebuild_failed_at__isnull=False),
+                name="playtest_run_summary_failed",
+            ),
+        ]
+
+
+class PlaytestRunState(models.Model):
+    """Resumable validator and summary folds for incremental ingestion.
+
+    Disposable derived data: deleted with its run, rebuilt by a full replay whenever
+    it is missing, stale (``version``) or cannot absorb a batch in sequence order.
+    """
+
+    run = models.OneToOneField(PlaytestRun, on_delete=models.CASCADE, primary_key=True, related_name="stream_state")
+    version = models.CharField(max_length=120)
+    last_sequence = models.PositiveIntegerField()
+    event_count = models.PositiveIntegerField()
+    stream = models.JSONField()
+    summary = models.JSONField()
 
 
 class PlaytestSession(models.Model):
@@ -288,21 +438,27 @@ class PlaytestEvent(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["run", "client_id"], name="playtest_event_per_run"),
             models.UniqueConstraint(fields=["run", "sequence"], name="playtest_sequence_per_run"),
-            models.CheckConstraint(condition=Q(sequence__gte=1, sequence__lte=20000), name="playtest_event_sequence_limit"),
+            models.CheckConstraint(
+                condition=Q(sequence__gte=1, sequence__lte=LIMITS["max_sequence"]), name="playtest_event_sequence_limit"
+            ),
         ]
 
 
 class PlaytestComment(models.Model):
     run = models.ForeignKey(PlaytestRun, on_delete=models.CASCADE, related_name="comments")
     client_id = models.UUIDField()
-    text = models.CharField(max_length=1000)
+    text = models.CharField(max_length=LIMITS["max_comment_characters"])
+    redacted = models.BooleanField(default=False)
+    content_hash = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["run", "client_id"], name="playtest_comment_per_run")]
 
 
 class PlaytestReceipt(models.Model):
-    metadata_bytes = models.PositiveIntegerField(default=256, db_default=256, editable=False)
+    metadata_bytes = models.PositiveIntegerField(
+        default=LIMITS["receipt_metadata_bytes"], db_default=LIMITS["receipt_metadata_bytes"], editable=False
+    )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(PlaytestProject, on_delete=models.PROTECT, related_name="receipts")
     run = models.ForeignKey(PlaytestRun, on_delete=models.CASCADE, related_name="receipts")
@@ -337,24 +493,40 @@ class PlaytestRateWindow(models.Model):
 def validate_general_observation(value):
     """Durable design notes must not copy tester identifiers or raw payloads."""
     import re
-    if re.search(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) or re.search(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b", value):
-        raise ValidationError("Resume la observación sin UUID ni correos. Usa la referencia de evidencia para vincular una partida.")
+
+    if re.search(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) or re.search(
+        r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b", value
+    ):
+        raise ValidationError(
+            _("Summarize the observation without UUIDs or email addresses. Use the evidence reference to link a run.")
+        )
     if re.search(r'"(?:tester_id|run_id|event_id|schema_version|clock)"\s*:', value):
-        raise ValidationError("No copies payloads de telemetría en una decisión. Escribe una observación general.")
+        raise ValidationError(_("Do not copy telemetry payloads into a decision. Write a general observation."))
 
 
 class PlaytestDecision(TimeStampedModel):
     """General design decisions survive evidence expiry; no telemetry snapshots."""
+
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="decisions")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
-    question = models.CharField("pregunta", max_length=1000, validators=[validate_general_observation])
-    evidence_summary = models.TextField("evidencia observada", max_length=2000, validators=[validate_general_observation])
-    limitations = models.TextField("limitaciones", max_length=2000, validators=[validate_general_observation])
-    decision = models.TextField("decisión de gameplay", max_length=2000, validators=[validate_general_observation])
-    follow_up_plan = models.TextField("cómo se comprobará", max_length=1000, validators=[validate_general_observation])
-    follow_up_build = models.ForeignKey(PlaytestBuild, on_delete=models.PROTECT, null=True, blank=True, related_name="follow_up_decisions")
-    follow_up_round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, null=True, blank=True, related_name="follow_up_decisions")
-    evidence_run = models.ForeignKey(PlaytestRun, on_delete=models.SET_NULL, null=True, blank=True, related_name="design_decisions")
+    question = models.CharField(_("question"), max_length=1000, validators=[validate_general_observation])
+    evidence_summary = models.TextField(
+        _("observed evidence"), max_length=2000, validators=[validate_general_observation]
+    )
+    limitations = models.TextField(_("limitations"), max_length=2000, validators=[validate_general_observation])
+    decision = models.TextField(_("gameplay decision"), max_length=2000, validators=[validate_general_observation])
+    follow_up_plan = models.TextField(
+        _("how it will be verified"), max_length=1000, validators=[validate_general_observation]
+    )
+    follow_up_build = models.ForeignKey(
+        PlaytestBuild, on_delete=models.PROTECT, null=True, blank=True, related_name="follow_up_decisions"
+    )
+    follow_up_round = models.ForeignKey(
+        PlaytestRound, on_delete=models.PROTECT, null=True, blank=True, related_name="follow_up_decisions"
+    )
+    evidence_run = models.ForeignKey(
+        PlaytestRun, on_delete=models.SET_NULL, null=True, blank=True, related_name="design_decisions"
+    )
     evidence_attached = models.BooleanField(default=False, editable=False)
 
     class Meta:
@@ -367,20 +539,20 @@ class PlaytestDecision(TimeStampedModel):
         project_id = self.round.build.project_id
         if self.evidence_run_id:
             if self.evidence_run.round_id != self.round_id or self.evidence_run.project_id != project_id:
-                raise ValidationError({"evidence_run": "La evidencia debe pertenecer a esta ronda y juego."})
+                raise ValidationError({"evidence_run": _("Evidence must belong to this round and game.")})
             if self.evidence_run.expires_at <= timezone.now():
-                raise ValidationError({"evidence_run": "La evidencia ya venció."})
+                raise ValidationError({"evidence_run": _("Evidence has expired.")})
             self.evidence_attached = True
         if self.follow_up_build_id and self.follow_up_build.project_id != project_id:
-            raise ValidationError({"follow_up_build": "La build debe pertenecer a este juego."})
+            raise ValidationError({"follow_up_build": _("The build must belong to this game.")})
         if self.follow_up_round_id:
             follow_up = self.follow_up_round
             if follow_up.build.project_id != project_id:
-                raise ValidationError({"follow_up_round": "La ronda debe pertenecer a este juego."})
+                raise ValidationError({"follow_up_round": _("The round must belong to this game.")})
             if follow_up.pk == self.round_id:
-                raise ValidationError({"follow_up_round": "Elige una ronda de seguimiento diferente."})
+                raise ValidationError({"follow_up_round": _("Choose a different follow-up round.")})
             if self.follow_up_build_id and follow_up.build_id != self.follow_up_build_id:
-                raise ValidationError({"follow_up_round": "La ronda no corresponde a la build seleccionada."})
+                raise ValidationError({"follow_up_round": _("The round does not match the selected build.")})
             self.follow_up_build = follow_up.build
 
     def save(self, *args, **kwargs):
@@ -390,6 +562,7 @@ class PlaytestDecision(TimeStampedModel):
 
 class PlaytestTrafficHour(models.Model):
     """Fourteen-day operational aggregates; no project/tester/run identifiers."""
+
     hour = models.DateTimeField(primary_key=True)
     requests = models.PositiveBigIntegerField(default=0)
     posts = models.PositiveBigIntegerField(default=0)
@@ -410,3 +583,85 @@ class PlaytestTrafficHour(models.Model):
     lt1000 = models.PositiveBigIntegerField(default=0)
     lt2500 = models.PositiveBigIntegerField(default=0)
     ge2500 = models.PositiveBigIntegerField(default=0)
+
+
+class PlaytestOperatorPurge(TimeStampedModel):
+    """Audit row for telemetry deleted by an operator before its expiry.
+
+    Records who, when, why and how much, per project. Never stores run, tester,
+    session or event identifiers, payloads or comments.
+    """
+
+    class Scope(models.TextChoices):
+        ROUND = "round", _("Round")
+        RUN = "run", _("Run")
+        TESTER = "tester", _("Tester")
+
+    class Reason(models.TextChoices):
+        FABRICATED_DATA = "fabricated_data", _("Fabricated or test data")
+        QUOTA_FLOODING = "quota_flooding", _("Quota flooding")
+        PLAYER_REQUEST = "player_request", _("Player deletion request")
+        OPERATOR_ERROR = "operator_error", _("Operator configuration error")
+
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+        editable=False,
+        verbose_name=_("operator"),
+    )
+    # Survives deletion of the operator's account.
+    operator_username = models.CharField(_("operator username"), max_length=150, editable=False)
+    reason = models.CharField(_("reason"), max_length=32, choices=Reason.choices, editable=False)
+    scope = models.CharField(_("scope"), max_length=16, choices=Scope.choices, editable=False)
+    project = models.ForeignKey(
+        PlaytestProject, on_delete=models.PROTECT, related_name="operator_purges", editable=False
+    )
+    round = models.ForeignKey(
+        PlaytestRound, on_delete=models.PROTECT, null=True, blank=True, related_name="operator_purges", editable=False
+    )
+    completed_at = models.DateTimeField(_("completed at"), null=True, blank=True, editable=False)
+    deleted_runs = models.PositiveIntegerField(_("deleted runs"), default=0, editable=False)
+    deleted_events = models.PositiveBigIntegerField(_("deleted events"), default=0, editable=False)
+    deleted_comments = models.PositiveIntegerField(_("deleted comments"), default=0, editable=False)
+    released_bytes = models.PositiveBigIntegerField(_("released bytes"), default=0, editable=False)
+
+    class Meta:
+        verbose_name = _("operator purge")
+        verbose_name_plural = _("operator purges")
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(reason__in=["fabricated_data", "quota_flooding", "player_request", "operator_error"]),
+                name="playtest_operator_purge_reason",
+            ),
+            models.CheckConstraint(
+                condition=Q(scope__in=["round", "run", "tester"]), name="playtest_operator_purge_scope"
+            ),
+        ]
+
+
+class PlaytestErasure(models.Model):
+    """Privacy-preserving erasure ledger for tester-scoped operator purges.
+
+    Stores only ``sha256(round_id || ":" || tester_uuid)`` (random 122-bit tester UUIDs;
+    no pepper) so scheduled purge and backup restores re-delete erased testers without
+    retaining raw player identifiers.
+    """
+
+    round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="erasures", editable=False)
+    tester_hash = models.CharField(max_length=64, editable=False)
+    reason = models.CharField(max_length=32, choices=PlaytestOperatorPurge.Reason.choices, editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    expires_at = models.DateTimeField(db_index=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["round", "tester_hash"], name="playtest_erasure_per_round_tester"),
+            models.CheckConstraint(
+                condition=Q(reason__in=["fabricated_data", "quota_flooding", "player_request", "operator_error"]),
+                name="playtest_erasure_reason",
+            ),
+        ]

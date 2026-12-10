@@ -26,7 +26,10 @@
     "expired-spawn.json",
     "old-adapter-new-events.json",
     "conceded-won.json",
-    "old-ruleset.json"
+    "old-ruleset.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ],
   "synthetic_stream": [
     "unity/batch-01.json",

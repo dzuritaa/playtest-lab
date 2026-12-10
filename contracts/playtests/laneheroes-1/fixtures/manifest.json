@@ -1,0 +1,13 @@
+{
+  "valid_batches": [],
+  "invalid_batches": [
+    "invalid-discriminator.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
+  ],
+  "valid_streams": [
+    "native-stream.json",
+    "two-battles.json"
+  ]
+}

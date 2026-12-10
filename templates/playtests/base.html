@@ -1,16 +1,14 @@
-{% extends "base.html" %}{% load static %}
-{% block title %}Playtest Lab · GTC{% endblock %}
-{% block description %}Revisión privada de decisiones y recorridos de juego.{% endblock %}
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}Playtest Lab{% endblock %}
+{% block description %}{% translate "Private review of gameplay decisions and playtest runs." %}{% endblock %}
 {% block meta_robots %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
-{% block canonical %}{{ PUBLIC_BASE_URL }}/playtests/{% endblock %}
-{% block og_url %}{{ PUBLIC_BASE_URL }}/playtests/{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block head_extra %}<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}' /><script src="{% static 'js/htmx.min.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
 {% block body %}
 <section class="lab-shell" hx-history="false">
   <div class="container">
-    <div class="lab-topline"><a href="{% url 'playtests:index' %}">Playtest Lab</a><span>Acceso privado · GTC</span></div>
+    <div class="lab-topline"><a href="{% url 'playtests:index' %}">Playtest Lab</a><span>{% translate "Private access" %}</span></div>
     {% block lab_content %}{% endblock %}
   </div>
 </section>
 {% endblock %}
-{% block footer %}<footer class="lab-footer"><div class="container">Game Time Continuum · Revisión de gameplay</div></footer>{% endblock %}
+{% block footer %}<footer class="lab-footer"><div class="container">{{ operator_name }} · {% translate "Gameplay review" %}</div></footer>{% endblock %}

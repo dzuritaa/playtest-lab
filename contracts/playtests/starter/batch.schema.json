@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playtest-lab:starter-1",
+  "allOf": [
+    {
+      "$ref": "urn:playtest-lab:envelope:1.0"
+    }
+  ],
+  "properties": {
+    "adapter": {
+      "const": "starter-1"
+    },
+    "events": {
+      "items": {
+        "allOf": [
+          {
+            "$ref": "urn:playtest-lab:envelope:1.0#/$defs/event"
+          }
+        ],
+        "properties": {
+          "type": {
+            "const": "ping"
+          },
+          "phase": {
+            "const": "test"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "type",
+          "phase"
+        ],
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

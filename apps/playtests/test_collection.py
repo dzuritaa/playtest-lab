@@ -77,18 +77,21 @@ class CollectionPolicyTests(LabFixture):
         self.round.collection_paused = False
         self.round.save()
         self.round.open()
-        payload = json.loads((Path(__file__).resolve().parents[2]
-                              / "contracts/playtests/v1/fixtures/new-run.json").read_text())
-        payload.update(collection_id=str(self.round.collection_id),
-                       round_id=str(self.round.pk), build_id=str(self.build.pk))
+        payload = json.loads(
+            (Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures/new-run.json").read_text()
+        )
+        payload.update(
+            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
+        )
 
         def pause_after_admission(*args):
             check_collection(*args)
             PlaytestRound.objects.filter(pk=self.round.pk).update(collection_paused=True)
 
         with patch("apps.playtests.receiver.check_collection", side_effect=pause_after_admission):
-            response = self.client.post("/api/playtests/v1/batches/", json.dumps(payload),
-                                        content_type="application/json")
+            response = self.client.post(
+                "/api/playtests/v1/batches/", json.dumps(payload), content_type="application/json"
+            )
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"], "collection_paused")
         self.assertEqual(PlaytestRun.objects.count(), 0)

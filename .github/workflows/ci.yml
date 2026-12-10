@@ -1,0 +1,273 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHON_VERSION: "3.12"
+  UV_VERSION: "0.12.18"
+
+jobs:
+  lint:
+    name: Lint & format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  typecheck:
+    name: Type check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run mypy
+
+  dependency-audit:
+    name: Dependency vulnerability audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - name: Export locked requirements and run pip-audit
+        shell: bash
+        run: |
+          uv export --frozen --no-emit-project --quiet -o /tmp/playtest-lab-requirements.txt
+          uv run pip-audit --require-hashes --disable-pip -r /tmp/playtest-lab-requirements.txt
+          rm -f /tmp/playtest-lab-requirements.txt
+
+  contract:
+    name: Contract self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run python contracts/playtests/validate.py --self-test
+
+  django-checks:
+    name: Django checks & migrations
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_ENV: production
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: "ci-production-check-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+      DJANGO_ALLOWED_HOSTS: "playtests.example.com"
+      PUBLIC_BASE_URL: "https://playtests.example.com"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "https://playtests.example.com"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run python manage.py check
+      - run: uv run python manage.py check --deploy --fail-level WARNING
+      - run: uv run python manage.py makemigrations --check --dry-run
+
+  i18n:
+    name: Translations (.po/.mo sync & makemessages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gettext
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run python scripts/i18n.py check --with-makemessages
+
+  test-sqlite:
+    name: Tests (SQLite, Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ matrix.python-version }}
+      - run: uv sync --frozen --python ${{ matrix.python-version }}
+      - run: uv run --python ${{ matrix.python-version }} python manage.py test --noinput
+
+  test-postgres:
+    name: Tests (PostgreSQL 16, 0 skipped)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: playtest_lab
+          POSTGRES_USER: playtest
+          POSTGRES_PASSWORD: ci-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U playtest -d playtest_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://playtest:ci-postgres-password@127.0.0.1:5432/playtest_lab
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --frozen
+      - name: Run full suite and forbid skipped tests
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run coverage run manage.py test --noinput 2>&1 | tee pg-test.log
+          if grep -Eq '\bskipped=' pg-test.log; then
+            echo "ERROR: tests were skipped on the PostgreSQL CI job." >&2
+            exit 1
+          fi
+          uv run coverage report
+
+  docker-smoke:
+    name: Docker build & smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate docker-compose.yml config with dummy secrets
+        shell: bash
+        run: |
+          DJANGO_SECRET_KEY="ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
+          POSTGRES_PASSWORD="ci-compose-postgres-password" \
+          docker compose config -q
+          rendered="$(
+            DJANGO_SECRET_KEY="ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
+            POSTGRES_PASSWORD="ci-compose-postgres-password" \
+            DJANGO_SECURE_PROXY_SSL_HEADER="" \
+            docker compose config
+          )"
+          echo "$rendered" | grep -Eq 'DJANGO_SECURE_PROXY_SSL_HEADER: ""'
+      - name: Build image with synthetic .env canary excluded
+        shell: bash
+        run: |
+          printf 'CANARY_SECRET=must-not-enter-image\n' > .env
+          docker build -t playtest-lab:ci .
+          rm -f .env
+      - name: Verify non-root user and excluded secrets
+        shell: bash
+        run: |
+          docker run --rm playtest-lab:ci test ! -f /app/.env
+          test "$(docker run --rm playtest-lab:ci id -u)" != "0"
+      - name: Smoke test /healthz/
+        shell: bash
+        run: |
+          docker run -d --name playtest-ci-smoke \
+            -p 127.0.0.1:18000:8000 \
+            -e DJANGO_ENV=production \
+            -e DJANGO_DEBUG=false \
+            -e DJANGO_SECRET_KEY="ci-smoke-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
+            -e DJANGO_ALLOWED_HOSTS="127.0.0.1,localhost" \
+            playtest-lab:ci
+          for _ in $(seq 1 30); do
+            if body="$(curl -fsS http://127.0.0.1:18000/healthz/ 2>/dev/null)"; then
+              echo "$body" | grep -q '"status": "ok"'
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs playtest-ci-smoke
+          exit 1
+      - name: Clean up smoke container
+        if: always()
+        run: docker rm -f playtest-ci-smoke || true
+
+  compose-stack:
+    name: Compose stack (PostgreSQL + migrate + web + maintenance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Start full Compose stack and verify migrate, /readyz/, and maintenance health
+        shell: bash
+        env:
+          COMPOSE_PROJECT_NAME: ptl-ci-stack
+          DJANGO_SECRET_KEY: "ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+          POSTGRES_PASSWORD: "ci-compose-postgres-password"
+          DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost"
+          PUBLIC_BASE_URL: "http://127.0.0.1:18001"
+          WEB_PORT: "18001"
+          PLAYTESTS_COLLECTION_ENABLED: "true"
+          DJANGO_SECURE_SSL_REDIRECT: "false"
+          DJANGO_SESSION_COOKIE_SECURE: "false"
+          DJANGO_CSRF_COOKIE_SECURE: "false"
+          DJANGO_SECURE_HSTS_SECONDS: "0"
+          DJANGO_SECURE_PROXY_SSL_HEADER: ""
+        run: |
+          set -euo pipefail
+          docker compose up -d --build
+          migrate_id="$(docker compose ps -a -q migrate)"
+          test -n "$migrate_id"
+          migrate_status="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$migrate_id")"
+          test "$migrate_status" = "exited 0"
+          web_id="$(docker compose ps -q web)"
+          maint_id="$(docker compose ps -q maintenance)"
+          web_health="starting"
+          maint_health="starting"
+          for _ in $(seq 1 45); do
+            web_health="$(docker inspect -f '{{.State.Health.Status}}' "$web_id" 2>/dev/null || echo starting)"
+            maint_health="$(docker inspect -f '{{.State.Health.Status}}' "$maint_id" 2>/dev/null || echo starting)"
+            if [ "$web_health" = "healthy" ] && [ "$maint_health" = "healthy" ]; then
+              body="$(curl -fsS http://127.0.0.1:18001/readyz/)"
+              echo "$body" | grep -q '"status": "ok"'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "web_health=$web_health maint_health=$maint_health" >&2
+          docker compose ps -a
+          docker compose logs
+          exit 1
+      - name: Tear down Compose stack
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: ptl-ci-stack
+          DJANGO_SECRET_KEY: "ci-compose-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
+          POSTGRES_PASSWORD: "ci-compose-postgres-password"
+        run: docker compose down -v --remove-orphans || true

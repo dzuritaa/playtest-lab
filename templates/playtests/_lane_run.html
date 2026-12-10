@@ -1,8 +1,0 @@
-{% load playtest_tags %}
-<section class="lab-section"><h2>Equipo y decisiones del combate</h2>
-<p>Intento {{ report.attempt|default_if_none:"desconocido" }} · Victorias previas: {{ report.wins_before|default_if_none:"desconocidas" }}. Oleadas completadas: {{ report.waves_completed|join:", "|default:"Sin observación" }}.</p>
-<dl class="lab-facts"><div><dt>Intercambios</dt><dd>{{ report.counts.swaps|default:0 }}</dd></div><div><dt>Rechazados</dt><dd>{{ report.counts.blocked_swaps|default:0 }}</dd></div><div><dt>Ultimates sin objetivo</dt><dd>{{ report.counts.no_target_ultimates|default:0 }}</dd></div><div><dt>Equipamientos guiados</dt><dd>{{ report.counts.assisted_equips|default:0 }}</dd></div></dl>
-<p>Último equipo observado: {{ report.equipment|join:", "|default:"Desconocido" }}.</p>
-<p>Efectos observados: {{ report.effects.damage|floatformat:1 }} de daño; {{ report.effects.shield_granted|floatformat:1 }} de escudo añadido; {{ report.effects.freeze_seconds|floatformat:1 }} segundos de congelación añadidos entre los objetivos.</p>
-{% if report.context.assisted_equipping %}<p class="lab-muted">Esta build exige y guía el equipamiento del Talismán antes del segundo combate. La observación no demuestra descubrimiento espontáneo.</p>{% endif %}
-</section>

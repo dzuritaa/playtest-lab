@@ -1,0 +1,33 @@
+{
+  "adapter": "awakening-3",
+  "batch_id": "06000000-0000-4000-8000-000000000000",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "clock": {
+        "background_ms": 0,
+        "elapsed_ms": 0,
+        "excluded_ms": 0,
+        "planning_ms": 0,
+        "simulation_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "ruleset": "alignment-4",
+        "seed": "synthetic-playtest"
+      },
+      "event_id": "04000000-0000-4000-8000-000000000000",
+      "game_month": 0,
+      "phase": "placing",
+      "sequence": 1
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

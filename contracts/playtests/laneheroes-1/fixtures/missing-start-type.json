@@ -1,0 +1,44 @@
+{
+  "adapter": "laneheroes-1",
+  "batch_id": "afaf25da-4ecd-4bf7-b944-2129865ebca9",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "assisted_equipping": true,
+        "attempt": 1.0,
+        "equipment": [
+          "training_poncho",
+          "blunt_claw",
+          "echo_drum"
+        ],
+        "parameters": {
+          "hero_move_speed": 38.0,
+          "second_run_difficulty_bonus": 0.12,
+          "swap_cooldown_seconds": 2.0
+        },
+        "playthrough_id": "edfa9fa7-1b0c-4c47-aed9-4e23c0d5a81d",
+        "ruleset": "prototype-1",
+        "wins_before": 0.0
+      },
+      "event_id": "24fb4b2d-c9e4-487d-a778-d70ce4047d06",
+      "phase": "preparation",
+      "sequence": 1.0
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "834cbe44-d5d9-4a29-a487-9093d800f774",
+  "schema_version": "1.0",
+  "session_id": "f2c3e215-30ee-4196-bb2f-7c4f468405db",
+  "tester_id": "3fef8be3-87d2-4dbe-9e63-b63522200cca"
+}

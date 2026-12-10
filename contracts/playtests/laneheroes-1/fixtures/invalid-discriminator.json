@@ -1,0 +1,232 @@
+{
+  "adapter": "laneheroes-1",
+  "batch_id": "afaf25da-4ecd-4bf7-b944-2129865ebca9",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "from_start",
+  "events": [
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "assisted_equipping": true,
+        "attempt": 1.0,
+        "equipment": [
+          "training_poncho",
+          "blunt_claw",
+          "echo_drum"
+        ],
+        "parameters": {
+          "hero_move_speed": 38.0,
+          "second_run_difficulty_bonus": 0.12,
+          "swap_cooldown_seconds": 2.0
+        },
+        "playthrough_id": "edfa9fa7-1b0c-4c47-aed9-4e23c0d5a81d",
+        "ruleset": "prototype-1",
+        "wins_before": 0.0,
+        "email": "nobody@example.invalid"
+      },
+      "event_id": "24fb4b2d-c9e4-487d-a778-d70ce4047d06",
+      "phase": "preparation",
+      "sequence": 1.0,
+      "type": "run_started"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "mode": "new"
+      },
+      "event_id": "7aede446-cdf2-49a3-8a4f-5b730639ae60",
+      "phase": "preparation",
+      "sequence": 2.0,
+      "type": "session_started"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "battle_number": 1.0,
+        "difficulty_multiplier": 1.0,
+        "equipment": [
+          "training_poncho",
+          "blunt_claw",
+          "echo_drum"
+        ]
+      },
+      "event_id": "057ce61d-289f-468d-8906-9136c75708b5",
+      "phase": "battle",
+      "sequence": 3.0,
+      "type": "battle_started"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "pattern": [
+          "pressure",
+          "priority",
+          "swarm"
+        ],
+        "team": [
+          {
+            "hero": 0.0,
+            "hp": 265.0,
+            "lane": 0.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          },
+          {
+            "hero": 1.0,
+            "hp": 135.0,
+            "lane": 1.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          },
+          {
+            "hero": 2.0,
+            "hp": 165.0,
+            "lane": 2.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          }
+        ],
+        "wave": 1.0
+      },
+      "event_id": "ae9a7804-6a0d-4b69-ac44-beaf214486ee",
+      "phase": "battle",
+      "sequence": 4.0,
+      "type": "wave_started"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "cooldown_ms": 2000.0,
+        "from_lane": 0.0,
+        "shield_granted": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "source_hero": 0.0,
+        "target_hero": 1.0,
+        "team": [
+          {
+            "hero": 0.0,
+            "hp": 265.0,
+            "lane": 1.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          },
+          {
+            "hero": 1.0,
+            "hp": 135.0,
+            "lane": 0.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          },
+          {
+            "hero": 2.0,
+            "hp": 165.0,
+            "lane": 2.0,
+            "shield": 0.0,
+            "ultimate_ready": true
+          }
+        ],
+        "to_lane": 1.0
+      },
+      "event_id": "6c237e8a-32d3-4280-8cf1-6a2c9ff21ad2",
+      "phase": "battle",
+      "sequence": 5.0,
+      "type": "swap_performed"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "reason": "cooldown",
+        "remaining_cooldown_ms": 2000.0,
+        "source_hero": 0.0,
+        "to_lane": 0.0
+      },
+      "event_id": "1e1af068-5bac-4b7e-b4a8-dc75b2faefa5",
+      "phase": "battle",
+      "sequence": 6.0,
+      "type": "swap_rejected"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "damage": 0.0,
+        "freeze_seconds": 0.0,
+        "hero": 1.0,
+        "lane": 0.0,
+        "shield_granted": 0.0,
+        "targets": 0.0
+      },
+      "event_id": "7b17dbaf-cef3-40c0-bc74-7e596b49e886",
+      "phase": "battle",
+      "sequence": 7.0,
+      "type": "ultimate_used"
+    },
+    {
+      "clock": {
+        "background_ms": 0.0,
+        "elapsed_ms": 0.0,
+        "excluded_ms": 0.0,
+        "planning_ms": 0.0,
+        "simulation_ms": 0.0
+      },
+      "data": {
+        "reason": "reset_progress"
+      },
+      "event_id": "9be4c1b0-52c8-429f-8e5e-c233bbe535ee",
+      "phase": "ended",
+      "sequence": 8.0,
+      "type": "run_abandoned"
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "834cbe44-d5d9-4a29-a487-9093d800f774",
+  "schema_version": "1.0",
+  "session_id": "f2c3e215-30ee-4196-bb2f-7c4f468405db",
+  "tester_id": "3fef8be3-87d2-4dbe-9e63-b63522200cca"
+}

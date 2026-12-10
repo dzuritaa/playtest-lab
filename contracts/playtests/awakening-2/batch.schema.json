@@ -1,52 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:gtc:playtests:batch:1.0:awakening-2",
-  "title": "GTC Playtest Lab batch v1.0 (Awakening adapter v2)",
+  "$id": "urn:playtest-lab:batch:1.0:awakening-2",
+  "title": "Playtest Lab batch v1.0 (Awakening adapter v2)",
   "type": "object",
-  "additionalProperties": false,
   "properties": {
-    "schema_version": {
-      "const": "1.0"
-    },
     "adapter": {
       "const": "awakening-2"
-    },
-    "collection_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "build_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "round_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "tester_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "run_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "session_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "batch_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    },
-    "participation_version": {
-      "const": "playtests-v1"
-    },
-    "coverage": {
-      "enum": [
-        "from_start",
-        "partial"
-      ]
     },
     "events": {
       "type": "array",
@@ -55,55 +14,12 @@
       "items": {
         "$ref": "#/$defs/event"
       }
-    },
-    "comment": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "comment_id",
-        "text"
-      ],
-      "properties": {
-        "comment_id": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
-        }
-      }
     }
   },
-  "required": [
-    "schema_version",
-    "adapter",
-    "collection_id",
-    "build_id",
-    "round_id",
-    "tester_id",
-    "run_id",
-    "session_id",
-    "batch_id",
-    "participation_version",
-    "coverage",
-    "events"
-  ],
   "$defs": {
     "event": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
-        "event_id": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-        },
-        "sequence": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 20000
-        },
         "type": {
           "enum": [
             "run_started",
@@ -134,59 +50,17 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 224
-        },
-        "clock": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "elapsed_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 604800000
-            },
-            "simulation_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 604800000
-            },
-            "planning_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 604800000
-            },
-            "background_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 604800000
-            },
-            "excluded_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 604800000
-            }
-          },
-          "required": [
-            "elapsed_ms",
-            "simulation_ms",
-            "planning_ms",
-            "background_ms",
-            "excluded_ms"
-          ]
-        },
-        "data": {
-          "type": "object"
         }
       },
       "required": [
-        "event_id",
-        "sequence",
         "type",
         "phase",
-        "game_month",
-        "clock",
-        "data"
+        "game_month"
       ],
       "allOf": [
+        {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/event"
+        },
         {
           "if": {
             "properties": {
@@ -270,33 +144,7 @@
           }
         },
         {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "session_started"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "data": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "mode": {
-                    "enum": [
-                      "new",
-                      "resume",
-                      "partial"
-                    ]
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              }
-            }
-          }
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/session_started"
         },
         {
           "if": {
@@ -627,44 +475,7 @@
           }
         },
         {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "capture_gap"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "data": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "reason": {
-                    "enum": [
-                      "queue_full",
-                      "storage_unavailable",
-                      "session_conflict",
-                      "unknown_time",
-                      "expired_queue"
-                    ]
-                  },
-                  "missing_events": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 20000
-                  }
-                },
-                "required": [
-                  "reason",
-                  "missing_events"
-                ]
-              }
-            }
-          }
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/capture_gap"
         },
         {
           "if": {
@@ -703,6 +514,9 @@
           }
         },
         {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/run_abandoned"
+        },
+        {
           "if": {
             "properties": {
               "type": {
@@ -713,8 +527,6 @@
           "then": {
             "properties": {
               "data": {
-                "type": "object",
-                "additionalProperties": false,
                 "properties": {
                   "reason": {
                     "enum": [
@@ -722,15 +534,22 @@
                       "replaced_by_new_run"
                     ]
                   }
-                },
-                "required": [
-                  "reason"
-                ]
+                }
               }
             }
           }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "$ref": "urn:playtest-lab:envelope:1.0"
+    }
+  ],
+  "unevaluatedProperties": false,
+  "required": [
+    "adapter"
+  ]
 }

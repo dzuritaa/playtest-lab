@@ -1,10 +1,23 @@
 [project]
 name = "playtest-lab"
-version = "0.9.0-beta"
+version = "0.10.0.dev0"
 description = "Consent-first, zero-PII, self-hostable game playtesting telemetry protocol and review server."
 readme = "README.md"
 license = { text = "MIT" }
+authors = [
+    { name = "David Zurita" },
+]
 requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Django :: 5.2",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+]
 dependencies = [
     "Django>=5.2,<5.3",
     "django-environ>=0.11,<1.0",
@@ -15,5 +28,61 @@ dependencies = [
     "gunicorn>=23.0,<24.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/dzuritaa/playtest-lab"
+Repository = "https://github.com/dzuritaa/playtest-lab"
+Issues = "https://github.com/dzuritaa/playtest-lab/issues"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.11,<1.0",
+    "coverage>=7.6,<8.0",
+    "polib>=1.2,<2.0",
+    "mypy>=1.15,<2.0",
+    "pip-audit>=2.9,<3.0",
+]
+
 [tool.uv]
 package = false
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [
+    "*/migrations/*",
+    "contracts/playtests/evidence",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "PIE", "RET"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+
+[tool.coverage.run]
+branch = true
+source = ["apps", "config", "adapters_builtin"]
+omit = [
+    "*/migrations/*",
+    "*/test_*.py",
+    "*/tests.py",
+    "config/wsgi.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+fail_under = 90
+
+[tool.mypy]
+python_version = "3.12"
+files = ["."]
+exclude = ["migrations/", "contracts/playtests/evidence/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+# Runtime libraries do not ship typing metadata; all project bodies remain checked.
+[[tool.mypy.overrides]]
+module = ["polib", "django.*", "environ", "jsonschema.*"]
+ignore_missing_imports = true

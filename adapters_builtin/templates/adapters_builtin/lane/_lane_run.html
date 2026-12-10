@@ -1,0 +1,8 @@
+{% load i18n playtest_tags adapter_tags %}
+<section class="lab-section"><h2>{% translate "Equipment and combat decisions" %}</h2>
+<p>{% translate "Attempt" %} {% if report.attempt is not None %}{{ report.attempt }}{% else %}{% translate "unknown" %}{% endif %} · {% translate "Previous wins" %}: {% if report.wins_before is not None %}{{ report.wins_before }}{% else %}{% translate "unknown" %}{% endif %}. {% translate "Waves cleared" %}: {% if report.waves_completed %}{{ report.waves_completed|join:", " }}{% else %}{% translate "Not observed" %}{% endif %}.</p>
+<dl class="lab-facts"><div><dt>{% translate "Swaps" %}</dt><dd>{{ report.counts.swaps|default:0 }}</dd></div><div><dt>{% translate "Rejected" %}</dt><dd>{{ report.counts.blocked_swaps|default:0 }}</dd></div><div><dt>{% translate "Ultimates with no target" %}</dt><dd>{{ report.counts.no_target_ultimates|default:0 }}</dd></div><div><dt>{% translate "Guided equips" %}</dt><dd>{{ report.counts.assisted_equips|default:0 }}</dd></div></dl>
+<p>{% translate "Last observed equipment" %}: {% if report.equipment %}{{ report.equipment|join:", " }}{% else %}{% translate "Unknown" %}{% endif %}.</p>
+<p>{% blocktranslate with damage=report.effects.damage|floatformat:1 shield=report.effects.shield_granted|floatformat:1 freeze=report.effects.freeze_seconds|floatformat:1 %}Observed effects: {{ damage }} damage; {{ shield }} shield granted; {{ freeze }} seconds of freeze added across targets.{% endblocktranslate %}</p>
+{% if report.context.assisted_equipping %}<p class="lab-muted">{% translate "This build requires and guides equipping the Talisman before the second battle. The observation does not prove spontaneous discovery." %}</p>{% endif %}
+</section>

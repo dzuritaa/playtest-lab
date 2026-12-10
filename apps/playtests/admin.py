@@ -1,13 +1,24 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
-from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
+from .forms import BuildForm
+from .models import (
+    PlaytestBuild,
+    PlaytestErasure,
+    PlaytestMembership,
+    PlaytestOperatorPurge,
+    PlaytestProject,
+    PlaytestRound,
+)
 from .permissions import is_operator
 
 
 class OperatorAdmin(admin.ModelAdmin):
     """Standard model permissions alone must never grant Lab administration."""
-    readonly_fields = ("created_at", "updated_at")
+
+    readonly_fields: tuple[str, ...] = ("created_at", "updated_at")
 
     def has_module_permission(self, request):
         return is_operator(request.user)
@@ -51,6 +62,7 @@ class PlaytestMembershipAdmin(OperatorAdmin):
 
 @admin.register(PlaytestBuild)
 class PlaytestBuildAdmin(OperatorAdmin):
+    form = BuildForm
     list_display = ("label", "project", "source_revision", "adapter", "created_at")
     search_fields = ("label", "project__project__title", "source_revision")
     list_select_related = ("project__project__studio",)
@@ -68,8 +80,13 @@ class PlaytestRoundAdmin(OperatorAdmin):
     search_fields = ("label", "build__label", "build__project__project__title")
     list_select_related = ("build__project__project__studio",)
     readonly_fields = OperatorAdmin.readonly_fields + (
-        "collection_id", "opened_at", "closed_at", "collection_revoked_at", "status",
-        "upload_deadline", "accepts_collection",
+        "collection_id",
+        "opened_at",
+        "closed_at",
+        "collection_revoked_at",
+        "status",
+        "upload_deadline",
+        "accepts_collection",
     )
     actions = ("open_rounds", "close_rounds", "revoke_collections")
 
@@ -89,16 +106,71 @@ class PlaytestRoundAdmin(OperatorAdmin):
                 self.message_user(request, f"{round_.label}: {' '.join(exc.messages)}", messages.ERROR)
             else:
                 self.log_change(request, round_, f"Playtest Lab: {method}")
-                self.message_user(request, f"{round_.label}: cambio guardado.", messages.SUCCESS)
+                self.message_user(request, _("%(label)s: change saved.") % {"label": round_.label}, messages.SUCCESS)
 
-    @admin.action(description="Abrir rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Open selected rounds"), permissions=["change"])
     def open_rounds(self, request, queryset):
         self._transition(request, queryset, "open")
 
-    @admin.action(description="Cerrar rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Close selected rounds"), permissions=["change"])
     def close_rounds(self, request, queryset):
         self._transition(request, queryset, "close")
 
-    @admin.action(description="Revocar recolección de las rondas seleccionadas", permissions=["change"])
+    @admin.action(description=gettext_lazy("Revoke collection for selected rounds"), permissions=["change"])
     def revoke_collections(self, request, queryset):
         self._transition(request, queryset, "revoke")
+
+
+@admin.register(PlaytestOperatorPurge)
+class PlaytestOperatorPurgeAdmin(OperatorAdmin):
+    """Read-only audit trail; records are written by `purge_playtest_telemetry --apply`."""
+
+    list_display = (
+        "created_at",
+        "operator_username",
+        "reason",
+        "scope",
+        "project",
+        "round",
+        "deleted_runs",
+        "released_bytes",
+        "completed_at",
+    )
+    list_filter = ("reason", "scope")
+    list_select_related = ("project__project__studio", "round__build__project__project__studio")
+    readonly_fields = (
+        "created_at",
+        "completed_at",
+        "operator",
+        "operator_username",
+        "reason",
+        "scope",
+        "project",
+        "round",
+        "deleted_runs",
+        "deleted_events",
+        "deleted_comments",
+        "released_bytes",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PlaytestErasure)
+class PlaytestErasureAdmin(OperatorAdmin):
+    """Read-only erasure ledger; written by tester-scoped operator purges and `playtest_erasures apply`."""
+
+    list_display = ("created_at", "round", "reason", "expires_at", "tester_hash")
+    list_filter = ("reason",)
+    list_select_related = ("round__build__project__project__studio",)
+    readonly_fields = ("created_at", "round", "tester_hash", "reason", "expires_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

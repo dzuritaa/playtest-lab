@@ -1,0 +1,12 @@
+{% load i18n %}{% if telemetry.telemetry_v6 %}
+<section class="lab-section"><h2>{% translate "Madness and grace periods" %}</h2>
+<dl class="lab-facts">
+<div><dt>{% translate "Mean observed Madness" %}</dt><dd>{% if telemetry.madness_mean is not None %}{{ telemetry.madness_mean|floatformat:2 }}{% else %}{% translate "No data" %}{% endif %} · {% blocktranslate with count=telemetry.madness_samples %}{{ count }} regional values received{% endblocktranslate %}</dd></div>
+<div><dt>{% translate "Max observed Madness" %}</dt><dd>{% if telemetry.madness_max is not None %}{{ telemetry.madness_max }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Cumulative Madness Dread (approx.)" %}</dt><dd>{% if telemetry.madness_dread_approx is not None %}{{ telemetry.madness_dread_approx }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Max quickened sites" %}</dt><dd>{% if telemetry.quickened_sites_max is not None %}{{ telemetry.quickened_sites_max }}{% else %}{% translate "No data" %}{% endif %}</dd></div>
+<div><dt>{% translate "Observed grace periods granted" %}</dt><dd>{{ telemetry.grace_periods_count }} · {% blocktranslate with months=telemetry.grace_months_total %}{{ months }} months granted{% endblocktranslate %}</dd></div>
+</dl>
+<p>{% translate "Mean and max use only cult regions included in received annual snapshots. Omitted regions do not count as zero. The Dread approximation sums madness_dread across those snapshots; it does not integrate months between them or estimate the true run total. Grace periods count resolutions with grace_months greater than zero and sum their granted months without inferring unique protected months." %}</p>
+</section>
+{% endif %}

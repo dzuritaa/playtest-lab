@@ -1,0 +1,338 @@
+{
+  "envelope_version": "1.0",
+  "django_app": "adapters_builtin",
+  "legacy_default": "awakening-1",
+  "adapters": {
+    "awakening-1": {
+      "label": "Awakening 1",
+      "module": "adapters_builtin.awakening",
+      "schema": "../contracts/playtests/v1/batch.schema.json",
+      "fixtures": "../contracts/playtests/v1/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-1",
+        "alignment-2"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "awakening-2": {
+      "label": "Awakening 2",
+      "module": "adapters_builtin.awakening",
+      "schema": "../contracts/playtests/awakening-2/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-2/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-3"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "awakening-3": {
+      "label": "Awakening 3",
+      "module": "adapters_builtin.awakening3",
+      "schema": "../contracts/playtests/awakening-3/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-3/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-3",
+        "alignment-4"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "awakening-4": {
+      "label": "Awakening 4",
+      "module": "adapters_builtin.awakening4",
+      "schema": "../contracts/playtests/awakening-4/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-4/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-5"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "awakening-5": {
+      "label": "Awakening 5",
+      "module": "adapters_builtin.awakening5",
+      "schema": "../contracts/playtests/awakening-5/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-5/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-6"
+      ],
+      "status": "deprecated",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "awakening-6": {
+      "label": "Awakening 6",
+      "module": "adapters_builtin.awakening6",
+      "schema": "../contracts/playtests/awakening-6/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-6/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-7"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
+    "laneheroes-1": {
+      "label": "Laneheroes 1",
+      "module": "adapters_builtin.laneheroes",
+      "schema": "../contracts/playtests/laneheroes-1/batch.schema.json",
+      "fixtures": "../contracts/playtests/laneheroes-1/fixtures/manifest.json",
+      "rulesets": [
+        "prototype-1"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "adapters_builtin/lane/cohort.html",
+        "run_template": "adapters_builtin/lane/run.html",
+        "timeline_template": "adapters_builtin/lane/event.html",
+        "row_template": "adapters_builtin/lane/row.html",
+        "run_heading_template": "adapters_builtin/lane/heading.html"
+      },
+      "labels": [
+        "Attempt",
+        "Swaps"
+      ],
+      "filters": [],
+      "api_version": 1
+    }
+  }
+}

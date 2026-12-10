@@ -1,4 +1,5 @@
 """Contract and receiver checks using exact synthetic Unity sealed bodies."""
+
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -11,10 +12,11 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening3 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening3 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
-from .errors import IngestionError
+from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
 from .tests import LabFixture
 
@@ -49,13 +51,24 @@ class Awakening3ContractTests(SimpleTestCase):
     def test_decisions_and_annual_state_do_not_double_count_spending_or_clock(self):
         report = summary(MANIFEST["synthetic_stream"])
         occult = next(row for row in report["threats"] if row["kind"] == "occult")
-        self.assertEqual(occult, {"kind": "occult", "label": "Amenaza oculta", "spawned": 4, "resolved": 4, "counter": 1, "scatter": 1, "silence": 1, "ignored": 1})
+        self.assertEqual(
+            occult,
+            {
+                "kind": "occult",
+                "spawned": 4,
+                "resolved": 4,
+                "counter": 1,
+                "scatter": 1,
+                "silence": 1,
+                "ignored": 1,
+            },
+        )
         self.assertEqual(report["snapshots"][0]["game_month"], 12)
         self.assertEqual(report["snapshots"][0]["awareness"], 25)
         self.assertEqual(report["awareness_points"], "12,75.0000")
         self.assertEqual(report["threat_decisions"][-1]["losses"]["followers"], 24)
         self.assertEqual(report["speed_changes"][0]["new"], 2)
-        self.assertEqual(report["reason_label"], "Victoria")
+        self.assertEqual(report["reason"], "awakened")
         baseline = get_adapter("awakening-2").RunSummary("from_start")
         for name in MANIFEST["synthetic_stream"]:
             b = load(name)
@@ -87,10 +100,10 @@ class Awakening3ContractTests(SimpleTestCase):
         self.assertEqual(result["awareness_curve"], [{"game_month": 12, "awareness": 35, "samples": 2}])
         self.assertEqual(result["speed_changes"], [{"previous": 0, "new": 2, "count": 2}])
         self.assertEqual(sum(t["ignored"] for t in result["threats"]), 2)
-        html = render_to_string("playtests/_awakening3.html", {"telemetry": result, "cohort": True})
+        html = render_to_string("adapters_builtin/awakening/_awakening3.html", {"telemetry": result, "cohort": True})
         self.assertIn('points="12,65.0000"', html)
-        self.assertIn("Ignoradas", html)
-        self.assertIn("Mediana", html)
+        self.assertIn("Ignored", html)
+        self.assertIn("Median", html)
 
     def test_duplicate_annual_month_is_rejected_across_batches(self):
         batches = [load(name) for name in MANIFEST["synthetic_stream"]]
@@ -99,11 +112,16 @@ class Awakening3ContractTests(SimpleTestCase):
         duplicate = deepcopy(snapshot)
         duplicate["sequence"] += 1
         # A separate direct validator check isolates the new month singleton invariant.
-        with self.assertRaises(IngestionError):
+        with self.assertRaises(ContractViolation):
             validate_stream([(session, snapshot), (session, duplicate)], "partial")
 
     def test_each_finish_reason_and_v3_ruleset_remain_explicit(self):
-        for reason, outcome, month, label in (("awakened", "won", 213, "Victoria"), ("world_awareness", "lost", 213, "Awareness"), ("deadline", "lost", 224, "Plazo"), ("conceded", "lost", 213, "Cierre voluntario")):
+        for reason, outcome, month in (
+            ("awakened", "won", 213),
+            ("world_awareness", "lost", 213),
+            ("deadline", "lost", 224),
+            ("conceded", "lost", 213),
+        ):
             with self.subTest(reason=reason):
                 b = load("conceded.json")
                 b["events"][-1].update(game_month=month, data={"reason": reason, "outcome": outcome})
@@ -111,12 +129,13 @@ class Awakening3ContractTests(SimpleTestCase):
                 report = RunSummary("from_start")
                 for e in b["events"]:
                     report.add(b["session_id"], e)
-                self.assertEqual(report.result()["reason_label"], label)
+                self.assertEqual(report.result()["reason"], reason)
         for ruleset in ("alignment-3", "alignment-4"):
             build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-3", ruleset=ruleset)
             # Only field/adapter validation; no database is accessed in SimpleTestCase.
             build.clean_fields(exclude=["project"])
-            build.clean()
+            build._importing = True  # Explicit historical configuration validation.
+        build.clean()
         with self.assertRaises(ValidationError):
             PlaytestBuild(adapter="awakening-2", ruleset="alignment-4").clean()
 
@@ -141,18 +160,18 @@ class Awakening3ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-3:1")
+        self.assertEqual(run.summary_version, "awakening-3:3")
         self.assertEqual(run.summary["threats"][2]["ignored"], 1)
         count = PlaytestEvent.objects.count()
         self.assertEqual(self.send("unity/batch-02.json").status_code, 200)
         self.assertEqual(PlaytestEvent.objects.count(), count)
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Awareness en las fotos anuales")
-        self.assertContains(response, "Amenaza resuelta")
+        self.assertContains(response, "Awareness in annual snapshots")
+        self.assertContains(response, "Threat resolved")
         self.assertContains(response, "legal_responses")
         response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
-        self.assertContains(response, "Causas de cierre")
+        self.assertContains(response, "Ending reasons")
         self.assertContains(response, 'points="12,75.0000"')
 
     def test_actual_engine_stream_accepts_terminal_comment_before_earlier_batches(self):
@@ -174,4 +193,4 @@ class Awakening3ReceiverTests(LabFixture):
         self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertEqual(run.summary["reason"], "conceded")
-        self.assertEqual(run.summary["reason_label"], "Cierre voluntario")
+        self.assertNotIn("reason_label", run.summary)

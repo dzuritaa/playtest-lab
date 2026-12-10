@@ -3,8 +3,9 @@
 Regenerate from the neighboring game checkout's test_playtest.gd using
 GTC_E4_TRACE_OUTPUT. These are test fixtures, never participant data.
 """
-import json
+
 from datetime import timedelta
+import json
 from pathlib import Path
 
 from django.test import override_settings
@@ -33,7 +34,11 @@ class AwakeningAdapterTests(LabFixture):
                 # The first generated job carries a terminal comment. Filling
                 # earlier batches later must reconcile the whole event stream.
                 for body in trace["batches"]:
-                    body.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+                    body.update(
+                        collection_id=str(self.round.collection_id),
+                        build_id=str(self.build.pk),
+                        round_id=str(self.round.pk),
+                    )
                     raw = json.dumps(body, ensure_ascii=False).encode()
                     validate_bytes(raw)
                     response = self.client.post("/api/playtests/v1/batches/", raw, content_type="application/json")
@@ -52,7 +57,10 @@ class AwakeningAdapterTests(LabFixture):
                 self.assertEqual(events[-1]["type"], "run_finished")
                 self.assertEqual(events[-1]["data"]["outcome"], trace["outcome"])
                 self.assertEqual(sum(event["type"] == "starting_region_selected" for event in events), 1)
-                actual_costs = {key: sum(event["data"].get("spent", {}).get(key, 0) for event in events) for key in trace["expected_costs"]}
+                actual_costs = {
+                    key: sum(event["data"].get("spent", {}).get(key, 0) for event in events)
+                    for key in trace["expected_costs"]
+                }
                 for key, expected in trace["expected_costs"].items():
                     self.assertAlmostEqual(actual_costs[key], expected)
                 self.assertEqual(run.comments.count(), 1)

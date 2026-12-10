@@ -1,4 +1,5 @@
 """Synthetic contract checks and actual Core/GameSession exports from alignment-5."""
+
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -10,10 +11,11 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from adapters_builtin.awakening4 import RunSummary, summarize_cohort, validate_stream
+
 from .adapters import get_adapter
-from .adapters.awakening4 import RunSummary, summarize_cohort, validate_stream
 from .contract import compact, validate_bytes
-from .errors import IngestionError
+from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestEvent, PlaytestRun
 from .tests import LabFixture
 
@@ -26,8 +28,12 @@ def load(name):
 
 
 def stream():
-    return [(batch["session_id"], event) for name in MANIFEST["synthetic_stream"]
-            for batch in [load(name)] for event in batch["events"]]
+    return [
+        (batch["session_id"], event)
+        for name in MANIFEST["synthetic_stream"]
+        for batch in [load(name)]
+        for event in batch["events"]
+    ]
 
 
 def summary(items=None, coverage="from_start"):
@@ -56,8 +62,8 @@ class Awakening4ContractTests(SimpleTestCase):
             self.assertEqual(sum(row["offering"] for row in result["threats"]), 1)
             self.assertEqual(sum(row["ignored"] for row in result["threats"]), 0)
             self.assertEqual(sum(row["resolved"] for row in result["threats"]), 1)
-            html = render_to_string("playtests/_awakening3.html", {"telemetry": result})
-            self.assertIn("Ofrendas", html)
+            html = render_to_string("adapters_builtin/awakening/_awakening3.html", {"telemetry": result})
+            self.assertIn("Offerings", html)
         # Older schemas must continue rejecting the new response.
         batch["adapter"] = "awakening-3"
         with self.assertRaises(ValueError):
@@ -67,7 +73,9 @@ class Awakening4ContractTests(SimpleTestCase):
         for mask in range(8):
             batch = load("batch-01.json")
             data = next(e["data"] for e in batch["events"] if e["type"] == "threat_spawned")
-            data["legal_responses"] = [name for bit, name in enumerate(("counter", "scatter", "silence")) if mask & 1 << bit]
+            data["legal_responses"] = [
+                name for bit, name in enumerate(("counter", "scatter", "silence")) if mask & 1 << bit
+            ]
             data["cornered"] = not bool(mask & 5)
             validate_bytes(compact(batch))
             data["cornered"] = not data["cornered"]
@@ -80,8 +88,10 @@ class Awakening4ContractTests(SimpleTestCase):
         self.assertNotIn("doctrine", report)
         self.assertEqual(report["spent"], {"influence": 402.5, "dread": 35, "followers": 0})
         self.assertEqual(report["clock"]["elapsed_ms"], 2100)
-        self.assertEqual([(r["id"], r["count"]) for r in report["branches"]],
-                         [("congregation", 1), ("hidden_hand", 2), ("harbinger", 0)])
+        self.assertEqual(
+            [(r["id"], r["count"]) for r in report["branches"]],
+            [("congregation", 1), ("hidden_hand", 2), ("harbinger", 0)],
+        )
         self.assertEqual(report["unused_slot_months"], [36])
         self.assertEqual(report["bury_count"], 1)
         self.assertEqual(report["restore_count"], 1)
@@ -93,7 +103,7 @@ class Awakening4ContractTests(SimpleTestCase):
         self.assertEqual(sum(r["count"] for r in report["usage"] if r["kind"] == "talent_taken"), 3)
         self.assertEqual(sum(t["ignored"] for t in report["threats"]), 1)
         self.assertEqual(len(report["awareness_curve"]), 4)
-        self.assertEqual(report["reason_label"], "Victoria")
+        self.assertEqual(report["reason"], "awakened")
 
     def test_partial_capture_keeps_snapshot_totals_separate_from_observed_choices(self):
         batch = load("partial.json")
@@ -115,16 +125,19 @@ class Awakening4ContractTests(SimpleTestCase):
         partial = {**summary([(batch["session_id"], e) for e in batch["events"]], "partial"), "tester_id": "b"}
         report = summarize_cohort([full, partial])
         self.assertNotIn("doctrine", report["choices"])
-        self.assertEqual(report["branches"][1], {"id": "hidden_hand", "label": "Hidden hand", "count": 2, "percent": 67, "runs": 1})
-        self.assertEqual(report["unused_slot_months"], [
-            {"game_month": 12, "samples": 1, "with_unused_slots": 0},
-            {"game_month": 36, "samples": 1, "with_unused_slots": 1},
-            {"game_month": 72, "samples": 2, "with_unused_slots": 0},
-            {"game_month": 108, "samples": 1, "with_unused_slots": 0},
-        ])
+        self.assertEqual(report["branches"][1], {"id": "hidden_hand", "count": 2, "percent": 67, "runs": 1})
+        self.assertEqual(
+            report["unused_slot_months"],
+            [
+                {"game_month": 12, "samples": 1, "with_unused_slots": 0},
+                {"game_month": 36, "samples": 1, "with_unused_slots": 1},
+                {"game_month": 72, "samples": 2, "with_unused_slots": 0},
+                {"game_month": 108, "samples": 1, "with_unused_slots": 0},
+            ],
+        )
         self.assertEqual((report["bury_count"], report["restore_count"], report["cornered_count"]), (1, 1, 1))
-        html = render_to_string("playtests/_awakening4.html", {"telemetry": report, "cohort": True})
-        self.assertIn("Sellos sin usar en las fotos anuales", html)
+        html = render_to_string("adapters_builtin/awakening/_awakening4.html", {"telemetry": report, "cohort": True})
+        self.assertIn("Unused slots in annual snapshots", html)
         self.assertIn("Harbinger", html)
         self.assertEqual(summarize_cohort([])["branches"][0]["count"], 0)
 
@@ -137,14 +150,15 @@ class Awakening4ContractTests(SimpleTestCase):
         for changes in ({"slot": 1}, {"talent": first["data"]["talent"]}):
             duplicate = deepcopy(second)
             duplicate["data"].update(changes)
-            with self.assertRaises(IngestionError):
+            with self.assertRaises(ContractViolation):
                 validate_stream([(sid, first), (sid, duplicate)], "partial")
 
     def test_adapter_and_ruleset_pairing_preserves_older_builds(self):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-4", ruleset="alignment-5")
         build.clean_fields(exclude=["project"])
+        build._importing = True  # Explicit historical configuration validation.
         build.clean()
-        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:2")
+        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-4", "alignment-4"), ("awakening-3", "alignment-5")):
             with self.assertRaises(ValidationError):
                 PlaytestBuild(adapter=adapter, ruleset=ruleset).clean()
@@ -162,7 +176,9 @@ class Awakening4ReceiverTests(LabFixture):
 
     def send(self, name):
         batch = load(name)
-        batch.update(collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk))
+        batch.update(
+            collection_id=str(self.round.collection_id), build_id=str(self.build.pk), round_id=str(self.round.pk)
+        )
         return self.client.post("/api/playtests/v1/batches/", compact(batch), content_type="application/json")
 
     def test_out_of_order_batches_rebuild_cached_summary_and_private_views(self):
@@ -170,7 +186,7 @@ class Awakening4ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-4:2")
+        self.assertEqual(run.summary_version, "awakening-4:4")
         self.assertTrue(run.summary["complete"])
         self.assertEqual(run.summary["cornered_count"], 1)
         count = PlaytestEvent.objects.count()
@@ -178,13 +194,13 @@ class Awakening4ReceiverTests(LabFixture):
         self.assertEqual(PlaytestEvent.objects.count(), count)
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:run", args=[self.lab.pk, self.round.pk, run.pk]))
-        self.assertContains(response, "Talentos y reparto de ramas")
-        self.assertContains(response, "Talento · hidden_hand")
-        self.assertNotContains(response, "Doctrina")
+        self.assertContains(response, "Talents and branch distribution")
+        self.assertContains(response, "Talent · hidden_hand")
+        self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
-        self.assertContains(response, "Acorraladas al aparecer")
-        self.assertContains(response, "Causas de cierre")
-        self.assertNotContains(response, "Doctrina")
+        self.assertContains(response, "Cornered at spawn")
+        self.assertContains(response, "Ending reasons")
+        self.assertNotContains(response, "Doctrine")
         response = self.client.get(reverse("playtests:run_export", args=[self.lab.pk, self.round.pk, run.pk]))
         self.assertContains(response, '"telemetry_v4": true')
 
@@ -195,8 +211,9 @@ class Awakening4ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual([choice["talent"] for choice in run.summary["talent_choices"]],
-                         ["red_altars", "scapegoats", "offerings"])
+        self.assertEqual(
+            [choice["talent"] for choice in run.summary["talent_choices"]], ["red_altars", "scapegoats", "offerings"]
+        )
         self.assertEqual(sum(row["offering"] for row in run.summary["threats"]), 7)
         self.assertEqual(sum(row["ignored"] for row in run.summary["threats"]), 1)
         self.assertEqual(sum(row["resolved"] for row in run.summary["threats"]), 9)

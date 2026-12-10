@@ -1,0 +1,14 @@
+{
+  "requests_per_project_per_minute": 120,
+  "requests_global_per_minute": 1200,
+  "max_project_events_per_day": 50000,
+  "max_project_payload_bytes_per_day": 134217728,
+  "max_project_retained_events": 500000,
+  "max_project_retained_payload_bytes": 1073741824,
+  "page_size": 50,
+  "max_page_size": 100,
+  "requests_per_run_per_minute": 12,
+  "cohort_limit": 1000,
+  "requests_reserved_per_project_per_minute": 6,
+  "requests_per_run_burst": 6
+}
