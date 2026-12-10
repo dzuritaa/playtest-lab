@@ -1364,3 +1364,276 @@ msgstr "hasta el mes"
 
 msgid "with gaps"
 msgstr "con huecos"
+
+msgid "%(model)s %(pk)s already exists with different %(fields)s; nothing was imported."
+msgstr "%(model)s %(pk)s ya existe con valores distintos en %(fields)s; no se importó nada."
+
+msgid "%(model)s %(pk)s has no field %(field)s."
+msgstr "%(model)s %(pk)s no tiene el campo %(field)s."
+
+msgid "%(model)s %(pk)s is not valid here: %(errors)s"
+msgstr "%(model)s %(pk)s no es válido aquí: %(errors)s"
+
+msgid "Account %(user)s · %(project)s · %(role)s"
+msgstr "Cuenta %(user)s · %(project)s · %(role)s"
+
+msgid "Also import unexpired runs, events, comments and receipts with their original expiry."
+msgstr "Importar también partidas vigentes, eventos, comentarios y recibos con su vencimiento original."
+
+msgid "Alumni project %(pk)s references a missing studio."
+msgstr "El proyecto de alumni %(pk)s hace referencia a un estudio que no existe."
+
+msgid "Build %(pk)s references a missing playtest project."
+msgstr "La build %(pk)s hace referencia a un proyecto de playtest que no existe."
+
+msgid "Build %(pk)s uses unknown adapter %(adapter)r."
+msgstr "La build %(pk)s usa un adaptador desconocido: %(adapter)r."
+
+msgid "Build %(pk)s: ruleset %(ruleset)r is not registered for %(adapter)s."
+msgstr "Build %(pk)s: las reglas %(ruleset)r no están registradas para %(adapter)s."
+
+msgid "Can manage Playtest Lab"
+msgstr "Puede administrar Playtest Lab"
+
+msgid "Cannot read export %(path)s: %(error)s"
+msgstr "No se puede leer la exportación %(path)s: %(error)s"
+
+msgid "Choose a different follow-up round."
+msgstr "Elige una ronda de seguimiento diferente."
+
+msgid "Congregation"
+msgstr "Congregación"
+
+msgid "Created rounds are paused. Unpause them here only at cutover."
+msgstr "Las rondas creadas están pausadas. Reanúdalas aquí sólo al hacer el cambio de servidor."
+
+msgid "Disable the project before archiving it."
+msgstr "Deshabilita el proyecto antes de archivarlo."
+
+msgid "Do not copy telemetry payloads into a decision. Write a general observation."
+msgstr "No copies payloads de telemetría en una decisión. Escribe una observación general."
+
+msgid "Enable the project before opening the round."
+msgstr "Habilita el proyecto antes de abrir la ronda."
+
+msgid "Event %(pk)s does not match its content hash."
+msgstr "El evento %(pk)s no coincide con su hash de contenido."
+
+msgid "Event %(pk)s references a missing session."
+msgstr "El evento %(pk)s hace referencia a una sesión que no existe."
+
+msgid "Evidence has expired."
+msgstr "La evidencia ya venció."
+
+msgid "Evidence must belong to this round and game."
+msgstr "La evidencia debe pertenecer a esta ronda y juego."
+
+msgid "From start"
+msgstr "Desde el inicio"
+
+msgid "Harbinger"
+msgstr "Heraldo"
+
+msgid "Hidden hand"
+msgstr "Mano oculta"
+
+msgid "Import projects, builds and rounds exported from gtc-web with dumpdata, keeping their IDs. Dry-run unless --apply."
+msgstr "Importar proyectos, builds y rondas exportados de gtc-web con dumpdata, conservando sus IDs. Simula la importación salvo que se use --apply."
+
+msgid "Invalid HTTPS origin."
+msgstr "El origen HTTPS no es válido."
+
+msgid "Invalid UUID in export: %(value)r"
+msgstr "UUID no válido en la exportación: %(value)r"
+
+msgid "Invalid or naive datetime in export: %(value)r"
+msgstr "Fecha y hora no válidas o sin zona horaria en la exportación: %(value)r"
+
+msgid "Path to the dumpdata JSON exported from gtc-web."
+msgstr "Ruta al JSON de dumpdata exportado de gtc-web."
+
+msgid "Playtest Lab membership"
+msgstr "asignación de Playtest Lab"
+
+msgid "Playtest Lab memberships"
+msgstr "asignaciones de Playtest Lab"
+
+msgid "Playtest Lab project"
+msgstr "proyecto de Playtest Lab"
+
+msgid "Playtest Lab projects"
+msgstr "proyectos de Playtest Lab"
+
+msgid "Playtest project %(pk)s references a missing alumni project."
+msgstr "El proyecto de playtest %(pk)s hace referencia a un proyecto de alumni que no existe."
+
+msgid "Reader"
+msgstr "Lector"
+
+msgid "Reviewer"
+msgstr "Revisor"
+
+msgid "Round %(pk)s references a missing build."
+msgstr "La ronda %(pk)s hace referencia a una build que no existe."
+
+msgid "Round %(pk)s: its collection_id belongs to another round."
+msgstr "Ronda %(pk)s: su collection_id pertenece a otra ronda."
+
+msgid "Run %(pk)s fails %(adapter)s stream validation (%(code)s)."
+msgstr "La partida %(pk)s no pasa la validación de la secuencia de %(adapter)s (%(code)s)."
+
+msgid "Run %(pk)s references a missing round or tester."
+msgstr "La partida %(pk)s hace referencia a una ronda o participante que no existe."
+
+msgid "Run and round must belong to the same project."
+msgstr "La partida y la ronda deben pertenecer al mismo proyecto."
+
+msgid "Summarize the observation without UUIDs or email addresses. Use the evidence reference to link a run."
+msgstr "Resume la observación sin UUID ni correos. Usa la referencia de evidencia para vincular una partida."
+
+msgid "Tester and run must belong to the same round."
+msgstr "El participante y la partida deben pertenecer a la misma ronda."
+
+msgid "The build must belong to this game."
+msgstr "La build debe pertenecer a este juego."
+
+msgid "The close must follow the opening and be within the next 30 days."
+msgstr "El cierre debe ocurrir después de abrir y dentro de los siguientes 30 días."
+
+msgid "The early close must be within the round's window."
+msgstr "El cierre anticipado debe estar dentro de la ventana de la ronda."
+
+msgid "The export must be the JSON list written by manage.py dumpdata."
+msgstr "La exportación debe ser la lista JSON generada por manage.py dumpdata."
+
+msgid "The identifier of this configuration cannot be changed."
+msgstr "No se puede cambiar el identificador de esta configuración."
+
+msgid "The identity and context of this configuration cannot be changed."
+msgstr "La identidad y el contexto de esta configuración no se pueden cambiar."
+
+msgid "The round does not match the selected build."
+msgstr "La ronda no corresponde a la build seleccionada."
+
+msgid "The round is not open yet."
+msgstr "La ronda todavía no está abierta."
+
+msgid "The round must belong to this game."
+msgstr "La ronda debe pertenecer a este juego."
+
+msgid "The ruleset does not match this game's adapter."
+msgstr "Las reglas no corresponden al adaptador de este juego."
+
+msgid "This round has already opened or been revoked. Create another round to continue."
+msgstr "Esta ronda ya se abrió o fue revocada. Crea otra ronda para continuar."
+
+msgid "Unknown adapter."
+msgstr "Adaptador desconocido."
+
+msgid "Use only the HTTPS origin, without a path or trailing slash."
+msgstr "Usa solo el origen HTTPS, sin ruta ni barra final."
+
+msgid "Version, date, what changed since the previous build and why. Shown to people reviewing its rounds."
+msgstr "Versión, fecha, qué cambió respecto de la build anterior y por qué. Se muestra a quienes revisan sus rondas."
+
+msgid "Write the import (one transaction)."
+msgstr "Guardar la importación en una sola transacción."
+
+msgid "active access"
+msgstr "acceso activo"
+
+msgid "adapter"
+msgstr "adaptador"
+
+msgid "allow comments"
+msgstr "permitir comentarios"
+
+msgid "archived"
+msgstr "archivado"
+
+msgid "build"
+msgstr "build"
+
+msgid "build HTTPS origin"
+msgstr "origen HTTPS de la build"
+
+msgid "build changes"
+msgstr "cambios de esta build"
+
+msgid "collection paused"
+msgstr "recepción pausada"
+
+msgid "collection revoked at"
+msgstr "recolección revocada"
+
+msgid "commit or export identifier"
+msgstr "commit o identificador de exportación"
+
+msgid "design question"
+msgstr "pregunta de diseño"
+
+msgid "early close"
+msgstr "cierre anticipado"
+
+msgid "enabled"
+msgstr "habilitado"
+
+msgid "game"
+msgstr "juego"
+
+msgid "gameplay decision"
+msgstr "decisión de gameplay"
+
+msgid "how it will be verified"
+msgstr "cómo se comprobará"
+
+msgid "limitations"
+msgstr "limitaciones"
+
+msgid "observed evidence"
+msgstr "evidencia observada"
+
+msgid "opened at"
+msgstr "apertura"
+
+msgid "playtest build"
+msgstr "build de playtest"
+
+msgid "playtest builds"
+msgstr "builds de playtest"
+
+msgid "playtest round"
+msgstr "ronda de playtest"
+
+msgid "playtest rounds"
+msgstr "rondas de playtest"
+
+msgid "project"
+msgstr "proyecto"
+
+msgid "public collection identifier"
+msgstr "identificador público de recolección"
+
+msgid "question"
+msgstr "pregunta"
+
+msgid "role"
+msgstr "rol"
+
+msgid "round"
+msgstr "ronda"
+
+msgid "ruleset"
+msgstr "reglas"
+
+msgid "scheduled close"
+msgstr "cierre previsto"
+
+msgid "target player profile"
+msgstr "perfil de jugador buscado"
+
+msgid "user account"
+msgstr "cuenta de usuario"
+
+msgid "limit: 1–1000; time-budget: greater than 0 and at most 120 seconds"
+msgstr "limit: 1–1000; time-budget: mayor que 0 y hasta 120 segundos"

@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Privacy & comment controls:** Conservative contact redaction (emails, phone numbers, URLs, UUIDs) before storing free-text comments (`apps/playtests/comments.py`), per-round `comments_enabled` toggle, and uniform `@private` headers across HTML and JSON routes.
 - **Platform hardening & deployment:** Fail-closed production settings (`DJANGO_DEBUG=false`, strong `DJANGO_SECRET_KEY` enforcement, HTTPS/HSTS/cookie defaults), wired `PlaytestPrivacyFilter` on Django and Gunicorn HTTP loggers, multi-stage non-root `Dockerfile` pinned to `uv.lock`, `.dockerignore`, Compose `migrate` and hourly `maintenance` purge services, and `deploy/` Nginx proxy + backup/restore runbook.
 - **CI pipeline:** GitHub Actions workflow covering `ruff`, offline contract self-test across all 7 adapters, production `check --deploy`, migration check, SQLite and PostgreSQL 16 (0 skipped) test suites, i18n `.po`/`.mo` + `makemessages` check, and Docker image smoke test.
-- **Incremental ingestion & `gtc-web` upgrade path:** Per-run locking with conditional budget updates, incremental validation/summary state, `import_playtest_config` command preserving `collection_id`/`round_id`/`build_id`, and `docs/ingestion.md` + `docs/upgrading-from-gtc-web.md`.
+- **Incremental ingestion & `gtc-web` upgrade path:** Per-run locking with conditional budget updates, incremental validation/summary state (`0002_run_stream_state` migration), `import_playtest_config` command preserving `collection_id`/`round_id`/`build_id`, and `docs/ingestion.md` + `docs/upgrading-from-gtc-web.md`.
 - **Documentation, community files, and i18n:** English `docs/architecture.md`, `docs/operations.md`, `docs/adding-an-adapter.md`, `docs/versioning.md`; archived `gtc-web` Spanish phase diaries in `docs/history/`; `contracts/playtests/evidence/README.md`; `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates; English source UI with compiled Spanish (`es`) locale and `scripts/i18n.py`.
 - **Vendored HTMX:** Pinned `static/js/htmx.min.js` (2.0.4) with SHA-256 verification and zero third-party requests.
 
@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Updated adapters to raise transport-agnostic `ContractViolation` instead of HTTP status errors.
 
 ### Fixed
+- Completed English-source model/admin localization with migration `0003_english_model_labels`, translated import-command messages, and locale-independent summaries using stable IDs with version bumps and bounded rebuilds.
 - Rejected newline-suffixed UUIDs and non-string adapter values with `422` instead of `500`.
 - Set `lock_timeout` and `statement_timeout` before acquiring row locks in `retention.reconcile()`.
 - Enforced `PlaytestRun` project/round and tester/round invariants in `clean()` and `save()`.

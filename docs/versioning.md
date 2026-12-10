@@ -9,7 +9,9 @@ Playtest Lab separates four independent version axes so games can evolve without
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
 | **Adapter version** (`adapter`) | `contracts/playtests/registry.json`, `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `awakening-1`..`6`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
 | **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `alignment-1`..`7`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
-| **Summary version** (`SUMMARY_VERSION`) | `apps/playtests/adapters/<module>.py` and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:1`, `laneheroes-1:1` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
+| **Summary version** (`SUMMARY_VERSION`) | `apps/playtests/adapters/<module>.py` and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:2`, `laneheroes-1:2` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
+
+Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version triggers one full replay. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
 
 ## Compatibility rules
 

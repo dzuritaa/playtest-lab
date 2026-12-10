@@ -7,28 +7,9 @@ from ..contract import CLOCK_PARTS, LIMITS, compact
 from ..errors import ContractViolation
 from .state import StreamFold
 
-SUMMARY_VERSION = "laneheroes-1:1"
+SUMMARY_VERSION = "laneheroes-1:2"
 CLOCKS = ("elapsed_ms", *CLOCK_PARTS)
-PHASES = {"preparation": "Preparación", "battle": "Combate"}
-HEROES = ("Protector", "Atacante", "Controlador")
-TITLES = {
-    "run_started": "Inicio de preparación",
-    "capture_started": "Captura parcial",
-    "session_started": "Inicio de sesión",
-    "equipment_changed": "Equipo cambiado",
-    "battle_started": "Inicio de combate",
-    "wave_started": "Inicio de oleada",
-    "wave_finished": "Oleada superada",
-    "swap_performed": "Carriles intercambiados",
-    "swap_rejected": "Intercambio rechazado",
-    "ultimate_used": "Ultimate utilizado",
-    "hero_fallen": "Héroe caído",
-    "reward_granted": "Talismán obtenido",
-    "run_finished": "Combate finalizado",
-    "run_abandoned": "Abandono explícito",
-    "capture_gap": "Cobertura incompleta",
-    "time_checkpoint": "Registro de tiempo",
-}
+PHASES = ("preparation", "battle")
 
 
 def zero():
@@ -313,13 +294,12 @@ class RunSummary:
             "phases": [
                 {
                     "id": p,
-                    "label": label,
                     "clock": self.phase_clocks[p],
                     "observed_ms": self.phase_clocks[p]["simulation_ms"] + self.phase_clocks[p]["planning_ms"],
                     "seen": p in self.phase_seen,
                     "bounded": p in self.bounded,
                 }
-                for p, label in PHASES.items()
+                for p in PHASES
             ],
         }
 
@@ -342,15 +322,7 @@ def summarize_cohort(reports):
         "incomplete": sum(not r["complete"] for r in reports),
         "finished_incomplete": sum(not r["complete"] for r in finished),
         "finished_median_ms": median(r["observed_ms"] for r in finished) if finished else None,
-        "outcomes": [
-            {"id": k, "label": label, "count": outcomes[k]}
-            for k, label in (
-                ("won", "Victoria"),
-                ("lost", "Derrota"),
-                ("abandoned", "Abandono explícito"),
-                ("unfinished", "Sin final confirmado"),
-            )
-        ],
+        "outcomes": [{"id": k, "count": outcomes[k]} for k in ("won", "lost", "abandoned", "unfinished")],
         **{
             key: counts[key]
             for key in (

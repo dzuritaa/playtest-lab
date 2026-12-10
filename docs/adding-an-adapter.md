@@ -133,8 +133,37 @@ def summarize_cohort(reports):
 Rules for adapter modules:
 
 - **No HTTP status codes or Django imports:** Raise `ContractViolation(code, kind)` with `kind` in `("invalid", "conflict", "too_large")`. This keeps the adapter usable by the zero-Django offline validator (`contracts/playtests/validate.py`).
-- **Keep summaries JSON-serializable and honest:** Never fabricate unobserved values as zeros; preserve partial coverage and capture gaps explicitly.
+- **Keep summaries JSON-serializable and honest:** Never fabricate unobserved values as zeros; preserve partial coverage and capture gaps explicitly. Store stable IDs, never translated labels, in summaries and state. Put English labels and `gettext`/`gettext_lazy` calls in Django template tags, and resolve IDs when rendering so a run collected in one language can be reviewed in another.
 - **Bump `SUMMARY_VERSION` (`<adapter>:<n>`)** whenever the `RunSummary.result()` shape changes so stale persisted summaries are flagged until `rebuild_playtest_summaries --apply` runs.
+
+### Optional incremental interface
+
+The five symbols above are sufficient: an adapter without `StreamValidator` uses full replay on every batch. To opt into incremental ingestion, add `StreamValidator(coverage)` with `feed(items)` and `incomplete() -> bool`, usually by subclassing `apps.playtests.adapters.state.StreamFold`:
+
+```python
+from .state import StreamFold
+
+STATE_VERSION = 1
+
+
+class StreamValidator(StreamFold):
+    def feed(self, items):
+        # Check new events in ascending sequence order against previously fed state.
+        # Keep only attributes needed to validate subsequent batches.
+        super().feed(items)  # Shared gap bookkeeping after this layer's checks.
+
+
+def validate_stream(items, coverage):
+    validator = StreamValidator(coverage)
+    validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
+    return validator.incomplete()
+```
+
+When extending another adapter's validator, run its `feed(items)` before your adapter-specific checks, as `awakening3`–`awakening5` do. Preserve validation/error precedence between full replay and incremental appends. Both the validator and `RunSummary` must hold resumable state in plain attributes: dicts, lists, sets, tuples, `Counter`s and JSON scalars. `RunSummary.add()` continues folding one event at a time; `result()` must not mutate the fold.
+
+`Adapter.state_version` returns `None` for full-replay adapters, otherwise `"<format>:<adapter>:<STATE_VERSION>:<SUMMARY_VERSION>"`. `STATE_VERSION` defaults to `1`; bump it when either fold's attributes or meaning change without a summary version change. `Adapter.start_state(coverage)` creates both folds; `Adapter.resume_state(coverage, stream, summary)` restores them or raises `StateMismatch` for incompatible attributes/encoding.
+
+Ingestion resumes current state only for appends above the stored `last_sequence`. Missing/stale state, unreadable attributes, gap fills, and out-of-order events fall back to full replay and rebuild the state. Changing `SUMMARY_VERSION` also invalidates incremental state. `rebuild_playtest_summaries --apply` upgrades stale summaries and deletes their state so the next batch replays once. Test incremental vs. full-replay equivalence, reordered batches, retries, and a version change; see `apps/playtests/test_ingestion_incremental.py` and [Ingestion internals](ingestion.md).
 
 ### 4. Add review templates (optional)
 
@@ -186,8 +215,8 @@ If your adapter adds round filters, each item in `"filters"` needs `name`, `labe
 - [ ] **Verification commands pass:**
   ```bash
   uv run --script contracts/playtests/validate.py --self-test
-  uv run python manage.py makemigrations --check --dry-run
-  uv run python manage.py test apps --noinput
+  DJANGO_DEBUG=true uv run python manage.py makemigrations --check --dry-run
+  uv run python manage.py test --noinput
   uv run python scripts/i18n.py check
   uv run ruff check . && uv run ruff format --check .
   ```

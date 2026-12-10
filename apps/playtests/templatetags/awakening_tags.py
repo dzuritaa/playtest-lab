@@ -117,6 +117,15 @@ def reason_label(value):
 
 
 @register.filter
+def branch_label(value):
+    return {
+        "congregation": _("Congregation"),
+        "hidden_hand": _("Hidden hand"),
+        "harbinger": _("Harbinger"),
+    }.get(value, value)
+
+
+@register.filter
 def blocker_label(value):
     return BLOCKERS.get(value, value)
 

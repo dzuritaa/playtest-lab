@@ -122,7 +122,7 @@ Configure the hourly cron job documented in [deploy/README.md](../deploy/README.
 
 ## Scheduled retention purge and management commands
 
-All mutating commands default to `--dry-run` and emit structured JSON without tester or run identifiers.
+Purge, reconcile and summary rebuild default to a dry-run and emit aggregate JSON without tester or run identifiers. `import_playtest_config` also defaults to a dry-run; its conflict errors can include IDs from the supplied export. See [Upgrading from gtc-web](upgrading-from-gtc-web.md).
 
 ### `purge_playtests`
 
@@ -209,5 +209,5 @@ If you are migrating an existing deployment or live game client from `gtc-web`, 
 | `purge_playtests` reports `blocked_runs > 0` | A run expired while its round's upload window has not ended or been revoked. | Inspect the round dates in `/admin/` and close or revoke the round before retrying purge. |
 | Ingestion returns `503 collection_paused` | `PLAYTESTS_COLLECTION_ENABLED=false`, project disabled/archived, round is draft/paused, or current time is before `opened_at`. | Enable the global flag, enable the project, open the round, and uncheck `collection_paused`. |
 | Ingestion returns `403 origin_denied` | Request `Origin` is missing from `PLAYTESTS_ALLOWED_ORIGINS` or does not exactly match `PlaytestRound.browser_origin` (must be `https://host[:port]` with no path or trailing slash). | Add the exact origin to `PLAYTESTS_ALLOWED_ORIGINS` and create/configure a round with that exact `browser_origin`. |
-| Ingestion returns `404 collection_unavailable` | Unknown `collection_id`, or `build_id` / `round_id` / `adapter` / `ruleset` in the payload does not match the configured round. | Verify the client's embedded UUIDs and adapter against the round configuration in `/playtests/projects/<id>/rounds/<id>/`. |
+| Ingestion returns `404 collection_unavailable` | Unknown `collection_id`, or `build_id` / `round_id` / `adapter` in the payload does not match the configured round. | A ruleset mismatch instead returns `422 unsupported_version`. Verify the client's embedded UUIDs and adapter against the round configuration in `/playtests/projects/<id>/rounds/<id>/`. |
 | Review page warns that runs need their summary rebuilt | Stored `run.summary_version` differs from the adapter's current `SUMMARY_VERSION` (GET requests never replay events on the fly). | Run `manage.py rebuild_playtest_summaries --apply` until `remaining == 0`. |

@@ -317,7 +317,7 @@ class AdminAccessTests(LabFixture):
             },
             follow=True,
         )
-        self.assertContains(response, "Crea otra ronda")
+        self.assertContains(response, "Create another round")
         round_.refresh_from_db()
         self.assertEqual(round_.status, "closed")
 

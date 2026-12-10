@@ -5,8 +5,8 @@ from collections import Counter, defaultdict
 from ..errors import ContractViolation
 from . import awakening3
 
-SUMMARY_VERSION = "awakening-4:2"
-BRANCHES = {"congregation": "Congregation", "hidden_hand": "Hidden hand", "harbinger": "Harbinger"}
+SUMMARY_VERSION = "awakening-4:3"
+BRANCHES = ("congregation", "hidden_hand", "harbinger")
 
 
 def validate_batch(value, extra_responses=("offering",)):
@@ -63,11 +63,10 @@ def branch_rows(counts):
     return [
         {
             "id": branch,
-            "label": label,
             "count": counts[branch],
             "percent": round(counts[branch] / total * 100) if total else 0,
         }
-        for branch, label in BRANCHES.items()
+        for branch in BRANCHES
     ]
 
 

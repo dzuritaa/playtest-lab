@@ -9,6 +9,7 @@ from time import monotonic
 from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from .adapters import ADAPTERS, get_adapter
 from .models import PlaytestProject, PlaytestRun, PlaytestRunState
@@ -31,7 +32,7 @@ def observed_summary(run):
 
 def rebuild(*, apply=False, limit=100, time_budget=15, force=False, after=0):
     if not 1 <= limit <= 1000 or not 0 < time_budget <= 120 or after < 0:
-        raise ValueError("limit: 1–1000; time-budget: >0 y hasta 120 segundos")
+        raise ValueError(_("limit: 1–1000; time-budget: greater than 0 and at most 120 seconds"))
     started, now = monotonic(), timezone.now()
     valid = Q()
     for name in ADAPTERS:

@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
+from io import StringIO
 import json
 from pathlib import Path
 import random
@@ -10,6 +11,7 @@ from types import ModuleType
 from unittest.mock import patch
 import uuid
 
+from django.core.management import call_command
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -203,6 +205,32 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
         self.assertFalse(PlaytestRunState.objects.filter(run=run).exists())
         receive_batch(self.batch(envelope, round_, events[30:40]))
         self.assert_matches_full_replay(run)
+
+    def test_rebuild_command_upgrades_legacy_label_summaries_without_force(self):
+        runs = []
+        for adapter, files in STREAMS.values():
+            envelope, events = load_stream(files)
+            round_ = self.collection(adapter, ruleset_of(adapter, events))
+            receive_batch(self.batch(envelope, round_, events[:5]))
+            run = PlaytestRun.objects.get(round=round_)
+            prefix, number = ADAPTERS[adapter].summary_version.rsplit(":", 1)
+            old_version = f"{prefix}:{int(number) - 1}"
+            PlaytestRun.objects.filter(pk=run.pk).update(
+                summary={**run.summary, "reason_label": "Victoria"}, summary_version=old_version
+            )
+            PlaytestRunState.objects.filter(run=run).update(version=f"1:{adapter}:1:{old_version}")
+            runs.append(run)
+        output = StringIO()
+        call_command("rebuild_playtest_summaries", "--apply", stdout=output)
+        self.assertEqual(json.loads(output.getvalue())["rebuilt"], len(runs))
+        self.assertFalse(PlaytestRunState.objects.exists())
+        for run in runs:
+            run.refresh_from_db()
+            adapter = run.round.build.adapter
+            _, summary, _ = replay(adapter, stored_items(run, LIMITS["max_sequence"]), run.coverage)
+            self.assertEqual(run.summary_version, ADAPTERS[adapter].summary_version)
+            self.assertEqual(run.summary, as_stored(summary))
+            self.assertNotIn("reason_label", run.summary)
 
     def test_adapter_without_incremental_support_keeps_full_replay(self):
         envelope, events = load_stream(STREAMS["awakening-1-resumed"][1])

@@ -102,7 +102,7 @@ class Awakening4ContractTests(SimpleTestCase):
         self.assertEqual(sum(r["count"] for r in report["usage"] if r["kind"] == "talent_taken"), 3)
         self.assertEqual(sum(t["ignored"] for t in report["threats"]), 1)
         self.assertEqual(len(report["awareness_curve"]), 4)
-        self.assertEqual(report["reason_label"], "Victoria")
+        self.assertEqual(report["reason"], "awakened")
 
     def test_partial_capture_keeps_snapshot_totals_separate_from_observed_choices(self):
         batch = load("partial.json")
@@ -124,9 +124,7 @@ class Awakening4ContractTests(SimpleTestCase):
         partial = {**summary([(batch["session_id"], e) for e in batch["events"]], "partial"), "tester_id": "b"}
         report = summarize_cohort([full, partial])
         self.assertNotIn("doctrine", report["choices"])
-        self.assertEqual(
-            report["branches"][1], {"id": "hidden_hand", "label": "Hidden hand", "count": 2, "percent": 67, "runs": 1}
-        )
+        self.assertEqual(report["branches"][1], {"id": "hidden_hand", "count": 2, "percent": 67, "runs": 1})
         self.assertEqual(
             report["unused_slot_months"],
             [
@@ -158,7 +156,7 @@ class Awakening4ContractTests(SimpleTestCase):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-4", ruleset="alignment-5")
         build.clean_fields(exclude=["project"])
         build.clean()
-        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:2")
+        self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:3")
         for adapter, ruleset in (("awakening-4", "alignment-4"), ("awakening-3", "alignment-5")):
             with self.assertRaises(ValidationError):
                 PlaytestBuild(adapter=adapter, ruleset=ruleset).clean()
@@ -186,7 +184,7 @@ class Awakening4ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-4:2")
+        self.assertEqual(run.summary_version, "awakening-4:3")
         self.assertTrue(run.summary["complete"])
         self.assertEqual(run.summary["cornered_count"], 1)
         count = PlaytestEvent.objects.count()

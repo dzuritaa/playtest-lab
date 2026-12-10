@@ -54,7 +54,6 @@ class Awakening3ContractTests(SimpleTestCase):
             occult,
             {
                 "kind": "occult",
-                "label": "Amenaza oculta",
                 "spawned": 4,
                 "resolved": 4,
                 "counter": 1,
@@ -68,7 +67,7 @@ class Awakening3ContractTests(SimpleTestCase):
         self.assertEqual(report["awareness_points"], "12,75.0000")
         self.assertEqual(report["threat_decisions"][-1]["losses"]["followers"], 24)
         self.assertEqual(report["speed_changes"][0]["new"], 2)
-        self.assertEqual(report["reason_label"], "Victoria")
+        self.assertEqual(report["reason"], "awakened")
         baseline = get_adapter("awakening-2").RunSummary("from_start")
         for name in MANIFEST["synthetic_stream"]:
             b = load(name)
@@ -116,11 +115,11 @@ class Awakening3ContractTests(SimpleTestCase):
             validate_stream([(session, snapshot), (session, duplicate)], "partial")
 
     def test_each_finish_reason_and_v3_ruleset_remain_explicit(self):
-        for reason, outcome, month, label in (
-            ("awakened", "won", 213, "Victoria"),
-            ("world_awareness", "lost", 213, "Awareness"),
-            ("deadline", "lost", 224, "Plazo"),
-            ("conceded", "lost", 213, "Cierre voluntario"),
+        for reason, outcome, month in (
+            ("awakened", "won", 213),
+            ("world_awareness", "lost", 213),
+            ("deadline", "lost", 224),
+            ("conceded", "lost", 213),
         ):
             with self.subTest(reason=reason):
                 b = load("conceded.json")
@@ -129,7 +128,7 @@ class Awakening3ContractTests(SimpleTestCase):
                 report = RunSummary("from_start")
                 for e in b["events"]:
                     report.add(b["session_id"], e)
-                self.assertEqual(report.result()["reason_label"], label)
+                self.assertEqual(report.result()["reason"], reason)
         for ruleset in ("alignment-3", "alignment-4"):
             build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-3", ruleset=ruleset)
             # Only field/adapter validation; no database is accessed in SimpleTestCase.
@@ -159,7 +158,7 @@ class Awakening3ReceiverTests(LabFixture):
             response = self.send(name)
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
-        self.assertEqual(run.summary_version, "awakening-3:1")
+        self.assertEqual(run.summary_version, "awakening-3:2")
         self.assertEqual(run.summary["threats"][2]["ignored"], 1)
         count = PlaytestEvent.objects.count()
         self.assertEqual(self.send("unity/batch-02.json").status_code, 200)
@@ -192,4 +191,4 @@ class Awakening3ReceiverTests(LabFixture):
         self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertEqual(run.summary["reason"], "conceded")
-        self.assertEqual(run.summary["reason_label"], "Cierre voluntario")
+        self.assertNotIn("reason_label", run.summary)

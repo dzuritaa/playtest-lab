@@ -20,10 +20,10 @@
 | Component | Path | What it does |
 |---|---|---|
 | **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 191 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
-| **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, and clock/sequence invariants. |
+| **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Pluggable Adapter Core** | `apps/playtests/adapters/` | Registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`). |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
-| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
+| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `purge_playtests`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
 ## Quickstart
 
@@ -41,8 +41,8 @@ Checks all 7 registered adapters against 97 valid batches, 191 rejected/adversar
 
 ```bash
 uv sync --frozen
-uv run python manage.py check
-uv run python manage.py test apps --noinput
+DJANGO_DEBUG=true uv run python manage.py check
+uv run python manage.py test --noinput
 ```
 
 Set `DATABASE_URL=postgres://...` to include the PostgreSQL-only concurrency tests (which skip automatically on SQLite).

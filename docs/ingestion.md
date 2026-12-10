@@ -22,7 +22,7 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
    3. Lock the run row; a stored receipt for `batch_id` answers `200` or `409` here.
    4. Create the tester and run if new; otherwise check run expiry (`410`), round, tester and coverage (`409`).
    5. Receipt count, new-session count (`429`).
-   6. Deduplicate: load only stored events whose ID or sequence appears in the batch (at most 64 rows). Equal hashes are repeats; different hashes are `409`.
+   6. Deduplicate: load only stored events whose ID or sequence appears in the batch (at most 128 rows (each of the 64 incoming IDs and sequences can match a different stored row)). Equal hashes are repeats; different hashes are `409`.
    7. Run-wide stream validation of the new events (`409`/`422`), incrementally when possible (next section).
    8. Comment redaction, comment conflict and comment quota.
    9. Early budget check from the budget row as read (no lock): obvious overflows return `429` before any write.
@@ -83,7 +83,7 @@ A batch with no new events (a repeat under a new `batch_id`) against current sta
 Incremental support is optional and declared by the adapter module, so a new adapter works without it:
 
 - **Full-replay default:** `validate_stream(items, coverage) -> has_gaps` and `RunSummary(coverage)` with `add(session_id, event)` and `result()`. Every batch replays the run.
-- **Incremental:** additionally `StreamValidator`, a subclass of `adapters.state.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling `super().feed(items)` last. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
+- **Incremental:** additionally `StreamValidator`, a subclass of `adapters.state.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling the shared `StreamFold.feed(items)` after base invariant checks. Adapter-specific subclasses call their parent first, then check their own invariants. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
 - Bump the module's `STATE_VERSION` (default `1`) when a fold's attributes or their meaning change without a `SUMMARY_VERSION` change. Stale state is never wrong, only replayed once per run.
 
 The registry exposes this through `Adapter.state_version` (`None` means full replay only), `Adapter.start_state(coverage)` and `Adapter.resume_state(coverage, stream, summary)`.

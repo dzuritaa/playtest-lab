@@ -10,48 +10,8 @@ from statistics import median
 from ..errors import ContractViolation
 
 CLOCKS = ("elapsed_ms", "simulation_ms", "planning_ms", "background_ms", "excluded_ms")
-PHASES = {
-    "placing": "Preparación inicial",
-    "playing": "Expansión",
-    "alignment": "Alineación",
-    "awakening": "Rito final",
-}
-DIFFICULTIES = {"easy": "Fácil", "normal": "Normal", "hard": "Difícil"}
-REGIONS = {
-    "north_america": "Norteamérica",
-    "latin_america": "Latinoamérica",
-    "europe": "Europa",
-    "africa": "África",
-    "middle_east": "Medio Oriente",
-    "south_asia": "Asia del Sur",
-    "east_asia": "Asia Oriental",
-    "oceania": "Oceanía",
-}
-ACTIONS = {
-    "recruit": "Reclutar",
-    "expand": "Expandir",
-    "sacrifice": "Sacrificar",
-    "reveal": "Revelar culto",
-    "hide": "Ocultar culto",
-    "conceal": "Ocultar evidencia",
-    "manifest": "Manifestación",
-    "prepare": "Preparar sitio",
-    "counter": "Obstruir amenaza",
-    "scatter": "Dispersar célula",
-    "silence": "Silenciar testigos",
-    "exploit": "Aprovechar oportunidad",
-    "convert": "Convertir figura",
-    "reveal_figure": "Revelar figura",
-    "bury": "Enterrar el registro",
-    "restore": "Restaurar el sitio",
-}
-DOCTRINES = {"recruitment": "Reclutamiento", "infiltration": "Infiltración", "terror": "Terror"}
-OUTCOMES = {
-    "won": "Victoria",
-    "lost": "Derrota",
-    "abandoned": "Abandono explícito",
-    "unfinished": "Sin final confirmado",
-}
+PHASES = ("placing", "playing", "alignment", "awakening")
+OUTCOMES = ("won", "lost", "abandoned", "unfinished")
 
 
 def clock_zero():
@@ -196,13 +156,12 @@ class RunSummary:
             "phases": [
                 {
                     "id": phase,
-                    "label": label,
                     "clock": self.phase_clocks[phase],
                     "observed_ms": self.phase_clocks[phase]["simulation_ms"] + self.phase_clocks[phase]["planning_ms"],
                     "seen": phase in self.phase_seen,
                     "bounded": phase in self.bounded,
                 }
-                for phase, label in PHASES.items()
+                for phase in PHASES
             ],
             "usage": sorted(self.usage.values(), key=lambda row: (-row["count"], row["action"], row["region"] or "")),
             "checkpoints": self.checkpoints,
@@ -219,27 +178,18 @@ def summarize_run(events, coverage):
 def summarize_cohort(reports):
     reports = list(reports)
     choices = {}
-    for key, labels in (
-        ("difficulty", DIFFICULTIES),
-        ("starting_region", REGIONS),
-        ("first_action", ACTIONS),
-        ("doctrine", DOCTRINES),
-    ):
+    for key in ("difficulty", "starting_region", "first_action", "doctrine"):
         counts = Counter(report[key] for report in reports)
         choices[key] = [
             {
                 "id": value,
-                "label": labels.get(value, "Desconocido"),
                 "count": count,
                 "percent": round(count / len(reports) * 100),
             }
             for value, count in counts.most_common()
         ]
     usage = {}
-    phases = [
-        {"id": phase, "label": label, "observed_ms": 0, "runs_observed": 0, "runs_bounded": 0}
-        for phase, label in PHASES.items()
-    ]
+    phases = [{"id": phase, "observed_ms": 0, "runs_observed": 0, "runs_bounded": 0} for phase in PHASES]
     totals = clock_zero()
     spent = spent_zero()
     for report in reports:
@@ -272,7 +222,7 @@ def summarize_cohort(reports):
     return {
         "runs": len(reports),
         "testers": len({report["tester_id"] for report in reports}),
-        "outcomes": [{"id": key, "label": label, "count": outcomes[key]} for key, label in OUTCOMES.items()],
+        "outcomes": [{"id": key, "count": outcomes[key]} for key in OUTCOMES],
         "finished": len(finished),
         "unfinished": outcomes["unfinished"],
         "abandoned": outcomes["abandoned"],

@@ -1,7 +1,16 @@
 """Localization tests: English source strings and compiled Spanish catalog."""
 
+from django.core.exceptions import ValidationError
+from django.core.management import load_command_class
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase
 from django.urls import reverse
+from django.utils.translation import override
 
+from .adapters import ADAPTERS
+from .ingestion import replay
+from .models import PlaytestBuild, PlaytestMembership, PlaytestProject
+from .test_ingestion_incremental import STREAMS, load_stream
 from .test_review import ReviewFixture
 
 
@@ -63,3 +72,58 @@ class LocalizationTests(ReviewFixture):
         bad_es = self.client.get(self.route(), {"difficulty": "bogus"}, HTTP_ACCEPT_LANGUAGE="es")
         self.assertEqual(bad_es.status_code, 400)
         self.assertEqual(bad_es.content.decode(), "Filtro no válido.")
+
+
+class DomainLocalizationTests(SimpleTestCase):
+    def test_model_metadata_and_validation_follow_active_language(self):
+        for language, project, role, error in (
+            ("en", "Playtest Lab project", "Reader", "Unknown adapter."),
+            ("es", "proyecto de Playtest Lab", "Lector", "Adaptador desconocido."),
+        ):
+            with self.subTest(language=language), override(language):
+                self.assertEqual(str(PlaytestProject._meta.verbose_name), project)
+                self.assertEqual(str(PlaytestMembership.Role.READER.label), role)
+                with self.assertRaises(ValidationError) as caught:
+                    PlaytestBuild(adapter="unknown").clean()
+                self.assertEqual(caught.exception.message_dict, {"adapter": [error]})
+
+    def test_summary_ids_survive_locale_changes_and_labels_translate_at_render_time(self):
+        for adapter, files in STREAMS.values():
+            envelope, items = load_stream(files)
+            summaries = []
+            for language in ("en", "es"):
+                with override(language):
+                    _, report, state = replay(adapter, items, envelope["coverage"])
+                    summaries.append(report)
+                    self.assertEqual(state.result(), report)
+            with self.subTest(adapter=adapter):
+                self.assertEqual(summaries[0], summaries[1])
+
+                # No translated strings may enter durable derived JSON.
+                def check_ids(value):
+                    if isinstance(value, dict):
+                        self.assertNotIn("label", value)
+                        self.assertNotIn("reason_label", value)
+                        for child in value.values():
+                            check_ids(child)
+                    elif isinstance(value, list):
+                        for child in value:
+                            check_ids(child)
+
+                check_ids(summaries[0])
+                self.assertTrue(ADAPTERS[adapter].state_version.endswith(ADAPTERS[adapter].summary_version))
+
+        telemetry = {"telemetry_v3": True, "reasons": [{"id": "conceded", "count": 1}]}
+        template = "playtests/adapters/awakening/_awakening3.html"
+        with override("en"):
+            en = render_to_string(template, {"telemetry": telemetry, "cohort": True})
+        with override("es"):
+            es = render_to_string(template, {"telemetry": telemetry, "cohort": True})
+        self.assertIn("Voluntary concession: 1", en)
+        self.assertIn("Cierre voluntario: 1", es)
+
+    def test_import_help_is_a_plain_string_for_argparse(self):
+        command = load_command_class("apps.playtests", "import_playtest_config")
+        self.assertIsInstance(command.help, str)
+        parser = command.create_parser("manage.py", "import_playtest_config")
+        self.assertIn("--include-runs", parser.format_help())

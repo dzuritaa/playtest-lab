@@ -6,14 +6,8 @@ from statistics import median
 from ..errors import ContractViolation
 from . import awakening4
 
-SUMMARY_VERSION = "awakening-5:2"
-BLOCKERS = {
-    "scattered": "Disperso",
-    "unsupported": "Sin apoyo",
-    "dormant": "Inactivo",
-    "destroyed": "Destruido",
-    "unprepared": "Sin preparar",
-}
+SUMMARY_VERSION = "awakening-5:3"
+BLOCKERS = ("scattered", "unsupported", "dormant", "destroyed", "unprepared")
 
 
 def observed():
@@ -98,11 +92,8 @@ def blocker_rows(months):
     reasons = Counter(reason for row in months for reason in {b["reason"] for b in row["blockers"]})
     regions = Counter((b["region"], b["reason"]) for row in months for b in row["blockers"])
     return (
-        [{"reason": reason, "label": label, "months": reasons[reason]} for reason, label in BLOCKERS.items()],
-        [
-            {"region": region, "reason": reason, "label": BLOCKERS[reason], "months": count}
-            for (region, reason), count in sorted(regions.items())
-        ],
+        [{"reason": reason, "months": reasons[reason]} for reason in BLOCKERS],
+        [{"region": region, "reason": reason, "months": count} for (region, reason), count in sorted(regions.items())],
     )
 
 

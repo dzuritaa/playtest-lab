@@ -21,7 +21,7 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/rates.py` | SQL-backed sliding/burst rate windows (`PlaytestRateWindow`) and expired-key cleanup. |
 | `apps/playtests/ingestion.py` | Transactional batch persistence, idempotent receipts, conflict checks, budget accounting, and summary updates. See [docs/ingestion.md](ingestion.md). |
 | `apps/playtests/comments.py` | Regex redaction (`redact()`) stripping emails, phone numbers, URLs, and UUIDs from optional free-text comments before storage. |
-| `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, and `PlaytestTrafficHour`. |
+| `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, and `PlaytestTrafficHour`. |
 | `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
 | `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
 | `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`COHORT_LIMIT = 1000`), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
@@ -69,7 +69,9 @@ Game client (HTTPS, no cookies, exact Origin if browser)
 
 Adapters raise `ContractViolation(code, kind)` where `kind` is `"invalid"`, `"conflict"`, or `"too_large"`. The receiver maps those kinds to HTTP `422`, `409`, and `413` so adapters stay independent of HTTP transport.
 
-For lock ordering, incremental stream/summary state, and budget updates inside step 13, see [docs/ingestion.md](ingestion.md).
+Inside step 13, PostgreSQL locks follow `PlaytestProject FOR SHARE` → `PlaytestRound FOR SHARE` → `PlaytestRun FOR UPDATE` → a conditional `PlaytestBudget UPDATE` immediately before commit. Different runs can progress in parallel until the short budget update; batches for one run serialize. Purge, rebuild, reconcile and run import take the project `FOR UPDATE` to exclude ingestion while they work. SQLite serializes writers and does not provide these row-lock guarantees.
+
+Current incremental state folds only new append events. Gap fills, out-of-order arrivals and missing/stale state replay the stored run, preserving identical summaries and validation results. For the complete lock hierarchy, fallback conditions and budget accounting, see [Ingestion internals](ingestion.md).
 
 ### Private review UI and exports (`/playtests/...`)
 
@@ -116,6 +118,7 @@ registry.Studio ──< registry.Project ──1:1 (PROTECT)── PlaytestProje
                                                                        ├──< PlaytestDecision (survives purge; evidence_run SET_NULL)
                                                                        ├──< PlaytestTester (random UUID scoped to round)
                                                                        └──< PlaytestRun (expires_at = first_received_at + 6 calendar months)
+                                                                              ├──1:1 PlaytestRunState (CASCADE; disposable folds)
                                                                               ├──< PlaytestSession (CASCADE)
                                                                               ├──< PlaytestEvent (CASCADE)
                                                                               ├──< PlaytestComment (CASCADE)

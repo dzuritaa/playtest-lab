@@ -42,14 +42,14 @@ PYTHONDONTWRITEBYTECODE=1 DJANGO_DEBUG=true uv run python manage.py makemigratio
 SQLite (fast local loop; skips PostgreSQL-only row-lock concurrency tests):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test apps --noinput
+PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
 ```
 
 PostgreSQL (full suite with 0 skipped tests, matching CI):
 
 ```bash
 DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
-  PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test apps --noinput
+  PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
 ```
 
 ### 4. Lint and formatting
@@ -61,6 +61,8 @@ uv run ruff format --check .
 
 ### 5. Translations (i18n)
 
+Install GNU gettext (`xgettext`, `msgmerge`) to run the same translation check as CI. Management command `help` must use plain `gettext`, since lazy strings are incompatible with argparse on Python 3.13.
+
 English is the source language for code, templates, and documentation; Spanish (`es`) ships as a compiled locale. If you add or edit user-facing strings:
 
 1. Wrap strings in `gettext`/`gettext_lazy` (Python) or `{% translate %}`/`{% blocktranslate %}` (templates).
@@ -68,7 +70,7 @@ English is the source language for code, templates, and documentation; Spanish (
 3. Recompile and verify catalog sync:
    ```bash
    PYTHONDONTWRITEBYTECODE=1 uv run python scripts/i18n.py compile
-   PYTHONDONTWRITEBYTECODE=1 uv run python scripts/i18n.py check
+   PYTHONDONTWRITEBYTECODE=1 uv run python scripts/i18n.py check --with-makemessages
    ```
 
 ## Adding a Game Adapter

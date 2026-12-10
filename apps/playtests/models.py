@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
 
@@ -25,13 +26,13 @@ class ValidatedConfiguration(TimeStampedModel):
             return None
         old = type(self).objects.filter(pk=self.pk).values(*fields).first()
         if old is None:
-            raise ValidationError("No se puede cambiar el identificador de esta configuración.")
+            raise ValidationError(_("The identifier of this configuration cannot be changed."))
         return old
 
     def require_unchanged(self, old, fields):
         changed = [field for field in fields if old[field] != getattr(self, field)]
         if changed:
-            raise ValidationError("La identidad y el contexto de esta configuración no se pueden cambiar.")
+            raise ValidationError(_("The identity and context of this configuration cannot be changed."))
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -53,18 +54,18 @@ class PlaytestProject(ValidatedConfiguration):
         "registry.Project",
         on_delete=models.PROTECT,
         related_name="playtest_lab",
-        verbose_name="juego",
+        verbose_name=_("game"),
     )
-    is_enabled = models.BooleanField("habilitado", default=False)
-    is_archived = models.BooleanField("archivado", default=False)
+    is_enabled = models.BooleanField(_("enabled"), default=False)
+    is_archived = models.BooleanField(_("archived"), default=False)
 
     objects = ProjectQuerySet.as_manager()
 
     class Meta:
-        verbose_name = "proyecto de Playtest Lab"
-        verbose_name_plural = "proyectos de Playtest Lab"
+        verbose_name = _("Playtest Lab project")
+        verbose_name_plural = _("Playtest Lab projects")
         ordering = ["project__title", "pk"]
-        permissions = [("manage_playtests", "Puede administrar Playtest Lab")]
+        permissions = [("manage_playtests", _("Can manage Playtest Lab"))]
         constraints = [
             models.CheckConstraint(
                 condition=~Q(is_enabled=True, is_archived=True),
@@ -75,7 +76,7 @@ class PlaytestProject(ValidatedConfiguration):
     def clean(self):
         super().clean()
         if self.is_enabled and self.is_archived:
-            raise ValidationError({"is_enabled": "Deshabilita el proyecto antes de archivarlo."})
+            raise ValidationError({"is_enabled": _("Disable the project before archiving it.")})
         old = self.previous_values(["project_id"])
         if old:
             self.require_unchanged(old, ["project_id"])
@@ -94,53 +95,59 @@ class PlaytestProject(ValidatedConfiguration):
 
 class PlaytestMembership(TimeStampedModel):
     class Role(models.TextChoices):
-        READER = "reader", "Lector"
-        REVIEWER = "reviewer", "Revisor"
+        READER = "reader", _("Reader")
+        REVIEWER = "reviewer", _("Reviewer")
 
     project = models.ForeignKey(
-        PlaytestProject, on_delete=models.CASCADE, related_name="memberships", verbose_name="proyecto"
+        PlaytestProject, on_delete=models.CASCADE, related_name="memberships", verbose_name=_("project")
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="playtest_memberships",
-        verbose_name="cuenta de usuario",
+        verbose_name=_("user account"),
     )
-    role = models.CharField("rol", max_length=16, choices=Role.choices, default=Role.READER)
-    is_active = models.BooleanField("acceso activo", default=True)
+    role = models.CharField(_("role"), max_length=16, choices=Role.choices, default=Role.READER)
+    is_active = models.BooleanField(_("active access"), default=True)
 
     class Meta:
-        verbose_name = "asignación de Playtest Lab"
-        verbose_name_plural = "asignaciones de Playtest Lab"
+        verbose_name = _("Playtest Lab membership")
+        verbose_name_plural = _("Playtest Lab memberships")
         constraints = [
             models.UniqueConstraint(fields=["project", "user"], name="playtest_one_assignment_per_user"),
             models.CheckConstraint(condition=Q(role__in=["reader", "reviewer"]), name="playtest_valid_membership_role"),
         ]
 
     def __str__(self):
-        return f"Cuenta {self.user_id} · {self.project} · {self.get_role_display()}"
+        return _("Account %(user)s · %(project)s · %(role)s") % {
+            "user": self.user_id,
+            "project": self.project,
+            "role": self.get_role_display(),
+        }
 
 
 class PlaytestBuild(ValidatedConfiguration):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
-        PlaytestProject, on_delete=models.PROTECT, related_name="builds", verbose_name="proyecto"
+        PlaytestProject, on_delete=models.PROTECT, related_name="builds", verbose_name=_("project")
     )
-    label = models.CharField("build", max_length=120)
-    source_revision = models.CharField("commit o identificador de exportación", max_length=128)
-    adapter = models.CharField("adaptador", max_length=40, default="awakening-1")
-    ruleset = models.CharField("reglas", max_length=40, default="alignment-1")
+    label = models.CharField(_("build"), max_length=120)
+    source_revision = models.CharField(_("commit or export identifier"), max_length=128)
+    adapter = models.CharField(_("adapter"), max_length=40, default="awakening-1")
+    ruleset = models.CharField(_("ruleset"), max_length=40, default="alignment-1")
     # Editable after creation: notes describe the export, they do not identify it.
     release_notes = models.TextField(
-        "cambios de esta build",
+        _("build changes"),
         max_length=4000,
         blank=True,
-        help_text="Versión, fecha, qué cambió respecto de la build anterior y por qué. Se muestra a quienes revisan sus rondas.",
+        help_text=_(
+            "Version, date, what changed since the previous build and why. Shown to people reviewing its rounds."
+        ),
     )
 
     class Meta:
-        verbose_name = "build de playtest"
-        verbose_name_plural = "builds de playtest"
+        verbose_name = _("playtest build")
+        verbose_name_plural = _("playtest builds")
         ordering = ["-created_at"]
 
     def clean(self):
@@ -148,9 +155,9 @@ class PlaytestBuild(ValidatedConfiguration):
         from .adapters import ADAPTERS
 
         if self.adapter not in ADAPTERS:
-            raise ValidationError({"adapter": "Adaptador desconocido."})
+            raise ValidationError({"adapter": _("Unknown adapter.")})
         if self.ruleset not in ADAPTERS[self.adapter].rulesets:
-            raise ValidationError({"ruleset": "Las reglas no corresponden al adaptador de este juego."})
+            raise ValidationError({"ruleset": _("The ruleset does not match this game's adapter.")})
         fields = ["project_id", "source_revision", "adapter", "ruleset"]
         old = self.previous_values(fields)
         if old:
@@ -165,24 +172,22 @@ class PlaytestRound(ValidatedConfiguration):
     LATE_UPLOAD_DAYS = LIMITS["late_upload_days"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    build = models.ForeignKey(PlaytestBuild, on_delete=models.PROTECT, related_name="rounds", verbose_name="build")
-    collection_id = models.UUIDField(
-        "identificador público de recolección", default=uuid.uuid4, unique=True, editable=False
-    )
-    label = models.CharField("ronda", max_length=120)
-    question = models.CharField("pregunta de diseño", max_length=2000)
-    player_profile = models.CharField("perfil de jugador buscado", max_length=1000, blank=True)
-    browser_origin = models.URLField("origen HTTPS de la build", blank=True, max_length=200)
-    opened_at = models.DateTimeField("apertura", null=True, blank=True, editable=False)
-    closes_at = models.DateTimeField("cierre previsto", null=True, blank=True)
-    closed_at = models.DateTimeField("cierre anticipado", null=True, blank=True, editable=False)
-    comments_enabled = models.BooleanField("permitir comentarios", default=True)
-    collection_paused = models.BooleanField("recepción pausada", default=True)
-    collection_revoked_at = models.DateTimeField("recolección revocada", null=True, blank=True, editable=False)
+    build = models.ForeignKey(PlaytestBuild, on_delete=models.PROTECT, related_name="rounds", verbose_name=_("build"))
+    collection_id = models.UUIDField(_("public collection identifier"), default=uuid.uuid4, unique=True, editable=False)
+    label = models.CharField(_("round"), max_length=120)
+    question = models.CharField(_("design question"), max_length=2000)
+    player_profile = models.CharField(_("target player profile"), max_length=1000, blank=True)
+    browser_origin = models.URLField(_("build HTTPS origin"), blank=True, max_length=200)
+    opened_at = models.DateTimeField(_("opened at"), null=True, blank=True, editable=False)
+    closes_at = models.DateTimeField(_("scheduled close"), null=True, blank=True)
+    closed_at = models.DateTimeField(_("early close"), null=True, blank=True, editable=False)
+    comments_enabled = models.BooleanField(_("allow comments"), default=True)
+    collection_paused = models.BooleanField(_("collection paused"), default=True)
+    collection_revoked_at = models.DateTimeField(_("collection revoked at"), null=True, blank=True, editable=False)
 
     class Meta:
-        verbose_name = "ronda de playtest"
-        verbose_name_plural = "rondas de playtest"
+        verbose_name = _("playtest round")
+        verbose_name_plural = _("playtest rounds")
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(
@@ -213,7 +218,7 @@ class PlaytestRound(ValidatedConfiguration):
                 parsed = urlsplit(self.browser_origin)
                 parsed.port
             except ValueError:
-                raise ValidationError({"browser_origin": "El origen HTTPS no es válido."}) from None
+                raise ValidationError({"browser_origin": _("Invalid HTTPS origin.")}) from None
             if (
                 parsed.scheme != "https"
                 or not parsed.netloc
@@ -223,7 +228,9 @@ class PlaytestRound(ValidatedConfiguration):
                 or parsed.query
                 or parsed.fragment
             ):
-                raise ValidationError({"browser_origin": "Usa solo el origen HTTPS, sin ruta ni barra final."})
+                raise ValidationError(
+                    {"browser_origin": _("Use only the HTTPS origin, without a path or trailing slash.")}
+                )
         fields = [
             "build_id",
             "collection_id",
@@ -248,12 +255,12 @@ class PlaytestRound(ValidatedConfiguration):
                 days=self.MAX_OPEN_DAYS
             ):
                 raise ValidationError(
-                    {"closes_at": "El cierre debe ocurrir después de abrir y dentro de los siguientes 30 días."}
+                    {"closes_at": _("The close must follow the opening and be within the next 30 days.")}
                 )
         if self.closed_at and (
             not self.opened_at or not self.closes_at or not self.opened_at <= self.closed_at <= self.closes_at
         ):
-            raise ValidationError("El cierre anticipado debe estar dentro de la ventana de la ronda.")
+            raise ValidationError(_("The early close must be within the round's window."))
 
     @property
     def status(self):
@@ -280,9 +287,11 @@ class PlaytestRound(ValidatedConfiguration):
                 type(self).objects.select_for_update(of=("self",)).select_related("build__project").get(pk=self.pk)
             )
             if current.opened_at is not None or current.collection_revoked_at is not None:
-                raise ValidationError("Esta ronda ya se abrió o fue revocada. Crea otra ronda para continuar.")
+                raise ValidationError(
+                    _("This round has already opened or been revoked. Create another round to continue.")
+                )
             if not current.build.project.is_enabled or current.build.project.is_archived:
-                raise ValidationError("Habilita el proyecto antes de abrir la ronda.")
+                raise ValidationError(_("Enable the project before opening the round."))
             current.opened_at = timezone.now()
             current.save()
         self.refresh_from_db()
@@ -291,7 +300,7 @@ class PlaytestRound(ValidatedConfiguration):
         with transaction.atomic():
             current = type(self).objects.select_for_update().get(pk=self.pk)
             if current.opened_at is None:
-                raise ValidationError("La ronda todavía no está abierta.")
+                raise ValidationError(_("The round is not open yet."))
             if current.closed_at is None:
                 current.closed_at = min(timezone.now(), current.closes_at)
                 current.save()
@@ -328,7 +337,7 @@ class PlaytestRun(models.Model):
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="runs")
     tester = models.ForeignKey(PlaytestTester, on_delete=models.PROTECT, related_name="runs")
     client_id = models.UUIDField()
-    coverage = models.CharField(max_length=16, choices=[("from_start", "Desde inicio"), ("partial", "Parcial")])
+    coverage = models.CharField(max_length=16, choices=[("from_start", _("From start")), ("partial", _("Partial"))])
     first_received_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField(db_index=True)
     has_gaps = models.BooleanField(default=True)
@@ -340,9 +349,9 @@ class PlaytestRun(models.Model):
     def clean(self):
         super().clean()
         if self.round_id and self.project_id != self.round.build.project_id:
-            raise ValidationError({"project": "Run and round must belong to the same project."})
+            raise ValidationError({"project": _("Run and round must belong to the same project.")})
         if self.tester_id and self.tester.round_id != self.round_id:
-            raise ValidationError({"tester": "Tester and run must belong to the same round."})
+            raise ValidationError({"tester": _("Tester and run must belong to the same round.")})
 
     def save(self, *args, **kwargs):
         self.clean()
@@ -453,10 +462,10 @@ def validate_general_observation(value):
         r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b", value
     ):
         raise ValidationError(
-            "Resume la observación sin UUID ni correos. Usa la referencia de evidencia para vincular una partida."
+            _("Summarize the observation without UUIDs or email addresses. Use the evidence reference to link a run.")
         )
     if re.search(r'"(?:tester_id|run_id|event_id|schema_version|clock)"\s*:', value):
-        raise ValidationError("No copies payloads de telemetría en una decisión. Escribe una observación general.")
+        raise ValidationError(_("Do not copy telemetry payloads into a decision. Write a general observation."))
 
 
 class PlaytestDecision(TimeStampedModel):
@@ -464,13 +473,15 @@ class PlaytestDecision(TimeStampedModel):
 
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="decisions")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
-    question = models.CharField("pregunta", max_length=1000, validators=[validate_general_observation])
+    question = models.CharField(_("question"), max_length=1000, validators=[validate_general_observation])
     evidence_summary = models.TextField(
-        "evidencia observada", max_length=2000, validators=[validate_general_observation]
+        _("observed evidence"), max_length=2000, validators=[validate_general_observation]
     )
-    limitations = models.TextField("limitaciones", max_length=2000, validators=[validate_general_observation])
-    decision = models.TextField("decisión de gameplay", max_length=2000, validators=[validate_general_observation])
-    follow_up_plan = models.TextField("cómo se comprobará", max_length=1000, validators=[validate_general_observation])
+    limitations = models.TextField(_("limitations"), max_length=2000, validators=[validate_general_observation])
+    decision = models.TextField(_("gameplay decision"), max_length=2000, validators=[validate_general_observation])
+    follow_up_plan = models.TextField(
+        _("how it will be verified"), max_length=1000, validators=[validate_general_observation]
+    )
     follow_up_build = models.ForeignKey(
         PlaytestBuild, on_delete=models.PROTECT, null=True, blank=True, related_name="follow_up_decisions"
     )
@@ -492,20 +503,20 @@ class PlaytestDecision(TimeStampedModel):
         project_id = self.round.build.project_id
         if self.evidence_run_id:
             if self.evidence_run.round_id != self.round_id or self.evidence_run.project_id != project_id:
-                raise ValidationError({"evidence_run": "La evidencia debe pertenecer a esta ronda y juego."})
+                raise ValidationError({"evidence_run": _("Evidence must belong to this round and game.")})
             if self.evidence_run.expires_at <= timezone.now():
-                raise ValidationError({"evidence_run": "La evidencia ya venció."})
+                raise ValidationError({"evidence_run": _("Evidence has expired.")})
             self.evidence_attached = True
         if self.follow_up_build_id and self.follow_up_build.project_id != project_id:
-            raise ValidationError({"follow_up_build": "La build debe pertenecer a este juego."})
+            raise ValidationError({"follow_up_build": _("The build must belong to this game.")})
         if self.follow_up_round_id:
             follow_up = self.follow_up_round
             if follow_up.build.project_id != project_id:
-                raise ValidationError({"follow_up_round": "La ronda debe pertenecer a este juego."})
+                raise ValidationError({"follow_up_round": _("The round must belong to this game.")})
             if follow_up.pk == self.round_id:
-                raise ValidationError({"follow_up_round": "Elige una ronda de seguimiento diferente."})
+                raise ValidationError({"follow_up_round": _("Choose a different follow-up round.")})
             if self.follow_up_build_id and follow_up.build_id != self.follow_up_build_id:
-                raise ValidationError({"follow_up_round": "La ronda no corresponde a la build seleccionada."})
+                raise ValidationError({"follow_up_round": _("The round does not match the selected build.")})
             self.follow_up_build = follow_up.build
 
     def save(self, *args, **kwargs):

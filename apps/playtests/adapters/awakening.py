@@ -6,7 +6,7 @@ from .awakening_reporting import RunSummary as RunSummary
 from .awakening_reporting import summarize_cohort as summarize_cohort
 from .state import StreamFold
 
-SUMMARY_VERSION = "awakening-1:1"
+SUMMARY_VERSION = "awakening-1:2"
 
 
 def validate_batch(value):

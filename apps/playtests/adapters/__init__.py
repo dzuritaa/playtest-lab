@@ -36,7 +36,7 @@ class Adapter:
     row_template: str = "playtests/adapters/generic/row.html"
     run_heading_template: str = "playtests/adapters/generic/heading.html"
     filter_fields: tuple[FilterField, ...] = ()
-    labels: tuple[str, ...] = ("Observación", "Detalle")
+    labels: tuple[str, ...] = ("Observation", "Detail")
 
     @property
     def implementation(self):

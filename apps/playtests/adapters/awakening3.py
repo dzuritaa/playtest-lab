@@ -8,17 +8,9 @@ from . import awakening
 from .awakening_reporting import RunSummary as BaseSummary
 from .awakening_reporting import summarize_cohort as base_cohort
 
-SUMMARY_VERSION = "awakening-3:1"
-RESPONSES = {"counter": "Obstruidas", "scatter": "Dispersadas", "silence": "Silenciadas", "ignored": "Ignoradas"}
-THREATS = {"investigation": "Investigación", "raid": "Redada", "occult": "Amenaza oculta"}
-REASONS = {
-    "awakened": "Victoria",
-    "world_awareness": "Awareness",
-    "deadline": "Plazo",
-    "conceded": "Cierre voluntario",
-    "explicit_abandon": "Abandono explícito",
-    "replaced_by_new_run": "Reemplazada por otra partida",
-}
+SUMMARY_VERSION = "awakening-3:2"
+RESPONSES = ("counter", "scatter", "silence", "ignored")
+THREATS = ("investigation", "raid", "occult")
 
 
 def validate_batch(value, extra_responses=()):
@@ -76,12 +68,11 @@ def threat_rows(spawned, resolved):
     return [
         {
             "kind": kind,
-            "label": label,
             "spawned": spawned[kind],
             "resolved": sum(resolved[kind, response] for response in RESPONSES),
             **{response: resolved[kind, response] for response in RESPONSES},
         }
-        for kind, label in THREATS.items()
+        for kind in THREATS
     ]
 
 
@@ -122,7 +113,6 @@ class RunSummary(BaseSummary):
             awareness_curve=self.snapshots,
             awareness_points=curve_points(self.snapshots),
             speed_changes=self.speeds,
-            reason_label=REASONS.get(self.reason, "Sin final confirmado"),
         )
         return result
 
@@ -154,8 +144,6 @@ def summarize_cohort(reports):
         speed_changes=[
             {"previous": before, "new": after, "count": count} for (before, after), count in sorted(speeds.items())
         ],
-        reasons=[
-            {"label": REASONS.get(reason, "Sin final confirmado"), "count": count} for reason, count in reasons.items()
-        ],
+        reasons=[{"id": reason, "count": count} for reason, count in reasons.items()],
     )
     return result
