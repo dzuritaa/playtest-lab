@@ -37,5 +37,5 @@ class Command(BaseCommand):
         else:
             self.stdout.write(json.dumps(result, cls=DjangoJSONEncoder, sort_keys=True))
         retention = result["retention"]
-        if options["check"] and (retention["problems"] or retention["last_failure_codes"]):
+        if options["check"] and retention["problems"]:
             raise CommandError(_("playtest_retention_not_ready; dry-run and execute the bounded purge."))

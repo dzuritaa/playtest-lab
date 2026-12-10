@@ -25,6 +25,7 @@ from .contract import LIMITS, compact
 from .errors import ContractViolation
 from .ingestion import load_batch, receive_batch
 from .models import PlaytestBudget, PlaytestEvent, PlaytestRun, PlaytestRunState
+from .policy import limits
 from .replay import replay, replay_run, stored_items
 from .summaries import pending_rebuild, rebuild
 from .tests import LabFixture, create_build
@@ -362,7 +363,7 @@ class LongRunBenchmarkTests(IncrementalTestCase):
             response = self.client.get(reverse("playtests:run", args=[self.lab.pk, round_.pk, run.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "first 32 of 19997 observations shown")
-        self.assertEqual(len(response.context["events"]), LIMITS["page_size"])
+        self.assertEqual(len(response.context["events"]), limits()["page_size"])
         self.assertLess(len(response.content), 100000)
         self.assertTrue(
             all(

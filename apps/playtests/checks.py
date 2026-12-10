@@ -6,7 +6,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError, ProgrammingError
 from django.utils import timezone
 
-from .adapters import load_adapters, validate_adapters
+from .adapters import load_adapters, validate_adapters, validate_registry_apps
 from .origins import valid_origin
 from .policy import ingestion_policy_check
 
@@ -85,6 +85,7 @@ def check_open_round_origins(app_configs, databases=None, **kwargs):
 @register()
 def check_adapter_registries(app_configs, **kwargs):
     try:
+        validate_registry_apps(getattr(settings, "PLAYTESTS_ADAPTER_REGISTRIES", []))
         validate_adapters(load_adapters(getattr(settings, "PLAYTESTS_ADAPTER_REGISTRIES", [])))
     except Exception as exc:  # Trusted plug-ins must fail as E011, including import/template errors.
         return [Error(f"Invalid adapter registries: {exc}", id="playtests.E011")]

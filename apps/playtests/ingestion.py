@@ -21,10 +21,12 @@ from .collection import collection_error
 from .comments import redact
 from .contract import InvalidJSON, compact, depth, validate_bytes
 from .contract_limits import LIMITS
+from .erasure_keys import tester_erasure_hash
 from .errors import ContractViolation, IngestionError
 from .models import (
     PlaytestBudget,
     PlaytestComment,
+    PlaytestErasure,
     PlaytestEvent,
     PlaytestProject,
     PlaytestReceipt,
@@ -93,6 +95,13 @@ def check_collection(round_, project, now, origin):
     error = collection_error(round_, project=project, now=now)
     if error:
         raise error
+
+
+def check_erasure(round_, batch, now):
+    if PlaytestErasure.objects.filter(
+        round_id=round_.pk, tester_hash=tester_erasure_hash(round_.pk, batch["tester_id"]), expires_at__gt=now
+    ).exists():
+        raise IngestionError("tester_erased", 410)
 
 
 def check_identity(round_, batch):
@@ -355,15 +364,11 @@ class Accepted:
 
 def receive_batch(batch, *, origin=None) -> Accepted:
     """Commit events, comment, derived summary and receipt as one unit, or nothing."""
-    configured = limits()
     initial = (
         PlaytestRound.objects.filter(collection_id=batch["collection_id"]).values("pk", "build__project_id").first()
     )
     if initial is None:
         raise IngestionError("collection_unavailable", 404)
-    # Projects get their budget row on creation; this covers older rows, committed on its own
-    # so concurrent first batches never wait on the insert inside their transactions.
-    PlaytestBudget.objects.get_or_create(project_id=initial["build__project_id"])
     with transaction.atomic():
         share_lock(PlaytestProject, initial["build__project_id"])
         share_lock(PlaytestRound, initial["pk"])
@@ -376,6 +381,9 @@ def receive_batch(batch, *, origin=None) -> Accepted:
         if descriptor(round_.build.adapter).status == "retired":
             raise IngestionError("unsupported_version", 422)
         check_identity(round_, batch)
+        check_erasure(round_, batch, now)
+        configured = limits(project)
+        PlaytestBudget.objects.get_or_create(project=project)
         batch_hash = digest(batch)
         # The run lock serializes every batch of this run, including retries of this batch.
         run = locked_run(project, batch["run_id"])

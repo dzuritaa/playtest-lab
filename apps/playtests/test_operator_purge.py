@@ -198,14 +198,14 @@ class OperatorPurgeTests(LabFixture):
             "--run",
             str(self.run.pk),
             "--reason",
-            "player_request",
+            "fabricated_data",
             "--operator",
             "operator",
             "--apply",
             stdout=output,
         )
         self.assertEqual(json.loads(output.getvalue())["deleted_runs"], 1)
-        self.assertEqual(PlaytestOperatorPurge.objects.get().reason, "player_request")
+        self.assertEqual(PlaytestOperatorPurge.objects.get().reason, "fabricated_data")
 
     def test_tester_purge_writes_hash_only_erasure_ledger_and_survives_simulated_restore(self):
         tester_uuid = uuid.UUID(self.body["tester_id"])
@@ -238,6 +238,7 @@ class OperatorPurgeTests(LabFixture):
             call_command("playtest_erasures", "apply", "--input", str(ledger_path), "--dry-run", stdout=dry_out)
             dry = json.loads(dry_out.getvalue())
             self.assertEqual((dry["mode"], dry["would_import_entries"], dry["would_delete_runs"]), ("dry_run", 1, 1))
+            self.assertEqual(dry["active_entries"], 1)
             self.assertFalse(PlaytestErasure.objects.exists())
             self.assertTrue(PlaytestRun.objects.filter(pk=restored_run.pk).exists())
 
@@ -257,10 +258,13 @@ class OperatorPurgeTests(LabFixture):
         operator_purge(reason="player_request", tester_id=tester_uuid, operator=self.operator, apply=True)
         entry = PlaytestErasure.objects.get()
 
-        # Re-insert an unexpired run for the erased tester (e.g. restored row or late re-upload).
+        # Simulate restoring telemetry before re-importing the separately retained ledger.
+        entry.delete()
         reinserted = receive_batch(
             {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
         ).receipt.run
+        entry.pk = None
+        entry.save()
         self.assertGreater(reinserted.expires_at, timezone.now())
 
         # Scheduled purge deletes the unexpired erased run without touching unrelated runs.

@@ -136,3 +136,149 @@ class RetentionConcurrencyTests(TransactionTestCase):
             caller = pool.submit(try_reconcile)
             caller.result(timeout=15)
             holder.result(timeout=15)
+
+    def test_tester_erasure_removes_new_run_committed_while_deletion_waits(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from . import ingestion, retention
+        from .contract import compact
+        from .models import PlaytestErasure, PlaytestTester
+
+        operator = get_user_model().objects.create_superuser(username="erasure-race", password="x")
+        receive_batch(self.body)
+        body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
+        folding, deleting = Event(), Event()
+        original_fold, original_purge = ingestion.fold_events, retention._purge_group
+
+        def hold_fold(*args, **kwargs):
+            folding.set()
+            self.assertTrue(deleting.wait(timeout=10))
+            return original_fold(*args, **kwargs)
+
+        def announce_delete(*args, **kwargs):
+            deleting.set()
+            return original_purge(*args, **kwargs)
+
+        def upload():
+            return (
+                Client().post("/api/playtests/v1/batches/", compact(body), content_type="application/json").status_code
+            )
+
+        def erase():
+            self.assertTrue(folding.wait(timeout=10))
+            return retention.operator_purge(
+                reason="player_request", tester_id=body["tester_id"], operator=operator, apply=True, batch_size=1
+            )
+
+        with (
+            patch.object(ingestion, "fold_events", side_effect=hold_fold),
+            patch.object(retention, "_purge_group", side_effect=announce_delete),
+        ):
+            result = self.race([upload, erase])
+        self.assertEqual((result[0], result[1]["deleted_runs"]), (201, 2))
+        self.assertFalse(PlaytestRun.objects.exists())
+        self.assertFalse(PlaytestTester.objects.exists())
+        self.assertTrue(PlaytestErasure.objects.exists())
+        self.assertEqual(PlaytestBudget.objects.get(project=self.lab).retained_bytes, 0)
+
+    def test_tester_erasure_between_admission_and_transaction_is_terminal_over_http(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from . import receiver, retention
+        from .contract import compact
+        from .models import PlaytestTester
+
+        operator = get_user_model().objects.create_superuser(username="erasure-admission", password="x")
+        receive_batch(self.body)
+        body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}
+        admitted, erased = Event(), Event()
+        original_rate = receiver.consume_rate
+
+        def hold_rate(*args, **kwargs):
+            if args[0].startswith("project:"):
+                admitted.set()
+                self.assertTrue(erased.wait(timeout=10))
+            return original_rate(*args, **kwargs)
+
+        def upload():
+            response = Client().post("/api/playtests/v1/batches/", compact(body), content_type="application/json")
+            return response.status_code, response.json()
+
+        def erase():
+            self.assertTrue(admitted.wait(timeout=10))
+            try:
+                return retention.operator_purge(
+                    reason="player_request", tester_id=body["tester_id"], operator=operator, apply=True
+                )
+            finally:
+                erased.set()
+
+        with patch.object(receiver, "consume_rate", side_effect=hold_rate):
+            result = self.race([upload, erase])
+        self.assertEqual(result[0], (410, {"error": "tester_erased"}))
+        self.assertFalse(PlaytestRun.objects.exists())
+        self.assertFalse(PlaytestTester.objects.exists())
+        self.assertEqual(PlaytestBudget.objects.get(project=self.lab).retained_bytes, 0)
+
+    def test_imported_erasure_waits_for_in_flight_http_upload_before_discovery(self):
+        from django.test import Client
+
+        from . import ingestion, retention
+        from .contract import compact
+        from .models import PlaytestTester
+
+        folding, importing = Event(), Event()
+        original_fold, original_upsert = ingestion.fold_events, retention._upsert_erasure
+        now = timezone.now()
+        payload = {
+            "format": retention.ERASURE_EXPORT_FORMAT,
+            "version": retention.ERASURE_EXPORT_VERSION,
+            "entries": [
+                {
+                    "round_id": self.body["round_id"],
+                    "tester_hash": retention.tester_erasure_hash(self.body["round_id"], self.body["tester_id"]),
+                    "reason": "player_request",
+                    "created_at": now.isoformat(),
+                    "expires_at": retention.retention_expiry(now).isoformat(),
+                }
+            ],
+        }
+
+        def hold_fold(*args, **kwargs):
+            folding.set()
+            self.assertTrue(importing.wait(timeout=10))
+            return original_fold(*args, **kwargs)
+
+        def announce_import(*args, **kwargs):
+            importing.set()
+            return original_upsert(*args, **kwargs)
+
+        def upload():
+            return (
+                Client()
+                .post("/api/playtests/v1/batches/", compact(self.body), content_type="application/json")
+                .status_code
+            )
+
+        def erase():
+            self.assertTrue(folding.wait(timeout=10))
+            with CaptureQueriesContext(connections["default"]) as queries:
+                result = retention.apply_erasures(payload=payload)
+            sql = [query["sql"] for query in queries]
+            lock = next(i for i, query in enumerate(sql) if "FOR UPDATE" in query)
+            ledger_write = next(
+                i for i, query in enumerate(sql) if query.startswith('INSERT INTO "playtests_playtesterasure"')
+            )
+            self.assertLess(lock, ledger_write)
+            return result
+
+        with (
+            patch.object(ingestion, "fold_events", side_effect=hold_fold),
+            patch.object(retention, "_upsert_erasure", side_effect=announce_import),
+        ):
+            result = self.race([upload, erase])
+        self.assertEqual((result[0], result[1]["deleted_runs"], result[1]["remaining_runs"]), (201, 1, 0))
+        self.assertFalse(PlaytestRun.objects.exists())
+        self.assertFalse(PlaytestTester.objects.exists())

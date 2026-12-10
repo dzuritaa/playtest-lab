@@ -206,6 +206,79 @@ class ExternalRegistryTests(LabFixture):
         with override_settings(TEMPLATES=templates, PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
             self.assertEqual(check_adapter_registries(None), [])
 
+    def test_summary_version_collisions_across_external_modules_fail_e011(self):
+        from types import ModuleType
+
+        from .adapters import validate_adapters
+
+        configure_registries([str(self.path)])
+        original = descriptor("external-1")
+        other_module = ModuleType("external_second")
+        for name in ("SUMMARY_VERSION", "validate_batch", "validate_stream", "RunSummary", "summarize_cohort"):
+            setattr(other_module, name, getattr(original.implementation, name))
+        candidates = {**ADAPTERS, "external-2": replace(original, name="external-2", module=other_module)}
+        with patch("apps.playtests.checks.load_adapters", return_value=candidates):
+            errors = check_adapter_registries(None)
+            self.assertEqual(errors[0].id, "playtests.E011")
+            self.assertIn("shared by different adapter modules", errors[0].msg)
+        # Two adapter IDs legitimately share the very same implementation module.
+        shared = {"first": original, "second": replace(original, name="external-2")}
+        validate_adapters(shared)
+
+    def test_registry_declares_app_templates_and_spanish_catalog_without_settings_edits(self):
+        import polib
+
+        app = self.root / "external_assets"
+        app.mkdir()
+        (app / "__init__.py").write_text("")
+        templates = app / "templates"
+        templates.mkdir()
+        (templates / "external.html").write_text('{% load i18n %}{% translate "External greeting" %}')
+        locale = app / "locale/es/LC_MESSAGES"
+        locale.mkdir(parents=True)
+        po = polib.POFile()
+        po.metadata = {"Language": "es", "Content-Type": "text/plain; charset=UTF-8"}
+        po.append(polib.POEntry(msgid="External greeting", msgstr="Saludo externo"))
+        po.save_as_mofile(str(locale / "django.mo"))
+        self.catalog["django_app"] = "external_assets"
+        self.catalog["adapters"]["external-1"]["templates"] = {"run_template": "external.html"}
+        self.path.write_text(json.dumps(self.catalog))
+        for source in (str(self.path), "external_game"):
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import django; django.setup(); "
+                    "from django.conf import settings; "
+                    "from django.template.loader import render_to_string; "
+                    "from django.utils.translation import override; "
+                    "from apps.playtests.checks import check_adapter_registries; "
+                    "assert not check_adapter_registries(None), check_adapter_registries(None); "
+                    "assert 'external_assets' in settings.INSTALLED_APPS; "
+                    "context = override('es'); context.__enter__(); "
+                    "assert render_to_string('external.html') == 'Saludo externo'; print('app-assets-ok')",
+                ],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "DJANGO_DEBUG": "true",
+                    "PYTHONPATH": os.pathsep.join([str(self.root), str(REPO)]),
+                    "PLAYTESTS_ADAPTER_REGISTRIES": json.dumps([source]),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("app-assets-ok", result.stdout)
+        invalid: Any
+        for invalid in ("missing_external_app", [], ""):
+            self.catalog["django_app"] = invalid
+            self.path.write_text(json.dumps(self.catalog))
+            with self.subTest(invalid=invalid), override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[str(self.path)]):
+                self.assertEqual(check_adapter_registries(None)[0].id, "playtests.E011")
+
     def test_broken_adapter_resources_fail_checks_and_startup(self):
         original = deepcopy(self.catalog)
         changes: tuple[dict[str, Any], ...] = (

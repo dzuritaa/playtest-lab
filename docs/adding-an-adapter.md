@@ -52,7 +52,7 @@ Install your Python adapter package in the server environment (or add its direct
 PLAYTESTS_ADAPTER_REGISTRIES = ["/opt/games/mygame/registry.json", "other_game.registry"]
 ```
 
-A registry module exports `REGISTRY_PATH = "registry.json"`, relative to that module's directory. A JSON registry contains `{"envelope_version": "1.0", "adapters": {...}}` using the entry format above. Schema and fixture paths resolve relative to its JSON file. The adapter `module` must be importable. Registries merge with the built-in catalog; duplicate IDs, including duplicates between external registries, fail loading and produce system check `playtests.E011`. These are trusted operator resources and may load Python code; request payloads never select module paths. Restart workers after changing registries.
+A registry module exports `REGISTRY_PATH = "registry.json"`, relative to that module's directory. A JSON registry contains `{"envelope_version": "1.0", "django_app": "mygame.apps.MyGameConfig", "adapters": {...}}` (`django_app` is optional) using the entry format above. Schema and fixture paths resolve relative to its JSON file. The adapter `module` must be importable. Registries merge with the built-in catalog; duplicate IDs, including duplicates between external registries, fail loading and produce system check `playtests.E011`. These are trusted operator resources and may load Python code; request payloads never select module paths. Restart workers after changing registries.
 
 The standalone tools require no Django setup. Pass each external registry explicitly with repeatable `--registry` options, using the same list as the server:
 
@@ -62,7 +62,7 @@ PYTHONPATH=/opt/games uv run python scripts/i18n.py --registry /opt/games/mygame
 PYTHONPATH=/opt/games uv run python scripts/i18n.py --registry /opt/games/mygame/registry.json check
 ```
 
-Extraction includes registry metadata and Python/HTML translation strings beneath each external registry directory. If the package ships templates, add its Django app to `INSTALLED_APPS`, just as the server installs `adapters_builtin`. With `APP_DIRS=True`, place templates under `<package>/templates/<package>/` and use that namespace in registry template paths. A plain adapter can use the core generic templates without being a Django app.
+Extraction includes registry metadata and Python/HTML translation strings beneath each external registry directory. If the package ships templates or translations, declare its app module or AppConfig path in the registry-level `django_app`. Settings add it to `INSTALLED_APPS` and its existing `<app>/locale/` directory to `LOCALE_PATHS` from `PLAYTESTS_ADAPTER_REGISTRIES`, without editing settings. Built-in games declare `django_app: adapters_builtin` through the same mechanism. E011 rejects invalid or missing app/locale resources; restart workers after changes. With `APP_DIRS=True`, place templates under `<package>/templates/<package>/` and use that namespace in registry template paths. A plain adapter can use the core generic templates without being a Django app.
 
 `manage.py check` and WSGI startup eagerly import every registered module, check its required Protocol attributes and summary fold, require non-empty rulesets, compile its Draft 2020-12 schema, read its fixture manifest, import and combine its template libraries, and resolve all five declared templates. Failures produce `playtests.E011`; WSGI refuses startup with `ImproperlyConfigured`. Run the offline fixture self-test as well: startup resource validation does not replace behavioral fixture checks.
 
@@ -88,7 +88,7 @@ Export `ruleset_of(event) -> str | None` when events carry an observed ruleset. 
 
 The default is **no event-level pinning** when the hook is absent. The executable starter uses this default because `ping` contains no ruleset. The build must still declare one of the registry entry's permitted `rulesets`. Awakening and Lane Heroes expose the hook for their start/capture events; inherited adapter modules must re-export it.
 
-Keep stable IDs in persisted summaries and resolve translated labels during rendering. Bump `SUMMARY_VERSION` whenever the summary shape or semantics change. Run `rebuild_playtest_summaries --apply` to refresh summaries, `has_gaps` and resumable state together.
+Keep stable IDs in persisted summaries and resolve translated labels during rendering. Bump `SUMMARY_VERSION` whenever the summary shape or semantics change. Versions must be unique across different implementation modules; E011 rejects collisions, including between external adapters. Use a module-qualified value such as `mygame-1:2`. Adapter IDs sharing the exact same module may share its version (as `awakening-1`/`awakening-2` do). This keeps rebuild selection indexed and join-free. Run `rebuild_playtest_summaries --apply` to refresh summaries, `has_gaps` and resumable state together.
 
 ### Optional incremental interface
 
@@ -118,7 +118,7 @@ TEMPLATE_LIBRARY = "mygame.tags"
 
 Templates load every registered adapter's filters with `{% load adapter_tags %}`. Names are automatically prefixed with the library module path, replacing dots with double underscores: a local `label` filter in `mygame.tags` becomes `mygame__tags__label`. Tags use the same namespace. Local names from different libraries never overwrite each other or Django's unprefixed filters. Reusing a library across adapter versions registers it once; ambiguous prefixed names raise `ImproperlyConfigured`. An adapter shipped in its own Django app may instead keep a regular `templatetags/` package in that app.
 
-`scripts/i18n.py` extracts registry labels, filter labels and choice labels directly. No registration in `forms.py` is needed. Wrap English template text in Django translation tags and Python UI text in gettext. Add Spanish translations for newly extracted messages to `locale/es/LC_MESSAGES/django.po`, then compile and check.
+`scripts/i18n.py` extracts registry labels, filter labels and choice labels directly. No registration in `forms.py` is needed. Wrap English template text in Django translation tags and Python UI text in gettext. Built-in/core messages use `locale/es/LC_MESSAGES/django.po`. External packages keep their Spanish `.po`/compiled `.mo` catalogs in their own declared Django app at `<app>/locale/es/LC_MESSAGES/django.*`; compile them when packaging. Django merges installed-app catalogs and the discovered locale paths at runtime. The repository i18n check covers the core catalog; run external extraction and your package catalog checks separately.
 
 ## Verification
 

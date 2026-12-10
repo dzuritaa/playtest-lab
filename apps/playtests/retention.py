@@ -12,7 +12,6 @@ import calendar
 from collections import defaultdict
 from datetime import timedelta
 from datetime import timezone as datetime_timezone
-import hashlib
 import logging
 import re
 from time import monotonic
@@ -28,6 +27,7 @@ from django.utils.translation import gettext as _
 from apps.core.models import MaintenanceHeartbeat
 
 from .contract_limits import LIMITS
+from .erasure_keys import tester_erasure_hash
 from .models import (
     PlaytestBudget,
     PlaytestComment,
@@ -75,14 +75,15 @@ def retention_expiry(value):
     return value.replace(year=year, month=month, day=min(value.day, calendar.monthrange(year, month)[1]))
 
 
-def tester_erasure_hash(round_id, tester_id):
-    """Stable SHA-256 hex digest of ``round_id:tester_uuid`` (122-bit random UUIDs, no pepper)."""
-    canonical_round = str(uuid.UUID(str(round_id)))
-    canonical_tester = str(uuid.UUID(str(tester_id)))
-    return hashlib.sha256(f"{canonical_round}:{canonical_tester}".encode("ascii")).hexdigest()
-
-
+@transaction.atomic
 def _upsert_erasure(round_id, tester_hash, reason, created_at, expires_at):
+    # Restore imports must wait for admitted uploads too, before publishing the
+    # ledger entry and selecting matching runs. Operator purge already owns this lock.
+    list(
+        PlaytestProject.objects.select_for_update(of=("self",))
+        .filter(builds__rounds__pk=round_id)
+        .values_list("pk", flat=True)
+    )
     existing = PlaytestErasure.objects.filter(round_id=round_id, tester_hash=tester_hash).first()
     if existing is None:
         PlaytestErasure.objects.create(
@@ -99,39 +100,28 @@ def _upsert_erasure(round_id, tester_hash, reason, created_at, expires_at):
     return False
 
 
-def _active_erasure_map(now):
-    by_round: defaultdict[uuid.UUID, set[str]] = defaultdict(set)
-    for round_id, tester_hash in PlaytestErasure.objects.filter(expires_at__gt=now).values_list(
-        "round_id", "tester_hash"
-    ):
-        by_round[round_id].add(tester_hash)
-    return dict(by_round)
+def _matching_erased_testers(now, pending=None):
+    # Join both round and digest so the planner can start at the small active
+    # ledger and seek testers through playtest_tester_erasure (no correlated scan).
+    active = PlaytestTester.objects.filter(
+        round__erasures__tester_hash=F("erasure_hash"),
+        round__erasures__expires_at__gt=now,
+    ).values("pk")
+    if not pending:
+        return active
+    match = Q(pk__in=active)
+    for round_id, hashes in pending.items():
+        match |= Q(round_id=round_id, erasure_hash__in=hashes)
+    return PlaytestTester.objects.filter(match).values("pk")
 
 
-def _matching_erased_testers(erased_by_round):
-    if not erased_by_round:
-        return []
-    matched = []
-    rows = (
-        PlaytestTester.objects.filter(round_id__in=erased_by_round.keys())
-        .values_list("pk", "round_id", "client_id")
-        .iterator(chunk_size=500)
-    )
-    for tester_pk, round_id, client_id in rows:
-        if tester_erasure_hash(round_id, client_id) in erased_by_round[round_id]:
-            matched.append(tester_pk)
-    return matched
+def _erased_runs(now, pending=None):
+    return PlaytestRun.objects.filter(tester_id__in=_matching_erased_testers(now, pending).values("pk"))
 
 
-def _erased_run_pairs(erased_by_round, *, exclude_projects=(), after_pk=0, limit=None):
-    tester_pks = _matching_erased_testers(erased_by_round)
-    if not tester_pks:
-        return []
-    query = PlaytestRun.objects.filter(tester_id__in=tester_pks, pk__gt=after_pk)
-    if exclude_projects:
-        query = query.exclude(project_id__in=exclude_projects)
-    query = query.order_by("pk").values_list("project_id", "pk")
-    return list(query[:limit] if limit is not None else query)
+def _erased_run_pairs(now, *, pending=None, exclude_projects=(), after_pk=0, limit):
+    query = _erased_runs(now, pending).filter(pk__gt=after_pk).exclude(project_id__in=exclude_projects)
+    return list(query.order_by("pk").values_list("project_id", "pk")[:limit])
 
 
 def validate_limits(limit, batch_size, time_budget):
@@ -325,11 +315,10 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
                         result["deleted_" + name] += counts[name]
                     result["released_bytes"] += counts["bytes"]
     # Re-apply active erasure ledger entries so restored or re-uploaded runs of erased testers are removed.
-    erased_by_round = _active_erasure_map(now)
     erasure_cursor = 0
-    while erased_by_round and purged < limit and "time_budget_reached" not in result["failure_codes"]:
+    while purged < limit and "time_budget_reached" not in result["failure_codes"]:
         pairs = _erased_run_pairs(
-            erased_by_round,
+            now,
             exclude_projects=failed_projects,
             after_pk=erasure_cursor,
             limit=limit - purged,
@@ -381,7 +370,7 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
                 logger.warning("playtest_purge_orphan_cleanup_failed type=%s", type(exc).__name__)
                 result["failure_codes"].append("orphan_cleanup_failed")
     result["expired_remaining"] = PlaytestRun.objects.filter(expires_at__lte=now).count()
-    result["erasure_runs_remaining"] = len(_erased_run_pairs(erased_by_round)) if erased_by_round else 0
+    result["erasure_runs_remaining"] = _erased_runs(now).count()
     result["orphan_testers_remaining"] = PlaytestTester.objects.filter(runs__isnull=True).count()
     if apply:
         for model, field, cutoff, label in (
@@ -523,26 +512,21 @@ def apply_erasures(*, payload=None, apply=True, batch_size=10, now=None):
                     item["expires_at"],
                 )
             imported_entries += 1
-    active_map = _active_erasure_map(now)
-    combined: defaultdict[uuid.UUID, set[str]] = defaultdict(set)
-    for round_id, hashes in active_map.items():
-        combined[round_id].update(hashes)
-    for round_id, hashes in pending_map.items():
-        combined[round_id].update(hashes)
-    erased_by_round = dict(combined)
-    pairs = _erased_run_pairs(erased_by_round)
-    by_project: defaultdict[object, list[int]] = defaultdict(list)
-    for project_id, run_id in pairs:
-        by_project[project_id].append(run_id)
+    pending = dict(pending_map) if not apply else None
+    active = PlaytestErasure.objects.filter(expires_at__gt=now)
+    pending_entries = 0
+    for round_id, hashes in (pending or {}).items():
+        pending_entries += len(hashes)
+        active = active.exclude(round_id=round_id, tester_hash__in=hashes)
     result = {
         "mode": "apply" if apply else "dry_run",
         "as_of": now.isoformat(),
         "imported_entries": imported_entries if apply else 0,
         "would_import_entries": imported_entries,
-        "active_entries": sum(len(hashes) for hashes in erased_by_round.values()),
+        "active_entries": active.count() + pending_entries,
         "skipped_expired": skipped_expired,
         "skipped_unknown_rounds": skipped_unknown_rounds,
-        "selected_runs": len(pairs),
+        "selected_runs": 0,
         "would_delete_runs": 0,
         "would_release_bytes": 0,
         **{"deleted_" + name: 0 for name in ("runs", "events", "sessions", "receipts", "comments", "testers")},
@@ -550,39 +534,53 @@ def apply_erasures(*, payload=None, apply=True, batch_size=10, now=None):
         "failed_batches": 0,
         "failure_codes": [],
     }
-    for project_id, ids in by_project.items():
-        for start in range(0, len(ids), batch_size):
+    cursor = 0
+    failed_projects: set[object] = set()
+    while True:
+        pairs = _erased_run_pairs(
+            now, pending=pending, after_pk=cursor, limit=batch_size, exclude_projects=failed_projects
+        )
+        if not pairs:
+            break
+        cursor = pairs[-1][1]
+        by_project: defaultdict[object, list[int]] = defaultdict(list)
+        for project_id, run_id in pairs:
+            by_project[project_id].append(run_id)
+        for project_id, ids in by_project.items():
+            result["selected_runs"] += len(ids)
             try:
-                counts = _purge_group(project_id, ids[start : start + batch_size], now, apply, expired_only=False)
+                counts = _purge_group(project_id, ids, now, apply, expired_only=False)
             except Exception as exc:
                 logger.warning("playtest_erasure_apply_failed type=%s", type(exc).__name__)
+                failed_projects.add(project_id)
                 result["failed_batches"] += 1
                 result["failure_codes"].append(
                     "accounting_mismatch" if isinstance(exc, AccountingMismatch) else "erasure_apply_failed"
                 )
-                break
+                continue
             result["would_delete_runs"] += counts["runs"]
             result["would_release_bytes"] += counts["bytes"]
             if apply:
                 for name in ("runs", "events", "sessions", "receipts", "comments", "testers"):
                     result["deleted_" + name] += counts[name]
                 result["released_bytes"] += counts["bytes"]
-    if apply and erased_by_round:
-        matched_testers = _matching_erased_testers(erased_by_round)
-        if matched_testers:
-            orphan_projects = list(
-                PlaytestTester.objects.filter(pk__in=matched_testers, runs__isnull=True)
-                .values_list("round__build__project_id", flat=True)
-                .distinct()
-            )
-            for project_id in orphan_projects:
-                try:
-                    result["deleted_testers"] += _purge_group(project_id, [], now, True, expired_only=False)["testers"]
-                except Exception as exc:
-                    logger.warning("playtest_erasure_orphan_cleanup_failed type=%s", type(exc).__name__)
-                    result["failure_codes"].append("orphan_cleanup_failed")
+    if apply:
+        # Iterator streams project IDs; matching testers and remaining runs stay in SQL.
+        orphan_projects = (
+            _matching_erased_testers(now)
+            .filter(runs__isnull=True)
+            .order_by("round__build__project_id")
+            .values_list("round__build__project_id", flat=True)
+            .distinct()
+        )
+        for project_id in orphan_projects.iterator(chunk_size=100):
+            try:
+                result["deleted_testers"] += _purge_group(project_id, [], now, True, expired_only=False)["testers"]
+            except Exception as exc:
+                logger.warning("playtest_erasure_orphan_cleanup_failed type=%s", type(exc).__name__)
+                result["failure_codes"].append("orphan_cleanup_failed")
     result["failure_codes"] = sorted(set(result["failure_codes"]))
-    result["remaining_runs"] = len(_erased_run_pairs(erased_by_round)) if erased_by_round else 0
+    result["remaining_runs"] = _erased_runs(now, pending).count()
     result["complete"] = not result["failure_codes"] and (not apply or result["remaining_runs"] == 0)
     return result
 
@@ -646,6 +644,8 @@ def operator_purge(
     erasure ledger row, and its audit counter increment commit or roll back together,
     so committed deletions always match the audit totals even if a later group fails.
     """
+    if reason == "player_request" and tester_id is None:
+        raise PurgeRefused("player_request_requires_--tester")
     if reason not in PlaytestOperatorPurge.Reason.values:
         raise PurgeRefused("invalid_reason")
     if not 1 <= batch_size <= 100:
@@ -691,11 +691,13 @@ def operator_purge(
             round_id=round_.pk if round_ else members[0][0] if scope == PlaytestOperatorPurge.Scope.RUN else None,
         )
         result["audit_ids"].append(audit.pk)
-        for start in range(0, len(ids), batch_size):
+        while ids:
+            group = ids[:batch_size]
+            ids = ids[batch_size:]
             try:
                 counts = _purge_group(
                     project_id,
-                    ids[start : start + batch_size],
+                    group,
                     now,
                     True,
                     expired_only=False,
@@ -718,6 +720,12 @@ def operator_purge(
                 result["deleted_" + name] += counts[name]
             result["released_events"] += counts["events"]
             result["released_bytes"] += counts["bytes"]
+            if erasure is not None and not ids:
+                ids = list(
+                    PlaytestRun.objects.filter(project_id=project_id, tester__client_id=tester_id)
+                    .order_by("pk")
+                    .values_list("pk", flat=True)[:batch_size]
+                )
         PlaytestOperatorPurge.objects.filter(pk=audit.pk).update(completed_at=timezone.now())
     return result
 

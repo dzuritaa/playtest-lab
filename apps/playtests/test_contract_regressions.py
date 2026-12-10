@@ -155,7 +155,7 @@ class UnicodeOriginTests(LabFixture):
 
     def test_runtime_policy_limits_apply_before_admission(self):
         for override, status in (
-            ({"max_body_bytes": 20}, 413),
+            ({"max_body_bytes": 20, "max_event_bytes": 20}, 413),
             ({"max_events_per_batch": 2}, 422),
             ({"max_event_bytes": 1}, 413),
             ({"max_clock_ms": 1}, 422),
@@ -317,7 +317,7 @@ class BoundedReviewTests(LabFixture):
         with self.assertRaises(ValidationError):
             form.clean_evidence_run()
 
-    def test_cohort_cache_and_single_ungrouped_count(self):
+    def test_cohort_cache_and_bounded_ungrouped_scope_counts(self):
         from .test_architecture import ReviewScalingTests
 
         # Reuse the fixture builder without importing its TestCase into discovery twice.
@@ -329,8 +329,9 @@ class BoundedReviewTests(LabFixture):
             first = self.client.get(url)
         self.assertEqual(first.status_code, 200)
         counts = [q["sql"] for q in queries if "COUNT(" in q["sql"] and "playtests_playtestrun" in q["sql"]]
-        self.assertEqual(len(counts), 1)
-        self.assertNotIn("GROUP BY", counts[0])
+        # One listing count and one current-summary coverage count for the full capped scope.
+        self.assertEqual(len(counts), 2)
+        self.assertTrue(all("GROUP BY" not in sql for sql in counts))
         with patch("apps.playtests.review.cohort", side_effect=AssertionError("cohort should be cached")):
             second = self.client.get(url, {"page": 2}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="lab-round-content")
         self.assertEqual(second.status_code, 200)

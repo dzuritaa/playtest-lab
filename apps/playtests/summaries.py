@@ -21,24 +21,30 @@ from .adapters import ADAPTERS, descriptor, get_adapter
 from .contract_limits import LIMITS
 from .errors import ContractViolation
 from .models import PlaytestEvent, PlaytestProject, PlaytestRun
-from .reporting import summarize_for
 
 logger = logging.getLogger(__name__)
 SAFE_CODE = re.compile(r"^[a-z0-9_]{1,40}$")
 
 
 def current(run):
-    return bool(run.summary and run.summary_version == get_adapter(run.round.build.adapter).SUMMARY_VERSION)
+    return bool(
+        run.summary
+        and run.rebuild_failed_at is None
+        and run.summary_version == get_adapter(run.round.build.adapter).SUMMARY_VERSION
+    )
 
 
 def observed_summary(run):
     if current(run):
         return dict(run.summary)
-    # Missing/stale derived data is rebuilt by the bounded maintenance command.
-    # Return an explicitly unavailable neutral summary; never scan events on GET.
-    report = summarize_for(run.round.build.adapter, (), run.coverage)
-    report["summary_unavailable"] = True
-    return report
+    # An unavailable summary contains no invented gameplay observations.
+    return {"summary_unavailable": True, "coverage": run.coverage}
+
+
+def available_runs(runs, adapter):
+    return runs.filter(summary_version=descriptor(adapter).summary_version, rebuild_failed_at__isnull=True).exclude(
+        summary={}
+    )
 
 
 def up_to_date():
@@ -50,7 +56,7 @@ def up_to_date():
     adapter ``SUMMARY_VERSION`` bump automatically marks older runs pending.
     """
     versions = sorted({get_adapter(name).SUMMARY_VERSION for name in ADAPTERS})
-    return Q(summary_version__in=versions)
+    return Q(summary_version__in=versions, rebuild_failed_at__isnull=True)
 
 
 def failed_rebuild():

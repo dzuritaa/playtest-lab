@@ -4,7 +4,7 @@ from datetime import timedelta
 import uuid
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Now
@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.models import TimeStampedModel
 
 from .contract_limits import LIMITS
+from .erasure_keys import tester_erasure_hash
 from .origins import valid_origin
 from .permissions import is_active_user, is_operator
 
@@ -57,6 +58,12 @@ class PlaytestProject(ValidatedConfiguration):
         related_name="playtest_lab",
         verbose_name=_("game"),
     )
+    ingestion_limits = models.JSONField(
+        _("ingestion policy overrides"),
+        default=dict,
+        blank=True,
+        help_text=_("Optional JSON rate and budget overrides for this project; empty values use server policy."),
+    )
     is_enabled = models.BooleanField(_("enabled"), default=False)
     is_archived = models.BooleanField(_("archived"), default=False)
 
@@ -76,6 +83,12 @@ class PlaytestProject(ValidatedConfiguration):
 
     def clean(self):
         super().clean()
+        from .policy import limits
+
+        try:
+            limits(self)
+        except ImproperlyConfigured as exc:
+            raise ValidationError({"ingestion_limits": str(exc)}) from exc
         if self.is_enabled and self.is_archived:
             raise ValidationError({"is_enabled": _("Disable the project before archiving it.")})
         old = self.previous_values(["project_id"])
@@ -320,10 +333,18 @@ class PlaytestRound(ValidatedConfiguration):
 class PlaytestTester(models.Model):
     round = models.ForeignKey(PlaytestRound, on_delete=models.PROTECT, related_name="testers")
     client_id = models.UUIDField()
+    erasure_hash = models.CharField(max_length=64, editable=False)
+
+    def save(self, *args, **kwargs):
+        self.erasure_hash = tester_erasure_hash(self.round_id, self.client_id)
+        return super().save(*args, **kwargs)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["round", "client_id"], name="playtest_tester_per_round")]
-        indexes = [models.Index(fields=["client_id"], name="playtest_tester_client_id")]
+        indexes = [
+            models.Index(fields=["client_id"], name="playtest_tester_client_id"),
+            models.Index(fields=["round", "erasure_hash"], name="playtest_tester_erasure"),
+        ]
 
 
 class RunQuerySet(models.QuerySet):

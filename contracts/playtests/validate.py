@@ -79,6 +79,10 @@ def check_stream(adapter, key, batches):
 
 
 def self_test():
+    assert not any(
+        key.startswith(("requests_", "max_project_")) or key in {"page_size", "max_page_size", "cohort_limit"}
+        for key in LIMITS
+    ), "Server policy must not be published as wire ceilings"
     envelope = json.loads((ROOT / "v1/envelope.schema.json").read_text())
     assert envelope["properties"]["events"]["maxItems"] == LIMITS["max_events_per_batch"]
     assert envelope["properties"]["comment"]["properties"]["text"]["maxLength"] == LIMITS["max_comment_characters"]

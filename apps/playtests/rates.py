@@ -9,10 +9,10 @@ from .models import PlaytestRateWindow
 from .policy import limits
 
 
-def consume_rate(key, limit, *, burst=False, guaranteed=False, now=None):
+def consume_rate(key, limit, *, burst=False, guaranteed=False, now=None, capacity=None):
     """One bounded row per key, serialized across workers; denied calls don't extend it."""
     now = now or timezone.now()
-    capacity = limits()["requests_per_run_burst"]
+    capacity = limits()["requests_per_run_burst"] if capacity is None else capacity
     blocked = False
     retry = 60
     with transaction.atomic():

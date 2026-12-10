@@ -5,7 +5,7 @@ This directory holds the JSON Schema 2020-12 wire contracts, shared limits, adap
 ## Layout
 
 - [v1/envelope.schema.json](v1/envelope.schema.json) — shared transport envelope (`schema_version = "1.0"`, `$id: urn:playtest-lab:envelope:1.0`).
-- [v1/limits.json](v1/limits.json) — payload, batch, rate, quota, round-window, and retention constants shared by the validator, receiver, and models.
+- [v1/limits.json](v1/limits.json) — wire payload/batch/run ceilings, queue hints, round-window and retention constants shared by the validator, receiver and models. Server rate/budget/review defaults live separately in [policy_defaults.json](../../apps/playtests/policy_defaults.json); operator and project policy never changes schema ceilings.
 - [registry.json](registry.json) — core envelope metadata and the legacy default.
 - [adapters_builtin/registry.json](../../adapters_builtin/registry.json) — reference-game catalog mapping adapter IDs to schemas, fixtures, rulesets, lifecycle statuses, review templates, and filters. Built-in and external packages use the same registry loader.
 - [v1/](v1/), [awakening-2/](awakening-2/) through [awakening-6/](awakening-6/), [laneheroes-1/](laneheroes-1/) — per-adapter schemas referencing the shared envelope and their fixture corpora.

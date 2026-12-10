@@ -11,7 +11,7 @@ from django.utils.cache import patch_vary_headers
 from django.views.decorators.csrf import csrf_exempt
 
 from .errors import ContractViolation, IngestionError
-from .ingestion import check_budget, check_collection, check_identity, limits, load_batch, receive_batch
+from .ingestion import check_budget, check_collection, check_erasure, check_identity, limits, load_batch, receive_batch
 from .models import PlaytestRound
 from .operations import observe
 from .origins import valid_origin
@@ -99,6 +99,8 @@ def batches(request):
         # charging any tenant or shared window. receive_batch rechecks under lock.
         check_collection(round_, round_.build.project, timezone.now(), origin)
         check_identity(round_, batch)
+        check_erasure(round_, batch, timezone.now())
+        configured = limits(round_.build.project)
         check_budget(round_.build.project_id, configured, timezone.now(), batch=batch)
         project_id = round_.build.project_id
         admitted = True
@@ -109,7 +111,12 @@ def batches(request):
             guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
         )
         cleanup_rate_windows()
-        consume_rate(f"run:{project_id}:{batch['run_id']}", configured["requests_per_run_per_minute"], burst=True)
+        consume_rate(
+            f"run:{project_id}:{batch['run_id']}",
+            configured["requests_per_run_per_minute"],
+            burst=True,
+            capacity=configured["requests_per_run_burst"],
+        )
         accepted = receive_batch(batch, origin=origin)
         receipt, created = accepted.receipt, accepted.created
         accepted_events = receipt.accepted_events if created else 0

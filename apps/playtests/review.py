@@ -27,7 +27,7 @@ from .policy import limits
 from .privacy import private
 from .queries import lab_rounds, project_for
 from .reporting import cohort_for
-from .summaries import observed_summary
+from .summaries import available_runs, observed_summary
 
 logger = logging.getLogger(__name__)
 
@@ -84,11 +84,25 @@ def decorate(report, run):
 COHORT_CACHE_SECONDS = 30
 
 
-def filtered_runs(user, lab, round_, filters):
+def filter_scope(user, lab, round_, filters):
     runs = runs_for(user, lab, round_)
     if filters.get("tester"):
         get_object_or_404(round_.testers.all(), client_id=filters["tester"])
         runs = runs.filter(tester__client_id=filters["tester"])
+    return runs
+
+
+def summary_filter_exclusions(user, lab, round_, filters):
+    if not any(filters.get(field.name) for field in descriptor(round_.build.adapter).filter_fields):
+        return 0
+    scope = filter_scope(user, lab, round_, filters)
+    return scope.count() - available_runs(scope, round_.build.adapter).count()
+
+
+def filtered_runs(user, lab, round_, filters):
+    runs = filter_scope(user, lab, round_, filters)
+    if any(filters.get(field.name) for field in descriptor(round_.build.adapter).filter_fields):
+        runs = available_runs(runs, round_.build.adapter)
     for field in descriptor(round_.build.adapter).filter_fields:
         value = filters.get(field.name)
         if value:
@@ -104,10 +118,16 @@ def cohort(runs, adapter, *, total=None):
     limit = limits()["cohort_limit"]
     # Aggregation is an explicit bounded sample; pagination/exports still span all runs.
     reports = [decorate(observed_summary(run), run) for run in runs[:limit]]
-    summary = cohort_for(adapter, reports)
+    observations = [report for report in reports if not report.get("summary_unavailable")]
+    summary = cohort_for(adapter, observations)
     total = runs.count() if total is None else total
-    unavailable = sum(bool(report.get("summary_unavailable")) for report in reports)
+    unavailable = (
+        (len(reports) - len(observations)) if total == len(reports) else total - available_runs(runs, adapter).count()
+    )
     summary.update(
+        runs=len(reports),
+        testers=len({report["tester_id"] for report in reports}),
+        observed_runs=len(observations),
         summary_unavailable=unavailable,
         total_runs=total,
         truncated=total > limit,
@@ -216,6 +236,7 @@ def round_detail(request, project_id, round_id):
     if summary is None:
         summary = cohort(runs, round_.build.adapter, total=page.paginator.count)
         cache.set(key, summary, COHORT_CACHE_SECONDS)
+    excluded = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
     page.object_list = [decorate(observed_summary(run), run) for run in page.object_list]
     notes = page_of(
         PlaytestDecision.objects.filter(round=round_).select_related(
@@ -231,6 +252,7 @@ def round_detail(request, project_id, round_id):
         "round": round_,
         "adapter": descriptor(round_.build.adapter),
         "summary": summary,
+        "summary_filter_exclusions": excluded,
         "runs": page,
         "filter_form": form,
         "tester_filter": form.cleaned_data.get("tester"),
@@ -308,6 +330,7 @@ def round_export(request, project_id, round_id):
     last_pk = runs.aggregate(last=Max("pk"))["last"]
     runs = runs.filter(pk__lte=last_pk) if last_pk is not None else runs.none()
     summary = cohort(runs, round_.build.adapter)
+    summary["summary_filter_exclusions"] = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
     reports = (decorate(observed_summary(run), run) for run in runs.iterator(chunk_size=100))
     metadata = {
         "report_version": "1.0",

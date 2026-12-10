@@ -45,7 +45,7 @@ class RebuildLifecycleTests(IncrementalTestCase):
         return run
 
     def test_failing_runs_before_healthy_ones_cannot_starve_scheduled_passes(self):
-        # Reproduces the round-4 starvation: the scheduled loop repeats the same call from pk 0.
+        # Scheduled scans restart at pk 0; failed runs must not starve later candidates.
         failing = [self.stale_run(broken=True) for _ in range(4)]
         healthy = [self.stale_run() for _ in range(3)]
         rebuilt = 0

@@ -342,13 +342,22 @@ class ReceiverTests(LabFixture):
 
     def test_global_rate_excludes_invalid_json_and_project_rate_counts_retries(self):
         # The global ceiling must stay above the per-project one.
-        limits = {"requests_global_per_minute": 2, "requests_per_project_per_minute": 1}
+        limits = {
+            "requests_global_per_minute": 2,
+            "requests_reserved_per_project_per_minute": 1,
+            "requests_per_project_per_minute": 1,
+        }
         with self.settings(PLAYTESTS_INGESTION_LIMITS=limits):
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
             self.assertEqual(self.post().status_code, 201)
         PlaytestRateWindow.objects.all().delete()
-        with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_per_project_per_minute": 1}):
+        with self.settings(
+            PLAYTESTS_INGESTION_LIMITS={
+                "requests_reserved_per_project_per_minute": 1,
+                "requests_per_project_per_minute": 1,
+            }
+        ):
             self.assertEqual(self.post().status_code, 200)
             self.assertEqual(self.post().status_code, 429)
 

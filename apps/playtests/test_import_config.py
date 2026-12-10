@@ -88,6 +88,30 @@ class ImportPlaytestConfigTests(TestCase):
             for model in (Studio, Project, PlaytestProject, PlaytestBuild, PlaytestRound, PlaytestRun, PlaytestEvent)
         ]
 
+    def test_nul_comment_and_event_are_rejected_by_shared_import_contract(self):
+        for model_name, field_name in (("playtests.playtestcomment", "text"), ("playtests.playtestevent", "payload")):
+
+            def corrupt(records):
+                row = next(
+                    record
+                    for record in records
+                    if record["model"] == model_name
+                    and (
+                        model_name == "playtests.playtestcomment"
+                        or record["fields"]["run"]
+                        == next(r["fields"]["run"] for r in records if r["model"] == "playtests.playtestcomment")
+                    )
+                )
+                if field_name == "text":
+                    row["fields"]["text"] = "hello\0world"
+                else:
+                    row["fields"]["payload"]["data"]["seed"] = "hello\0world"
+
+            path = self.edited_export(corrupt)
+            with self.subTest(model=model_name), self.assertRaisesMessage(CommandError, "invalid_json"):
+                self.run_import("--include-runs", "--apply", path=path)
+            self.assertEqual(self.counts(), [0] * 7)
+
     def test_dry_run_reports_the_plan_and_writes_nothing(self):
         report = self.run_import()
         self.assertEqual(report["mode"], "dry_run")

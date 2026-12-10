@@ -546,3 +546,22 @@ class OperationalAccessTests(LabFixture):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], "/playtests/")
+
+
+class ReadinessParityTests(LabFixture):
+    def test_disabled_checks_and_empty_paused_instance_ignore_old_failures_on_both_surfaces(self):
+        MaintenanceHeartbeat.objects.create(
+            name="purge_playtests", last_run_at=timezone.now(), last_failures="purge_batch_failed"
+        )
+        for collection, max_age, healthy in ((True, 0, True), (False, 1500, True), (True, 1500, False)):
+            with (
+                self.subTest(collection=collection, max_age=max_age),
+                override_settings(PLAYTESTS_COLLECTION_ENABLED=collection, MAINTENANCE_MAX_AGE_MINUTES=max_age),
+            ):
+                response = self.client.get("/readyz/")
+                self.assertEqual(response.status_code, 200 if healthy else 503)
+                if healthy:
+                    call_command("playtest_status", check=True, stdout=StringIO())
+                else:
+                    with self.assertRaises(CommandError):
+                        call_command("playtest_status", check=True, stdout=StringIO())

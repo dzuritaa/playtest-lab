@@ -35,14 +35,14 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, `PlaytestTrafficHour`, `PlaytestOperatorPurge`, and `PlaytestErasure`. |
 | `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
 | `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
-| `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
+| `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`cohort_limit` in server policy, 1000 runs), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
 | `apps/playtests/views.py` | Private configuration JSON endpoints (`/playtests/projects/...`). |
 | `apps/playtests/reporting.py` | Pure adapter-dispatch facade (`summarize_for`, `cohort_for`) with no game vocabulary. |
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
 | `apps/playtests/retention.py` | Bounded physical purge (`purge()`), atomic audited operator purge (`operator_purge()`), hash-only erasure ledger (`export_erasures()`, `apply_erasures()`), and retained-budget reconciliation (`reconcile()`). |
 | `apps/playtests/operations.py` | Aggregate hourly traffic recording (`observe()`), readiness checks (`retention_problems()`, `retention_warnings()`), operator `snapshot()`, and Prometheus exposition formatting (`format_prometheus()`). |
 | `apps/playtests/checks.py` | Django system checks and WSGI startup validator (`validate_startup_config()`) validating `PLAYTESTS_ALLOWED_ORIGINS` exact HTTPS origins (`playtests.E001`), `PLAYTESTS_INGESTION_LIMITS` (`playtests.E010`), `PLAYTESTS_ADAPTER_REGISTRIES` (`playtests.E011`), and warning on active rounds missing from the allowlist (`playtests.W001`). |
-| `apps/playtests/policy.py` | Runtime enforcement and system check ensuring `PLAYTESTS_INGESTION_LIMITS` overrides can only tighten contract ceilings and keep `requests_global_per_minute > requests_per_project_per_minute`. |
+| `apps/playtests/policy.py` | Runtime enforcement and E010 for tighten-only wire ceilings, adjustable server policy and operator project rate/budget overrides; global rate stays above each project rate and reservations stay within project rates. |
 | `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
 | `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private `/playtests/`, `/api/playtests/`, and `/admin/playtests/` paths, query strings, referrers, and exception details from HTTP logs. |
 | `apps/playtests/management/commands/` | `purge_playtests`, `purge_playtest_telemetry`, `playtest_erasures`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
@@ -66,14 +66,15 @@ Game client (HTTPS, no cookies, exact Origin if browser)
               4. OPTIONS preflight handling (204 with exact ACAO, Content-Type only)
               5. Content-Type == application/json and Content-Encoding == identity (else -> 415)
               6. Bounded read: max_body_bytes + 1 (64 KiB cap; 413 tells clients to split the batch)
-              7. contract.validate_bytes(): strict UTF-8 JSON (no duplicate keys, no NaN/Inf,
+              7. contract.validate_bytes(): strict UTF-8 JSON (no duplicate keys, no NaN/Inf or NUL strings/keys,
                  depth <= 12), envelope 1.0 + adapter JSON Schema 2020-12 + batch invariants
                  (errors -> 400 / 413 / 422 before touching rate tables)
               8. PlaytestRound lookup by collection_id (unknown -> 404 before rate buckets)
-              9. ingestion.check_collection() + ingestion.check_identity() + budget exhaustion pre-check:
+              9. ingestion.check_collection() + ingestion.check_identity() + erasure ledger + budget pre-check:
                  project enabled, round open/late window, exact round.browser_origin match, and
                  non-exhausted daily/retained project budget (paused -> 503, closed/revoked -> 410,
-                 origin mismatch -> 403, ID mismatch -> 404, exhausted budget -> 429 before shared windows)
+                 origin mismatch -> 403, ID mismatch -> 404, erased tester -> 410 tester_erased,
+                 exhausted budget -> 429 before shared windows; rate/budget values use project policy)
              10. Per-project rate window (120/min)
              11. Global circuit-breaker rate window (1200/min, 10x project and 2 req/s IP ceilings) + expired window cleanup
              12. Per-run rate window (12/min, burst 6)
@@ -84,7 +85,7 @@ Game client (HTTPS, no cookies, exact Origin if browser)
 
 Adapters raise `ContractViolation(code, kind)` where `kind` is `"invalid"`, `"conflict"`, or `"too_large"`. The receiver maps those kinds to HTTP `422`, `409`, and `413` so adapters stay independent of HTTP transport. When a browser or native client receives `413 payload_too_large` (from either Nginx's `client_max_body_size 64k` or the application), it recovers by splitting the queued batch into smaller event chunks (for example halving it) and retrying; if a single event still exceeds the limit, the client drops or quarantines that event so the queue does not stall.
 
-Inside step 13, PostgreSQL locks follow `PlaytestProject FOR SHARE` → `PlaytestRound FOR SHARE` → `PlaytestRun FOR UPDATE` → a conditional `PlaytestBudget UPDATE` immediately before commit. Different runs can progress in parallel until the short budget update; batches for one run serialize. Purge, rebuild, reconcile and run import take the project `FOR UPDATE` to exclude ingestion while they work. SQLite serializes writers and does not provide these row-lock guarantees.
+Inside step 13, PostgreSQL locks follow `PlaytestProject FOR SHARE` → `PlaytestRound FOR SHARE` → `PlaytestRun FOR UPDATE` → a conditional `PlaytestBudget UPDATE` immediately before commit. Different runs can progress in parallel until the short budget update; batches for one run serialize. Purge, reconcile and run import take the project `FOR UPDATE` while mutating data. Rebuild replays without locks, then locks the project and verifies unchanged evidence before storing. Tester erasure matching uses an indexed persisted round-scoped digest and SQL cursor/limit/count, including restore application. SQLite serializes writers and does not provide these row-lock guarantees.
 
 Current incremental state folds only new append events. Gap fills, out-of-order arrivals and missing/stale state replay runs with at most 2,000 stored events inline. Larger runs are marked pending, with run-wide validation and summaries deferred to bounded maintenance rebuild passes. For the complete lock hierarchy, fallback conditions and budget accounting, see [Ingestion internals](ingestion.md).
 
@@ -117,7 +118,7 @@ Reference-game metadata lives in `adapters_builtin/registry.json`; operators reg
 - **Wire safety:** An incoming `adapter` string is looked up in `ADAPTERS` after checking `isinstance(name, str)`. Wire values never construct module import paths or file paths.
 - **No schema migrations for new games:** `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` do not set database `choices`. Validation runs in `PlaytestBuild.clean()` against `ADAPTERS`, and admin dropdowns are populated dynamically in `BuildForm`.
 - **Shared envelope:** `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`) defines the transport fields (`schema_version`, UUIDv4 `$defs`, `clock`, `comment`, `events`, and common lifecycle events). Each adapter's `batch.schema.json` composes it via `allOf: [{"$ref": "urn:playtest-lab:envelope:1.0"}]` and `unevaluatedProperties: false`.
-- **Shared limits and tightening overrides:** `contracts/playtests/v1/limits.json` defines the published wire and default server ceilings. Operators can tighten server limits per deployment via the `PLAYTESTS_INGESTION_LIMITS` JSON environment variable; `apps/playtests/policy.py` and `config/wsgi.py` validate at WSGI startup and `manage.py check` (`playtests.E010`) that overrides only lower ceilings, never relax the contract, and preserve `requests_global_per_minute > requests_per_project_per_minute`.
+- **Wire ceilings and operator policy:** `contracts/playtests/v1/limits.json` holds wire/run ceilings, client queue hints, round windows and retention; `apps/playtests/policy_defaults.json` holds rate/budget/review defaults. Policy can rise or fall within safety bounds, and operator admin supports project rate/budget overrides. E010 checks effective bounds and global/project/reservation, event/body and paging relationships. See [policy](ingestion.md#operator-policy).
 - **Presentation hooks:** Each `Adapter` specifies five template paths (`cohort_template`, `run_template`, `timeline_template`, `row_template`, `run_heading_template`), two summary table column labels, and `filter_fields`. Built-in generic templates under `templates/playtests/adapters/generic/` serve as defaults.
 
 See [docs/adding-an-adapter.md](adding-an-adapter.md) and [docs/versioning.md](versioning.md) for details.
@@ -178,3 +179,5 @@ For the full threat model—including why `collection_id` is a public write key 
 - **Exact CORS and `require_browser_origin`:** Browser origins must be valid `https://host[:port]` strings without paths or wildcards, validated at WSGI startup (`config/wsgi.py`) and `manage.py check` (`apps/playtests/checks.py`, `playtests.E001`) and matched against both `PLAYTESTS_ALLOWED_ORIGINS` and the round's `browser_origin`. Non-browser clients without an `Origin` header are accepted by default so native engines work; web-only rounds can opt into `PlaytestRound.require_browser_origin = True` to reject requests missing `Origin`.
 - **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, every new round starts paused (`collection_paused=True`), and unconfigured password-reset routes are omitted from `config/urls.py`.
 - **Edge protection:** The database rate windows protect quota accounting and act as a last-resort circuit breaker, not front-door DDoS protection. Production deployments must place a reverse proxy (such as `deploy/nginx.conf`) in front of Gunicorn for TLS termination, per-IP rate limiting, request timeouts, and a 64 KB body cap.
+
+Adapter registries optionally declare `django_app`; settings install that app and its locale directory automatically for built-in and external assets. E011 rejects summary-version collisions across different modules. Pending/stale/failed summaries contain no observations: aggregate denominators use current summaries only, tables/exports mark absence, and summary filters disclose exclusions. Wire ceilings are separate from server policy defaults and operator project rate/budget overrides; see [ingestion](ingestion.md).

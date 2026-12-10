@@ -66,9 +66,9 @@ For migrating live *The Awakening of Cthulhu* builds from `gtc-web` to standalon
 
 ## Contract ceilings and operator policy
 
-`contracts/playtests/v1/limits.json` publishes wire ceilings and the default server policy ceilings. JSON Schema embeds numeric bounds because `$ref` cannot substitute scalar values; the offline self-test asserts that envelope batch, comment, sequence and clock bounds match that file. Database sequence/comment constraints are captured in migrations, so changing them also requires a migration.
+`contracts/playtests/v1/limits.json` publishes wire ceilings and client queue hints, round windows and retention constants. Server policy defaults live in `apps/playtests/policy_defaults.json`. JSON Schema embeds numeric bounds because `$ref` cannot substitute scalar values; the offline self-test asserts that envelope batch, comment, sequence and clock bounds match that file. Database sequence/comment constraints are captured in migrations, so changing them also requires a migration.
 
-`settings.PLAYTESTS_INGESTION_LIMITS` may tighten supported ceilings only. `apps/playtests/policy.py` rejects unknown keys, non-integers, booleans, zero/negative values and increases through startup validation and Django system checks, and validates each runtime policy read. The effective global request ceiling must exceed the per-project ceiling. This deployment policy never expands or rewrites a published schema. Client queue timing, retention and round-window constants are not operator overrides. See [ingestion](ingestion.md#operator-policy) for accepted keys.
+`settings.PLAYTESTS_INGESTION_LIMITS` may tighten wire ceilings and raise or lower operational policy within hard safety bounds. Optional `PlaytestProject.ingestion_limits` overrides rate/budget policy for a single project through operator admin. `apps/playtests/policy.py` rejects unknown keys, non-integers, booleans, zero/negative values and out-of-bound values through startup validation and Django system checks, and validates each runtime policy read. The effective global request ceiling must exceed each project ceiling, the reserved share cannot exceed the project rate, `max_event_bytes <= max_body_bytes` and `page_size <= max_page_size`. `manage.py check --database default` validates saved project overrides after server-policy changes. Different implementation modules must declare unique `SUMMARY_VERSION` values (E011); shared modules may share versions. This deployment policy never expands or rewrites a published schema. Client queue timing, retention and round-window constants are not operator overrides. See [ingestion](ingestion.md#operator-policy) for accepted keys.
 
 ## Upgrading a published standalone installation
 
@@ -102,6 +102,7 @@ rebuild failure fields and the `PlaytestOperatorPurge` audit table. `0006` redac
 comments stored by v0.9.0-beta with the current rules (emails, phone numbers, URLs
 and UUIDs) and keeps each receipt's original payload hash, so a queued retry from an
 existing client still receives its original receipt and is not charged twice.
+`playtests.0008` backfills each tester’s round-scoped erasure digest in bounded batches, indexes `(round, erasure_hash)` and adds empty project policy overrides; no historical telemetry is removed.
 `registry.0003` drops the unused `Studio.owner` and `Studio.members` fields and the
 member through table; they never granted access. Raw events, receipts, decisions,
 retention deadlines and budget counters remain intact.

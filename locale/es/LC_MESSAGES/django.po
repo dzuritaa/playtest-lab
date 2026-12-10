@@ -1792,3 +1792,19 @@ msgstr "bytes liberados"
 
 msgid "scope"
 msgstr "alcance"
+
+#, python-format
+msgid "%(count)s runs in scope were excluded from summary filters because their summaries are unavailable."
+msgstr "Se excluyeron %(count)s partidas del alcance de los filtros de resumen porque sus resúmenes no están disponibles."
+
+msgid "Optional JSON rate and budget overrides for this project; empty values use server policy."
+msgstr "Límites opcionales de frecuencia y presupuesto en JSON para este proyecto; los valores omitidos usan la política del servidor."
+
+msgid "Runs with current summaries"
+msgstr "Partidas con resúmenes actualizados"
+
+msgid "Unavailable"
+msgstr "No disponible"
+
+msgid "ingestion policy overrides"
+msgstr "ajustes de la política de ingesta"

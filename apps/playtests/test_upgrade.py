@@ -172,6 +172,15 @@ class PublishedUpgradeTests(TransactionTestCase):
         grants = list(user.user_permissions.values_list("pk", flat=True))
 
         current = self.migrate_head()
+        from .erasure_keys import tester_erasure_hash
+
+        self.assertEqual(
+            current.get_model("playtests", "PlaytestTester").objects.get(pk=tester.pk).erasure_hash,
+            tester_erasure_hash(round_.pk, tester.client_id),
+        )
+        self.assertEqual(
+            current.get_model("playtests", "PlaytestProject").objects.get(pk=project.pk).ingestion_limits, {}
+        )
         for app, name, rows in snapshots:
             upgraded = current.get_model(app, name)
             for row in rows:

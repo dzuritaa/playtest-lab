@@ -1,5 +1,6 @@
 {
   "envelope_version": "1.0",
+  "django_app": "adapters_builtin",
   "legacy_default": "awakening-1",
   "adapters": {
     "awakening-1": {

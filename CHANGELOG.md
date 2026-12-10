@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Private pages send a strict `Content-Security-Policy`; custom templates with inline scripts or styles must move them to static files.
 
 ### Added
+- Optional per-project rate, reserved-share, burst and budget overrides in operator admin; server policy defaults now live outside the wire contract and may rise or fall within validated safety bounds (`0008`).
+- Registry-level `django_app` installs external/built-in template apps and locale directories without settings edits; E011 rejects invalid assets and summary-version collisions across different modules.
 - Versioned public `adapter_api` facade and `AdapterModule` Protocol; E011 and WSGI eagerly validate modules, schemas, fixture manifests, template libraries and template paths.
 - Guaranteed per-project admission reservation (6 requests/min by default) above the shared global breaker, with PostgreSQL saturation coverage and a documented total load bound; run burst capacity is configurable in policy.
 - **Pluggable adapter core:** Typed `Adapter` and `FilterField` registry driven by built-in/external package catalogs, shared `v1/envelope.schema.json` (`urn:playtest-lab:envelope:1.0`) composed via `$ref`, built-in generic templates, and a synthetic third-adapter boundary test proving zero core/template/migration edits.
@@ -29,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Documentation, community files, and i18n:** English `docs/architecture.md`, `docs/operations.md`, `docs/adding-an-adapter.md`, `docs/versioning.md`; archived `gtc-web` Spanish phase diaries in `docs/history/`; `contracts/playtests/evidence/README.md`; `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates; English source UI with compiled Spanish (`es`) locale and `scripts/i18n.py`.
 - **Vendored HTMX:** Pinned `static/js/htmx.min.js` (2.0.4) with SHA-256 verification and zero third-party requests.
 - **Adapter lifecycle enforcement:** `retired` adapters are rejected at ingestion with `422 unsupported_version`; `deprecated` and `retired` adapters are refused for new builds (imports excepted); builds no longer default to any adapter (migration `0004_adapter_lifecycle_and_review_bounds`).
-- **Per-round `require_browser_origin`**, `PLAYTESTS_INGESTION_LIMITS` server policy (may only tighten contract limits and must keep `requests_global_per_minute > requests_per_project_per_minute`), and eager WSGI startup validation (`config/wsgi.py`) plus Django system checks (`playtests.E001`, `playtests.E010`) for `PLAYTESTS_ALLOWED_ORIGINS` and `PLAYTESTS_INGESTION_LIMITS`.
+- **Per-round `require_browser_origin`**, `PLAYTESTS_INGESTION_LIMITS` server policy (wire ceilings only tighten; operational policy may rise or fall within validated bounds and must keep `requests_global_per_minute > requests_per_project_per_minute`), and eager WSGI startup validation (`config/wsgi.py`) plus Django system checks (`playtests.E001`, `playtests.E010`) for `PLAYTESTS_ALLOWED_ORIGINS` and `PLAYTESTS_INGESTION_LIMITS`.
 - **Executable starter adapter** (`apps/playtests/adapters/starter.py`, `contracts/playtests/starter/`) walked through in `docs/adding-an-adapter.md`.
 - **`docs/threat-model.md`:** public `collection_id`, optional `Origin`, data-poisoning and quota-flooding mitigations.
 - **Observability:** `playtest_status --format prometheus` text exposition output, enriched retention timing/warning fields in `playtest_status` JSON, and alert recommendations in `docs/operations.md`.
@@ -53,7 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Moved `/healthz/` and `/readyz/` to `apps/playtests/health.py` (breaking the `apps.core` -> `apps.playtests` import cycle) and fixed `/readyz/` to return bounded `503` on database outage and require a fresh purge heartbeat.
 - Reordered receiver admission so malformed payloads, invalid adapters/UUIDs, and unknown `collection_id` values fail with `4xx` before touching the global rate circuit breaker.
 - Replaced model `choices` on `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` with registry validation in `clean()`.
-- Switched round listings to SQL pagination, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), and chunked streaming JSON exports (`StreamingHttpResponse`).
+- Switched round listings to SQL pagination, bounded cohort aggregation (`cohort_limit` in server policy, 1000 runs), and chunked streaming JSON exports (`StreamingHttpResponse`).
 - Updated adapters to raise transport-agnostic `ContractViolation` instead of HTTP status errors.
 - One full-replay implementation shared by ingestion fallback, `import_playtest_config` and `rebuild_playtest_summaries`; summary and state histories are bounded with exact counters.
 - `/readyz/` and `playtest_status --check` keep checking the purge heartbeat whenever stored runs or testers exist, even with collection disabled, and stay ready while a bounded non-overdue purge backlog is actively progressing (failing on stale heartbeat, hard/stalled failure, or overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`).
@@ -71,6 +73,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Retired adapters keep their contract evidence: the self-test validates their fixtures explicitly while live ingestion rejects them.
 
 ### Fixed
+- Erased testers receive terminal `410 tester_erased` before rate admission and under ingestion locks; tester purge removes newly committed in-flight runs. `player_request` requires `--tester`; other run/round purges are documented as not restore-durable.
+- Migration `0008_tester_erasure_hash_and_project_policy` preserves data, backfills/indexes round-scoped tester digests, and makes scheduled/restore erasure discovery use SQL cursor/limit/count instead of Python tester/backlog scans.
+- Pending, stale and failed summaries are unavailable in tables/exports, excluded from gameplay aggregates and their denominators, and disclosed as exclusions when summary filters apply.
+- Shared contract validation rejects U+0000 in nested string values and object keys before HTTP admission and on historical import; offline negative fixtures cover it.
+- `playtest_status --check` and `/readyz/` use identical retention readiness, including max age zero and an empty instance with collection disabled.
 - Operator purge deletion, retained budget release, tester erasure ledger write, and `PlaytestOperatorPurge` counter updates now commit or roll back atomically per group.
 - Valid summary writes in `replay.store_replay()` clear `rebuild_failed_at` and `rebuild_error`.
 - Migration `0006_redact_legacy_comments` is now self-contained with zero live application imports or runtime policy reads.

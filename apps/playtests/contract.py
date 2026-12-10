@@ -50,6 +50,19 @@ def depth(value):
     return 1 + max((depth(child) for child in children), default=0)
 
 
+def reject_nul(value):
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise InvalidJSON("invalid_json")
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            reject_nul(key)
+            reject_nul(child)
+    elif isinstance(value, list):
+        for child in value:
+            reject_nul(child)
+
+
 def validate_bytes(raw, *, allow_retired=False):
     """Check raw-byte limits, strict JSON, shape and within-batch invariants only."""
     if len(raw) > LIMITS["max_body_bytes"]:
@@ -61,6 +74,7 @@ def validate_bytes(raw, *, allow_retired=False):
     except (ValueError, UnicodeError, RecursionError):
         raise InvalidJSON("invalid_json") from None
     try:
+        reject_nul(value)
         compact(value)
     except (UnicodeError, RecursionError):
         raise InvalidJSON("invalid_json") from None

@@ -54,8 +54,9 @@ Older backups can contain runs that have already passed their 6-month `expires_a
    createdb playtest_lab_restore
    pg_restore --no-owner --no-acl --exit-on-error --dbname=playtest_lab_restore playtest-lab-TIMESTAMP.dump
    ```
-4. **Run migrations:**
+4. **Point `DATABASE_URL` at the quarantined restored database and run migrations:**
    ```bash
+   export DATABASE_URL="postgres://USER:PASSWORD@HOST:5432/playtest_lab_restore"
    python manage.py migrate --noinput
    ```
 5. **Re-apply the erasure ledger** so tester-scoped deletions recorded since the backup date are not resurrected:
@@ -82,4 +83,8 @@ Older backups can contain runs that have already passed their 6-month `expires_a
    done
    python manage.py playtest_status --check
    ```
-7. **Reopen only after `playtest_status --check` succeeds and `/readyz/` returns `200 OK`:** Re-enable `PLAYTESTS_COLLECTION_ENABLED=true` (if applicable) and restore reverse-proxy traffic.
+7. **Switch web and maintenance to the validated restored `DATABASE_URL`, then reopen only after `playtest_status --check` succeeds and `/readyz/` returns `200 OK`:** Re-enable `PLAYTESTS_COLLECTION_ENABLED=true` (if applicable) and restore reverse-proxy traffic.
+
+Run/round operator purges for reasons other than `player_request` are not restore-durable: repeat them explicitly against the quarantined database if required. Player deletion requests require tester scope and the latest separately exported ledger. Migration `playtests.0008` backfills indexed round-scoped tester digests before erasure application, preserving existing evidence. Reapplication processes SQL-limited cursor batches and counts remaining matches in SQL; subsequent live uploads for erased testers receive terminal `410 tester_erased`.
+
+Before restarting after policy changes, run `python manage.py check --database default`: server rates/budgets may be raised within safety bounds and per-project overrides can be edited in operator admin, while global rate must exceed every project rate. See [policy](../docs/ingestion.md#operator-policy). `/readyz/` and `playtest_status --check` share retention logic, including disabled checks (`MAINTENANCE_MAX_AGE_MINUTES=0`) and an empty instance with collection disabled.

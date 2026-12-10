@@ -5,7 +5,11 @@ from copy import deepcopy
 from datetime import timedelta
 import hashlib
 import json
+import os
 from pathlib import Path
+import re
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import ModuleType
 from typing import Any
@@ -415,7 +419,8 @@ class ReviewScalingTests(LabFixture):
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["summary"]["summary_unavailable"], 1000)
+        self.assertEqual(response.context["summary"]["summary_unavailable"], 1005)
+        self.assertEqual(response.context["summary"]["observed_runs"], 0)
         self.assertContains(response, "need their summary rebuilt")
         self.assertTrue(all(report["summary_unavailable"] for report in response.context["runs"]))
         self.assertFalse(any("playtests_playtestevent" in query["sql"].lower() for query in queries))
@@ -432,3 +437,23 @@ class ReviewScalingTests(LabFixture):
         self.assertEqual(data["summary"]["runs"], 1000)
         self.assertEqual(data["summary"]["total_runs"], 1005)
         self.assertTrue(data["summary"]["truncated"])
+
+
+class ContractDocumentationTests(SimpleTestCase):
+    def test_documented_self_test_json_matches_offline_validator_output(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "validate.py"), "--self-test"],
+            cwd=ROOT.parents[1],
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        actual = result.stdout.strip()
+        self.assertIs(json.loads(actual)["valid"], True)
+        for name in ("README.md", "CONTRIBUTING.md"):
+            with self.subTest(document=name):
+                blocks = re.findall(r"```json\n(.*?)\n```", (ROOT.parents[1] / name).read_text(), re.DOTALL)
+                examples = [block.strip() for block in blocks if '"input": "self-test"' in block]
+                self.assertEqual(examples, [actual])

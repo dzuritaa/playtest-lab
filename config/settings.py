@@ -173,6 +173,18 @@ PUBLIC_BASE_URL = env.str(
     default="http://localhost:8000" if (DEBUG or _IS_TEST_COMMAND) else "",
 ).rstrip("/")
 
+PLAYTESTS_ADAPTER_REGISTRIES = parse_adapter_registries(env.str("PLAYTESTS_ADAPTER_REGISTRIES", default=""))
+# Resolve trusted resources before app population. Invalid declarations are reported
+# as E011 by manage.py check and refused by WSGI startup.
+from apps.playtests.adapters import registry_apps  # noqa: E402
+
+_ADAPTER_ASSET_ERROR = None
+try:
+    _ADAPTER_APPS = registry_apps(PLAYTESTS_ADAPTER_REGISTRIES)
+except Exception as exc:
+    _ADAPTER_ASSET_ERROR = str(exc)
+    _ADAPTER_APPS = registry_apps([])
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -185,7 +197,7 @@ INSTALLED_APPS = [
     "apps.alumni",
     "apps.registry",
     "apps.playtests",
-    "adapters_builtin",
+    *[declaration for declaration, _locale in _ADAPTER_APPS.values()],
 ]
 
 MIDDLEWARE = [
@@ -271,7 +283,7 @@ LANGUAGES = [
     ("en", "English"),
     ("es", "Español"),
 ]
-LOCALE_PATHS = [BASE_DIR / "locale"]
+LOCALE_PATHS = [BASE_DIR / "locale", *[locale for _app, locale in _ADAPTER_APPS.values() if locale.is_dir()]]
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
@@ -334,7 +346,6 @@ PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
-PLAYTESTS_ADAPTER_REGISTRIES = parse_adapter_registries(env.str("PLAYTESTS_ADAPTER_REGISTRIES", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""))
 
 LOGGING = {

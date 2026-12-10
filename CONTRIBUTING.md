@@ -34,7 +34,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self
 Expected output (including stream checks and adapter hooks):
 
 ```json
-{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 220, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 223, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Django checks and migration consistency

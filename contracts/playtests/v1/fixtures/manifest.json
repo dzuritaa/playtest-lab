@@ -76,6 +76,9 @@
     "surrogate-nested-key.json",
     "missing-start-data.json",
     "missing-start-type.json",
-    "missing-start-ruleset.json"
+    "missing-start-ruleset.json",
+    "nul-comment.json",
+    "nul-nested-value.json",
+    "nul-nested-key.json"
   ]
 }
