@@ -188,7 +188,7 @@ class Awakening5ContractTests(SimpleTestCase):
         build.clean_fields(exclude=["project"])
         build._importing = True  # Explicit historical configuration validation.
         build.clean()
-        self.assertEqual(get_adapter("awakening-5").SUMMARY_VERSION, "awakening-5:4")
+        self.assertEqual(get_adapter("awakening-5").SUMMARY_VERSION, "awakening-5:5")
         self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-5", "alignment-5"), ("awakening-4", "alignment-6")):
             with self.assertRaises(ValidationError):
@@ -227,7 +227,7 @@ class Awakening5ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual(run.summary_version, "awakening-5:4")
+        self.assertEqual(run.summary_version, "awakening-5:5")
         self.assertEqual(run.summary["rite_halted_count"], 2)
         count = PlaytestEvent.objects.count()
         self.assertEqual(self.send("batch-03.json").status_code, 200)

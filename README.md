@@ -11,15 +11,15 @@
 
 - **Explicit opt-in consent:** Players see what is collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
 - **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages send `Referrer-Policy: no-referrer`, disable third-party scripts (HTMX 2.0.4 is vendored locally), search indexing (`noindex, nofollow`), and browser caching (`private, no-store`), and strip private paths and referrers from HTTP/proxy logs.
-- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed, or stale.
-- **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (validated at startup, no wildcards or cookies), and `collection_id` is a public write-only round address—never read access (see [Threat Model](docs/threat-model.md)).
+- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed/stalled, stale, or has overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`, while staying healthy while a bounded, non-overdue purge backlog is actively progressing.
+- **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (validated at WSGI startup and `manage.py check`, no wildcards or cookies), and `collection_id` is a public write-only round address—never read access (see [Threat Model](docs/threat-model.md)).
 - **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Summaries report sample size, partial coverage, and capture gaps instead of hiding missing data as zeros.
 
 ## What Is Included
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 195 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative adapter catalog (`registry.json`), limits (`limits.json`), 97 valid batches & 199 rejected cases across 7 adapters, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Pluggable Adapter Core** | `apps/playtests/adapters/` | Registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. Ships *The Awakening of Cthulhu* (`awakening-1`..`6`) and *Lane Heroes* (`laneheroes-1`). |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
@@ -35,9 +35,13 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 7 registered adapters against 97 valid batches, 195 rejected/adversarial cases, and reference streams.
+Checks all 7 registered adapters against 97 valid batches, 199 rejected/adversarial cases, and 26 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
 
-### 2. Run checks and the Django test suite
+```json
+{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 199, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
+```
+
+### 2. Run checks, tests, and local development server
 
 ```bash
 uv sync --frozen
@@ -47,14 +51,23 @@ uv run python manage.py test --noinput
 
 Set `DATABASE_URL=postgres://...` to include the PostgreSQL-only concurrency tests (which skip automatically on SQLite).
 
+For bare-metal local development with `runserver` (never in Docker Compose or Gunicorn), enable debug explicitly in the command or in a local `.env` alongside `DJANGO_ENV=development`:
+
+```bash
+DJANGO_DEBUG=true uv run python manage.py migrate
+DJANGO_DEBUG=true uv run python manage.py runserver
+```
+
 ### 3. Run with Docker Compose (PostgreSQL + Gunicorn + Purge)
 
-`docker-compose.yml` requires real secrets—there are no insecure fallback passwords or secret keys.
+`docker-compose.yml` requires real secrets—there are no insecure fallback passwords or secret keys—and `.env.example` ships with `DJANGO_DEBUG=false` so Gunicorn never boots with debug enabled.
 
 ```bash
 cp .env.example .env
 # Edit .env: set a random DJANGO_SECRET_KEY (48+ chars) and POSTGRES_PASSWORD.
+# Keep DJANGO_DEBUG=false (never enable DEBUG in Gunicorn/Compose).
 # For local HTTP without a reverse proxy, also set:
+#   DJANGO_DEBUG=false
 #   DJANGO_SECURE_SSL_REDIRECT=false
 #   DJANGO_SESSION_COOKIE_SECURE=false
 #   DJANGO_CSRF_COOKIE_SECURE=false
@@ -65,6 +78,10 @@ docker compose exec web python manage.py createsuperuser
 ```
 
 Open `http://127.0.0.1:8000/admin/` and `http://127.0.0.1:8000/playtests/`. For production TLS, per-IP rate limiting, and backups, place `deploy/nginx.conf` in front and follow [docs/operations.md](docs/operations.md) and [deploy/README.md](deploy/README.md).
+
+## Upgrading from v0.9.0-beta
+
+Back up the published installation, retain `apps.alumni` as a migrations-only installed app, run the forward migrations, and rebuild derived summaries. Follow [Upgrading a published standalone installation](docs/versioning.md#upgrading-a-published-standalone-installation), including the warning for unpublished databases with rewritten initial migrations.
 
 ## Architecture Overview
 

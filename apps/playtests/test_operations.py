@@ -174,6 +174,40 @@ class PrivacyLoggingTests(SimpleTestCase):
         self.assertNotIn(proj_id, record.getMessage())
         self.assertNotIn(tester_id, record.getMessage())
 
+    def test_admin_playtests_paths_and_referers_are_scrubbed(self):
+        proj_id = "11111111-2222-4333-8444-555555555555"
+        round_id = "22222222-3333-4444-8555-666666666666"
+        admin_path = f"/admin/playtests/playtestround/{round_id}/change/"
+        admin_referer = f"https://playtests.example.com/admin/playtests/playtestproject/{proj_id}/change/"
+
+        record = logging.LogRecord(
+            "django.request", logging.ERROR, __file__, 1, "Internal Server Error: %s", (admin_path,), None
+        )
+        record.request = RequestFactory().get(admin_path)
+        record.status_code = 500
+        PlaytestPrivacyFilter().filter(record)
+        self.assertEqual(record.getMessage(), "playtest_http_response status=500")
+        self.assertNotIn(round_id, record.getMessage())
+
+        referer_record = logging.LogRecord(
+            "gunicorn.access",
+            logging.INFO,
+            __file__,
+            1,
+            '%(h)s "%(r)s" %(s)s "%(f)s"',
+            {
+                "h": "127.0.0.1",
+                "U": "/static/admin/css/base.css",
+                "r": "GET /static/admin/css/base.css HTTP/1.1",
+                "s": "200",
+                "f": admin_referer,
+            },
+            None,
+        )
+        PlaytestPrivacyFilter().filter(referer_record)
+        self.assertEqual(referer_record.getMessage(), "playtest_http_response status=200")
+        self.assertNotIn(proj_id, referer_record.getMessage())
+
 
 class OperationalAccessTests(LabFixture):
     def test_diagnostics_require_operator_not_just_assignment(self):
@@ -196,6 +230,36 @@ class OperationalAccessTests(LabFixture):
         self.assertEqual(json.loads(output.getvalue())["retention"]["orphan_testers"], 1)
         self.assertFalse(MaintenanceHeartbeat.objects.exists())
         self.assertFalse(PlaytestTrafficHour.objects.exists())
+
+    def test_pending_summaries_warn_in_json_and_prometheus_without_failing_readiness(self):
+        now = timezone.now()
+        tester = PlaytestTester.objects.create(round=self.round, client_id="00000000-0000-4000-8000-000000000001")
+        run = PlaytestRun.objects.create(
+            project=self.lab,
+            round=self.round,
+            tester=tester,
+            client_id="00000000-0000-4000-8000-000000000002",
+            coverage="partial",
+            expires_at=now + timedelta(days=30),
+            summary_version="pending",
+        )
+        MaintenanceHeartbeat.objects.create(name="purge_playtests", last_run_at=now, last_success_at=now)
+        output = StringIO()
+        call_command("playtest_status", check=True, stdout=output)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["summaries_pending_rebuild"], 1)
+        self.assertEqual(data["warnings"], ["summaries_pending_rebuild"])
+        self.assertEqual(data["retention"]["problems"], [])
+        metrics = StringIO()
+        call_command("playtest_status", check=True, format="prometheus", stdout=metrics)
+        self.assertIn("playtest_summaries_pending_rebuild 1\n", metrics.getvalue())
+        self.assertEqual(self.client.get(reverse("readyz")).status_code, 200)
+        call_command("rebuild_playtest_summaries", apply=True, stdout=StringIO())
+        self.assertEqual(snapshot()["summaries_pending_rebuild"], 0)
+        run.summary_version = "pending"
+        run.expires_at = now - timedelta(seconds=1)
+        run.save()
+        self.assertEqual(snapshot()["summaries_pending_rebuild"], 0)
 
     def test_observation_is_atomic_and_failure_does_not_poison_transaction(self):
         for status in (201, 200, 409, 429):
@@ -337,6 +401,146 @@ class OperationalAccessTests(LabFixture):
                 item for item in run_checks(databases=["default"], tags=[Tags.security]) if item.id == "playtests.W001"
             ]
             self.assertEqual(warnings, [])
+
+    def test_open_round_origin_system_check_avoids_n_plus_one_queries(self):
+        from .checks import check_open_round_origins
+        from .models import PlaytestRound
+
+        for idx in range(5):
+            PlaytestRound.objects.create(
+                build=self.build,
+                label=f"Origin check round {idx}",
+                question="Check constant query count",
+                collection_paused=False,
+                browser_origin=f"https://origin-{idx}.example.com",
+                closes_at=timezone.now() + timedelta(days=5),
+            )
+        with (
+            override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PLAYTESTS_ALLOWED_ORIGINS=[]),
+            self.assertNumQueries(1),
+        ):
+            warnings = check_open_round_origins(None, databases=["default"])
+        self.assertEqual(len(warnings), 5)
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=1500)
+    def test_progressing_purge_keeps_readyz_and_status_check_green_until_overdue_or_stalled(self):
+        from .models import PlaytestBudget
+        from .retention import purge
+
+        now = timezone.now()
+        self.round.opened_at = now - timedelta(days=200)
+        self.round.closes_at = now - timedelta(days=190)
+        self.round.collection_paused = False
+        self.round.save()
+        PlaytestBudget.objects.get_or_create(project=self.lab)
+        tester = PlaytestTester.objects.create(round=self.round, client_id="00000000-0000-4000-8000-000000000010")
+        for idx in range(2):
+            PlaytestRun.objects.create(
+                project=self.lab,
+                round=self.round,
+                tester=tester,
+                client_id=f"00000000-0000-4000-8000-00000000001{idx + 1}",
+                coverage="partial",
+                expires_at=now - timedelta(hours=1),
+            )
+
+        # Bounded pass deletes 1 of 2 recently-expired runs: incomplete but progressing.
+        step = purge(apply=True, limit=1, now=now)
+        self.assertFalse(step["complete"])
+        self.assertTrue(step["progressing"])
+        self.assertEqual(step["deleted_runs"], 1)
+        self.assertEqual(step["expired_remaining"], 1)
+
+        beat = MaintenanceHeartbeat.objects.get(name="purge_playtests")
+        self.assertEqual(beat.last_failures, "")
+        self.assertEqual(beat.last_success_at, now)
+
+        ready = self.client.get(reverse("readyz"))
+        self.assertEqual(ready.status_code, 200)
+        self.assertEqual(ready.json(), {"status": "ok", "problems": []})
+
+        output = StringIO()
+        call_command("playtest_status", check=True, stdout=output)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["retention"]["problems"], [])
+        self.assertEqual(payload["retention"]["warnings"], ["playtest_retention_progressing"])
+        self.assertEqual(payload["retention"]["expired_runs"], 1)
+        self.assertIsNotNone(payload["retention"]["heartbeat_age_seconds"])
+        self.assertIsNotNone(payload["retention"]["last_success_age_seconds"])
+        self.assertGreaterEqual(payload["retention"]["oldest_expired_age_seconds"], 3500)
+
+        # Once the remaining run becomes overdue past MAINTENANCE_MAX_AGE_MINUTES, both fail closed.
+        PlaytestRun.objects.update(expires_at=now - timedelta(minutes=1600))
+        overdue = self.client.get(reverse("readyz"))
+        self.assertEqual(overdue.status_code, 503)
+        self.assertIn("playtest_retention_backlog", overdue.json()["problems"])
+        with self.assertRaises(CommandError):
+            call_command("playtest_status", check=True, stdout=StringIO())
+
+        # If the heartbeat itself becomes stale, both fail closed with playtest_purge_stale.
+        PlaytestRun.objects.update(expires_at=now - timedelta(hours=1))
+        stale_at = now - timedelta(minutes=1600)
+        MaintenanceHeartbeat.objects.filter(name="purge_playtests").update(
+            last_run_at=stale_at, last_success_at=stale_at
+        )
+        stale = self.client.get(reverse("readyz"))
+        self.assertEqual(stale.status_code, 503)
+        self.assertIn("playtest_purge_stale", stale.json()["problems"])
+        with self.assertRaises(CommandError):
+            call_command("playtest_status", check=True, stdout=StringIO())
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=1500)
+    def test_stalled_or_blocked_purge_fails_readyz_and_status_check(self):
+        from .models import PlaytestBudget
+        from .retention import purge
+
+        now = timezone.now()
+        # Keep the round open so the expired run is blocked and cannot be deleted.
+        self.round.opened_at = now - timedelta(days=1)
+        self.round.closes_at = now + timedelta(days=5)
+        self.round.collection_paused = False
+        self.round.save()
+        PlaytestBudget.objects.get_or_create(project=self.lab)
+        tester = PlaytestTester.objects.create(round=self.round, client_id="00000000-0000-4000-8000-000000000020")
+        PlaytestRun.objects.create(
+            project=self.lab,
+            round=self.round,
+            tester=tester,
+            client_id="00000000-0000-4000-8000-000000000021",
+            coverage="partial",
+            expires_at=now - timedelta(hours=1),
+        )
+
+        stalled = purge(apply=True, now=now)
+        self.assertFalse(stalled["complete"])
+        self.assertFalse(stalled["progressing"])
+        self.assertEqual(stalled["blocked_runs"], 1)
+        beat = MaintenanceHeartbeat.objects.get(name="purge_playtests")
+        self.assertEqual(beat.last_failures, "blocked_runs")
+        self.assertIsNone(beat.last_success_at)
+
+        ready = self.client.get(reverse("readyz"))
+        self.assertEqual(ready.status_code, 503)
+        self.assertIn("playtest_purge_failed", ready.json()["problems"])
+        with self.assertRaises(CommandError):
+            call_command("playtest_status", check=True, stdout=StringIO())
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=1500)
+    def test_playtest_status_prometheus_format_exposes_aggregate_metrics_without_ids(self):
+        now = timezone.now()
+        MaintenanceHeartbeat.objects.create(name="purge_playtests", last_run_at=now, last_success_at=now)
+        output = StringIO()
+        call_command("playtest_status", format="prometheus", check=True, stdout=output)
+        text = output.getvalue()
+        self.assertIn("# TYPE playtest_retention_ready gauge", text)
+        self.assertIn("playtest_retention_ready 1", text)
+        self.assertIn("playtest_retention_heartbeat_present 1", text)
+        self.assertIn("playtest_retention_heartbeat_age_seconds ", text)
+        self.assertIn("playtest_retention_last_success_age_seconds ", text)
+        self.assertIn("playtest_stored_runs 0", text)
+        self.assertIn("playtest_traffic_24h_requests 0", text)
+        self.assertNotIn(str(self.lab.pk), text)
+        self.assertNotIn(str(self.round.collection_id), text)
 
     def test_root_redirects_to_playtests(self):
         response = self.client.get("/")

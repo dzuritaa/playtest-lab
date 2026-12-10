@@ -5,13 +5,32 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def relabel_content_types(apps, schema_editor):
+    # Preserve permission grants and admin log references by retaining CT primary keys.
+    apps.get_model("contenttypes", "ContentType").objects.using(schema_editor.connection.alias).filter(
+        app_label="alumni", model__in=["studio", "project"]
+    ).update(app_label="registry")
+
+
+def restore_content_types(apps, schema_editor):
+    apps.get_model("contenttypes", "ContentType").objects.using(schema_editor.connection.alias).filter(
+        app_label="registry", model__in=["studio", "project"]
+    ).update(app_label="alumni")
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("registry", "0001_initial"),
+        ("alumni", "0002_move_models_to_registry"),
+        ("contenttypes", "0002_remove_content_type_name"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
+        # Django renames the owner/member through table and updates inbound FKs too.
+        migrations.AlterModelTable(name="studio", table=None),
+        migrations.AlterModelTable(name="project", table=None),
+        migrations.RunPython(relabel_content_types, restore_content_types),
         migrations.AlterField(
             model_name="studio",
             name="owner",

@@ -9,6 +9,7 @@ from .history import coverage, record
 from .state import StreamFold
 
 SUMMARY_VERSION = "laneheroes-1:3"
+TEMPLATE_LIBRARY = "apps.playtests.adapters.laneheroes_tags"
 CLOCKS = ("elapsed_ms", *CLOCK_PARTS)
 PHASES = ("preparation", "battle")
 
@@ -203,10 +204,10 @@ class RunSummary:
         self.sequence = self.gaps = self.capture_gaps = 0
         self.context = {}
         self.outcome, self.reason = "unfinished", None
-        self.counts = Counter()
-        self.ultimates = Counter()
+        self.counts: Counter[str] = Counter()
+        self.ultimates: Counter[str] = Counter()
         self.waves = []
-        self.history_counts = Counter()
+        self.history_counts: Counter[str] = Counter()
         self.equipment = []
         self.fallen = []
         self.effects = {"damage": 0, "shield_granted": 0, "freeze_seconds": 0}
@@ -233,7 +234,7 @@ class RunSummary:
             and kind != "capture_gap"
             and previous["type"] != "capture_gap"
         )
-        target = self.phase_clocks[previous["phase"]] if attributable else self.unattributed
+        target = self.phase_clocks[previous["phase"]] if attributable and previous is not None else self.unattributed
         for key in CLOCKS:
             delta = event["clock"][key] - old[key]
             if delta < 0:
@@ -310,7 +311,7 @@ class RunSummary:
 def summarize_cohort(reports):
     reports = list(reports)
     outcomes = Counter(r["outcome"] for r in reports)
-    counts = Counter()
+    counts: Counter[str] = Counter()
     for r in reports:
         counts.update(r["counts"])
     finished = [r for r in reports if r["outcome"] in ("won", "lost")]

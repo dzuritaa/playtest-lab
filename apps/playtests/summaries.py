@@ -11,11 +11,11 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .adapters import ADAPTERS, descriptor, get_adapter
+from .adapters import ADAPTERS, get_adapter
 from .contract_limits import LIMITS
 from .errors import ContractViolation
-from .ingestion import replay, save_state, stored_items
-from .models import PlaytestProject, PlaytestRun, PlaytestRunState
+from .models import PlaytestProject, PlaytestRun
+from .replay import replay_run, stored_items
 from .reporting import summarize_for
 
 
@@ -33,13 +33,24 @@ def observed_summary(run):
     return report
 
 
+def up_to_date():
+    """Runs whose stored summary matches their adapter's current SUMMARY_VERSION."""
+    valid = Q()
+    for name in ADAPTERS:
+        valid |= Q(round__build__adapter=name, summary_version=get_adapter(name).SUMMARY_VERSION) & ~Q(summary={})
+    return valid
+
+
+def pending_rebuild(now=None):
+    """Unexpired runs whose summary is missing, stale or deferred by ingestion (status hook)."""
+    return PlaytestRun.objects.filter(expires_at__gt=now or timezone.now()).exclude(up_to_date()).count()
+
+
 def rebuild(*, apply=False, limit=100, time_budget=15, force=False, after=0):
     if not 1 <= limit <= 1000 or not 0 < time_budget <= 120 or after < 0:
         raise ValueError(_("limit: 1–1000; time-budget: greater than 0 and at most 120 seconds"))
     started, now = monotonic(), timezone.now()
-    valid = Q()
-    for name in ADAPTERS:
-        valid |= Q(round__build__adapter=name, summary_version=get_adapter(name).SUMMARY_VERSION) & ~Q(summary={})
+    valid = up_to_date()
     query = PlaytestRun.objects.filter(expires_at__gt=now, pk__gt=after)
     if not force:
         query = query.exclude(valid)
@@ -65,23 +76,7 @@ def rebuild(*, apply=False, limit=100, time_budget=15, force=False, after=0):
                 )
                 if run is None:
                     continue
-                adapter = descriptor(run.round.build.adapter)
-                items = stored_items(run, LIMITS["max_sequence"])
-                has_gaps, summary, state = replay(adapter.name, items, run.coverage)
-                PlaytestRun.objects.filter(pk=pk).update(
-                    summary=summary, summary_version=adapter.summary_version, has_gaps=has_gaps
-                )
-                if state is not None:
-                    save_state(
-                        run,
-                        adapter,
-                        state,
-                        items[-1][1]["sequence"] if items else 0,
-                        len(items),
-                        exists=PlaytestRunState.objects.filter(run=run).exists(),
-                    )
-                else:
-                    PlaytestRunState.objects.filter(run=run).delete()
+                replay_run(run, run.round.build.adapter, stored_items(run, LIMITS["max_sequence"]))
                 rebuilt += 1
         except (DatabaseError, ContractViolation):
             # Each failed run rolls back separately; no SQL/payload text in the report.

@@ -10,6 +10,7 @@ from .awakening_reporting import summarize_cohort as base_cohort
 from .history import record
 
 SUMMARY_VERSION = "awakening-3:3"
+TEMPLATE_LIBRARY = awakening.TEMPLATE_LIBRARY
 RESPONSES = ("counter", "scatter", "silence", "ignored")
 THREATS = ("investigation", "raid", "occult")
 
@@ -84,12 +85,12 @@ def curve_points(curve):
 class RunSummary(BaseSummary):
     def __init__(self, coverage):
         super().__init__(coverage)
-        self.spawned = Counter()
-        self.resolved = Counter()
+        self.spawned: Counter[str] = Counter()
+        self.resolved: Counter[tuple[str, str]] = Counter()
         self.threat_decisions = []
         self.snapshots = []
         self.speeds = []
-        self.speed_transitions = Counter()
+        self.speed_transitions: Counter[tuple[int, int]] = Counter()
 
     def add(self, session_id, event):
         super().add(session_id, event)
@@ -127,7 +128,10 @@ class RunSummary(BaseSummary):
 def summarize_cohort(reports):
     reports = list(reports)
     result = base_cohort(reports)
-    spawned, resolved, speeds, reasons = Counter(), Counter(), Counter(), Counter()
+    spawned: Counter[str] = Counter()
+    resolved: Counter[tuple[str, str]] = Counter()
+    speeds: Counter[tuple[int, int]] = Counter()
+    reasons: Counter[str | None] = Counter()
     annual = defaultdict(list)
     for report in reports:
         reasons[report["reason"]] += 1

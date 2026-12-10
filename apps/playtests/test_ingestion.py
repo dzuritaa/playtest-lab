@@ -305,7 +305,9 @@ class ReceiverTests(LabFixture):
             self.assertEqual(self.post().status_code, 200)
 
     def test_global_rate_excludes_invalid_json_and_project_rate_counts_retries(self):
-        with self.settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 2}):
+        # The global ceiling must stay above the per-project one.
+        limits = {"requests_global_per_minute": 2, "requests_per_project_per_minute": 1}
+        with self.settings(PLAYTESTS_INGESTION_LIMITS=limits):
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
             self.assertEqual(self.client.post(ENDPOINT, "{", content_type="application/json").status_code, 400)
             self.assertEqual(self.post().status_code, 201)
@@ -530,7 +532,12 @@ class ReceiverConcurrencyTests(TransactionTestCase):
         self.assertEqual(PlaytestRun.objects.count(), 1)
         self.assertEqual(PlaytestBudget.objects.get().daily_events, 5)
 
-    @override_settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 1})
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 121})
     def test_global_rate_is_atomic_across_workers(self):
+        # One global slot left, above the default project ceiling of 120: only one request fits.
+        now = timezone.now()
+        PlaytestRateWindow.objects.create(
+            key="global", window_started_at=now, refilled_at=now, expires_at=now + timedelta(minutes=2), count=120
+        )
         result = self.race([self.body, deepcopy(self.body)])
         self.assertEqual(sorted(status for status, _ in result), [201, 429])

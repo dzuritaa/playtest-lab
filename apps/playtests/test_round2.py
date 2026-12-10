@@ -19,9 +19,10 @@ from .adapters import ADAPTERS, Adapter, descriptor
 from .contract import ROOT, InvalidJSON, compact, validate_bytes
 from .errors import IngestionError
 from .forms import BuildForm, DecisionForm
-from .ingestion import load_batch, receive_batch, replay
+from .ingestion import load_batch, receive_batch
 from .models import PlaytestBuild, PlaytestRateWindow, PlaytestRun, PlaytestRunState
 from .policy import ingestion_policy_check, limits
+from .replay import replay
 from .summaries import rebuild
 from .test_ingestion_incremental import STREAMS, IncrementalTestCase, chunks, load_stream, ruleset_of
 from .tests import LabFixture
@@ -87,7 +88,7 @@ class LifecycleTests(LabFixture):
 
 class PolicyTests(SimpleTestCase):
     def test_policy_only_accepts_positive_integer_tightenings(self):
-        for invalid in (
+        invalid_values: tuple[object, ...] = (
             [],
             None,
             {"typo": 1},
@@ -95,7 +96,8 @@ class PolicyTests(SimpleTestCase):
             {"max_events_per_batch": True},
             {"max_events_per_batch": 0},
             {"max_events_per_batch": 1.5},
-        ):
+        )
+        for invalid in invalid_values:
             with self.subTest(policy=invalid), override_settings(PLAYTESTS_INGESTION_LIMITS=invalid):
                 self.assertEqual(ingestion_policy_check(None)[0].id, "playtests.E010")
                 with self.assertRaises(ImproperlyConfigured):
@@ -210,14 +212,16 @@ class ReplayRegressionTests(IncrementalTestCase):
             runs.append(PlaytestRun.objects.get(round=round_))
         original = replay
 
+        first = True
+
         def failing(adapter, events, coverage):
-            if events[0][1]["event_id"] == items[0][1]["event_id"] and failing.first:
-                failing.first = False
+            nonlocal first
+            if events[0][1]["event_id"] == items[0][1]["event_id"] and first:
+                first = False
                 raise DatabaseError("must never leak SQL")
             return original(adapter, events, coverage)
 
-        failing.first = True
-        with patch("apps.playtests.summaries.replay", side_effect=failing):
+        with patch("apps.playtests.replay.replay", side_effect=failing):
             result = rebuild(apply=True, force=True)
         self.assertEqual(result["failed"], [runs[0].pk])
         self.assertEqual(result["rebuilt"], 1)

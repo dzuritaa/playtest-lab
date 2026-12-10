@@ -37,7 +37,13 @@ def limits():
     for key, value in overrides.items():
         if key not in POLICY_KEYS or type(value) is not int or not 1 <= value <= LIMITS[key]:
             raise ImproperlyConfigured(f"Invalid PLAYTESTS_INGESTION_LIMITS ceiling: {key!r}.")
-    return {**LIMITS, **overrides}
+    effective = {**LIMITS, **overrides}
+    if effective["requests_global_per_minute"] <= effective["requests_per_project_per_minute"]:
+        raise ImproperlyConfigured(
+            "PLAYTESTS_INGESTION_LIMITS must keep requests_global_per_minute greater than "
+            "requests_per_project_per_minute."
+        )
+    return effective
 
 
 @register()

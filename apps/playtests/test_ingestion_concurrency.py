@@ -15,8 +15,9 @@ from django.utils import timezone
 
 from . import test_ingestion as ingestion_tests
 from .contract import LIMITS
-from .ingestion import receive_batch, replay, stored_items
+from .ingestion import receive_batch
 from .models import PlaytestBudget, PlaytestEvent, PlaytestReceipt, PlaytestRound, PlaytestRun
+from .replay import replay, stored_items
 from .retention import charges, purge
 
 

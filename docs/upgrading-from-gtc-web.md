@@ -34,7 +34,7 @@ Two consequences drive the cutover:
 
 ## What is imported
 
-`import_playtest_config` reads the JSON list written by `manage.py dumpdata` on `gtc-web`.
+`import_playtest_config` reads the JSON list written by `manage.py dumpdata` on `gtc-web`. The command is a thin CLI over `apps/playtests/importer.py`.
 
 | gtc-web | Playtest Lab | Kept |
 | --- | --- | --- |
@@ -47,10 +47,11 @@ Two consequences drive the cutover:
 With `--include-runs`, for every run whose `expires_at` is still in the future:
 
 - testers, runs, sessions, events and receipts keep their client IDs, receipt IDs and content hashes, so a retried batch gets its original receipt (`200`);
-- each event's content hash and size are verified against its payload; a mismatch rejects the import;
+- every event and comment passes the same contract checks as `POST /batches/`: each stored event is wrapped in a one-event batch with the run's real IDs and checked by `ingestion.load_batch` (deployment limits, strict JSON, closed adapter schema, event-local invariants) and `check_identity` (round, build, adapter, ruleset). An unknown or identity field, an out-of-range value or an over-long comment rejects the import, even when the export's hash was recomputed to match;
+- events are stored through `ingestion.event_row`, so payload normalization, size and content hash are computed exactly as ingestion computes them; an export hash or size that differs rejects the import;
 - `first_received_at` and `expires_at` are copied, never extended: data is still deleted six months after its first receipt on `gtc-web`;
 - comments are redacted with this server's rules (`gtc-web` stored them verbatim) and keep the hash of the original wire comment;
-- summaries and incremental stream state are recomputed with this repository's adapter code, which also re-validates every run;
+- every run is replayed by `replay.replay_run`, which validates the whole stream with this repository's adapter code and stores the summary and incremental stream state;
 - the project's retained budget is charged for the imported data; daily counters are left alone.
 
 Expired runs are skipped and counted in the report.
@@ -60,7 +61,7 @@ Not imported: memberships (user accounts are separate; assign readers and review
 Behaviour:
 
 - **Dry-run by default.** Without `--apply` the command runs the whole import inside a transaction, prints the report and rolls back.
-- **One transaction.** With `--apply`, everything is written or nothing is.
+- **One transaction.** With `--apply`, everything is written or nothing is. A rejected event, comment or run rolls back the configuration imported before it as well.
 - **Idempotent.** Re-running the same export creates nothing and reports every row as `unchanged`.
 - **Mismatches are rejected.** An existing row whose identity differs from the export (another `collection_id`, `source_revision`, adapter or ruleset, studio name, registry mapping, run content…) aborts the import and names the model, key and fields. Operational state changed here after the import (paused, enabled, archived, closed) is not compared and is kept.
 

@@ -6,6 +6,7 @@ allocation uses only adjacent observations. Unattributed time stays explicit.
 
 from collections import Counter
 from statistics import median
+from typing import Any
 
 from ..errors import ContractViolation
 from .history import coverage, record
@@ -49,7 +50,7 @@ class RunSummary:
         self.spent = spent_zero()
         self.last_month = None
         self.checkpoints = []
-        self.history_counts = Counter()
+        self.history_counts: Counter[str] = Counter()
 
     def add(self, session_id, event):
         sequence, kind, phase = event["sequence"], event["type"], event["phase"]
@@ -82,7 +83,7 @@ class RunSummary:
             and kind != "capture_gap"
             and previous["type"] != "capture_gap"
         )
-        destination = self.phase_clocks[previous["phase"]] if allocate else self.unattributed
+        destination = self.phase_clocks[previous["phase"]] if allocate and previous is not None else self.unattributed
         for key in CLOCKS:
             self.clock[key] += delta[key]
             destination[key] += delta[key]
@@ -194,7 +195,7 @@ def summarize_cohort(reports):
             }
             for value, count in counts.most_common()
         ]
-    usage = {}
+    usage: dict[tuple, dict[str, Any]] = {}
     phases = [{"id": phase, "observed_ms": 0, "runs_observed": 0, "runs_bounded": 0} for phase in PHASES]
     totals = clock_zero()
     spent = spent_zero()

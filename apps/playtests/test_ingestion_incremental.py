@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import random
 from types import ModuleType
+from typing import Any
 from unittest.mock import patch
 import uuid
 
@@ -22,9 +23,10 @@ from .adapters import ADAPTERS
 from .adapters.state import StateMismatch, decode, encode
 from .contract import LIMITS, compact
 from .errors import ContractViolation
-from .ingestion import load_batch, receive_batch, replay, stored_items
+from .ingestion import load_batch, receive_batch
 from .models import PlaytestBudget, PlaytestEvent, PlaytestRun, PlaytestRunState
-from .summaries import rebuild
+from .replay import replay, replay_run, stored_items
+from .summaries import pending_rebuild, rebuild
 from .tests import LabFixture, create_build
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts/playtests"
@@ -75,7 +77,9 @@ def ruleset_of(adapter, events):
 
 def chunks(rng, events):
     """Split into per-session, sequence-contiguous batches of random size."""
-    result, current, size = [], [], rng.randint(1, 12)
+    result: list[list[tuple[str, dict[str, Any]]]] = []
+    current: list[tuple[str, dict[str, Any]]] = []
+    size = rng.randint(1, 12)
     for item in events:
         if current and (item[0] != current[0][0] or len(current) >= size):
             result.append(current)
@@ -159,7 +163,7 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
                     round_ = self.collection(adapter, ruleset_of(adapter, events))
                     run_envelope = {**envelope, "run_id": str(uuid.uuid4()), "tester_id": str(uuid.uuid4())}
                     parts = chunks(rng, events)
-                    sent = []
+                    sent: list[dict[str, Any]] = []
                     with patch.object(ingestion, "stored_items", wraps=ingestion.stored_items) as loaded:
                         for kind, index in plan(rng, parts, mode):
                             if kind == "retry":
@@ -367,3 +371,80 @@ class LongRunBenchmarkTests(IncrementalTestCase):
                 if "SELECT" in q["sql"] and "playtestevent" in q["sql"]
             )
         )
+
+
+class GapFillBoundTests(IncrementalTestCase):
+    """O3-2: a gap fill on a long run never replays the stored run inside the request."""
+
+    def long_run_with_gap(self, total, missing):
+        envelope, events = long_run_events(total)
+        envelope = {key: value for key, value in envelope.items() if key != "events"}
+        session = envelope["session_id"]
+        round_ = self.collection("awakening-6", "alignment-7")
+        receive_batch(self.batch(envelope, round_, [(session, event) for event in events[:3]]))
+        run = PlaytestRun.objects.get(round=round_)
+        stored = run.sessions.get()
+        gap = [event for event in events if event["sequence"] == missing]
+        rest = [event for event in events[3:] if event["sequence"] != missing]
+        PlaytestEvent.objects.bulk_create(
+            (ingestion.event_row(run, stored, session, event) for event in rest), batch_size=2000
+        )
+        replay_run(run, "awakening-6", stored_items(run, LIMITS["max_sequence"]))
+        return envelope, round_, run, [(session, event) for event in gap]
+
+    def test_twenty_thousand_event_gap_fill_defers_the_replay_to_rebuild(self):
+        total = LIMITS["max_sequence"] - 1
+        self.assertGreater(total, 9 * ingestion.MAX_INLINE_REPLAY_EVENTS)
+        envelope, round_, run, gap = self.long_run_with_gap(total, missing=5000)
+        run.refresh_from_db()
+        self.assertTrue(run.has_gaps)
+        with (
+            patch.object(ingestion, "stored_items", wraps=ingestion.stored_items) as loaded,
+            patch.object(ingestion, "replay", wraps=ingestion.replay) as replayed,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            receipt, created = receive_batch(self.batch(envelope, round_, gap))
+        self.assertTrue(created)
+        self.assertEqual(receipt.accepted_events, 1)
+        # Bounded: no stored payload is read and nothing is replayed in the request.
+        self.assertEqual((loaded.call_count, replayed.call_count), (0, 0))
+        payload_reads = [
+            q["sql"]
+            for q in queries
+            if q["sql"].startswith("SELECT") and "playtestevent" in q["sql"] and "payload" in q["sql"]
+        ]
+        self.assertEqual(payload_reads, [])
+        self.assertLess(len(queries), 40)
+        run.refresh_from_db()
+        self.assertEqual((run.summary, run.summary_version), ({}, ""))
+        self.assertFalse(PlaytestRunState.objects.filter(run=run).exists())
+        self.assertEqual(run.events.count(), total)
+        self.assertEqual(pending_rebuild(), 1)
+
+        # Later in-order batches of a pending run stay bounded too, until maintenance runs.
+        extra = deepcopy(gap[0][1])
+        extra.update(event_id=str(uuid.uuid4()), sequence=total + 1)
+        with patch.object(ingestion, "stored_items", wraps=ingestion.stored_items) as loaded:
+            receive_batch(self.batch(envelope, round_, [(gap[0][0], extra)]))
+        self.assertEqual(loaded.call_count, 0)
+        self.assertEqual(pending_rebuild(), 1)
+
+        self.client.force_login(self.reader)
+        from django.urls import reverse
+
+        response = self.client.get(reverse("playtests:run", args=[self.lab.pk, round_.pk, run.pk]))
+        self.assertContains(response, "Summary rebuild pending")
+
+        result = rebuild(apply=True)
+        self.assertEqual((result["rebuilt"], result["failed"], result["remaining"]), (1, [], 0))
+        self.assert_matches_full_replay(run)
+        self.assertFalse(run.has_gaps)
+        self.assertEqual(pending_rebuild(), 0)
+
+    def test_small_runs_still_replay_gap_fills_inline(self):
+        envelope, round_, run, gap = self.long_run_with_gap(200, missing=150)
+        with patch.object(ingestion, "stored_items", wraps=ingestion.stored_items) as loaded:
+            receive_batch(self.batch(envelope, round_, gap))
+        self.assertEqual(loaded.call_count, 1)
+        self.assert_matches_full_replay(run)
+        self.assertFalse(run.has_gaps)

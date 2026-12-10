@@ -1,4 +1,4 @@
-"""Collection configuration JSON retained alongside the separate review interface."""
+"""Collection configuration JSON routes; the HTML review interface lives in review.py."""
 
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -7,6 +7,7 @@ from django.views.decorators.http import require_safe
 from .models import PlaytestProject
 from .permissions import can_review
 from .privacy import private
+from .queries import lab_rounds, project_for
 
 
 def private_json(data, *, attachment=None):
@@ -16,13 +17,6 @@ def private_json(data, *, attachment=None):
     if attachment:
         response["Content-Disposition"] = f'attachment; filename="{attachment}"'
     return response
-
-
-def project_for(user, pk):
-    return get_object_or_404(
-        PlaytestProject.objects.visible_to(user).select_related("project__studio"),
-        pk=pk,
-    )
 
 
 def build_data(build):
@@ -44,6 +38,7 @@ def round_data(round_):
         "question": round_.question,
         "player_profile": round_.player_profile,
         "browser_origin": round_.browser_origin,
+        "require_browser_origin": round_.require_browser_origin,
         "collection_id": str(round_.collection_id),
         "status": round_.status,
         "opened_at": round_.opened_at,
@@ -98,12 +93,6 @@ def round_detail(request, project_id, round_id):
         pk=round_id,
     )
     return private_json(round_data(round_))
-
-
-def lab_rounds(lab):
-    from .models import PlaytestRound
-
-    return PlaytestRound.objects.filter(build__project=lab).select_related("build__project")
 
 
 @private

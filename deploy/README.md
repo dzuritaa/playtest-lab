@@ -2,7 +2,7 @@
 
 ## 1. Reverse Proxy as the Abuse-Protection Front Door
 
-Playtest Lab runs Gunicorn on `127.0.0.1:8000` by default and expects a reverse proxy (see [nginx.conf](nginx.conf)) in front of it.
+Docker Compose publishes Gunicorn on host `127.0.0.1:8000` by default. The process itself defaults to `0.0.0.0:8000` inside its container; for bare-metal hosting set `GUNICORN_BIND=127.0.0.1:8000`. Place a reverse proxy (see [nginx.conf](nginx.conf)) in front of it.
 
 Why the proxy is required in production:
 
@@ -11,17 +11,18 @@ Why the proxy is required in production:
 - **TLS termination and trusted proxy headers:** Nginx terminates TLS 1.2/1.3 and overwrites `X-Forwarded-Proto` with `$scheme`. Two separate settings govern forwarded headers:
   - **`DJANGO_SECURE_PROXY_SSL_HEADER=HTTP_X_FORWARDED_PROTO,https` (Django):** Django reads `HTTP_X_FORWARDED_PROTO` directly from the WSGI environment; Gunicorn's `GUNICORN_FORWARDED_ALLOW_IPS` does **not** shield it from header spoofing. The real safeguard is network isolation (`BIND_ADDRESS=127.0.0.1` so untrusted clients cannot bypass Nginx) plus Nginx overwriting `X-Forwarded-Proto`. Set `DJANGO_SECURE_PROXY_SSL_HEADER=` (empty) whenever Gunicorn is reachable without a trusted TLS reverse proxy.
   - **`GUNICORN_FORWARDED_ALLOW_IPS` (Gunicorn):** Controls which peer IPs Gunicorn trusts for its own `wsgi.url_scheme` and `REMOTE_ADDR` handling. Use `127.0.0.1` when host Nginx talks directly to host Gunicorn. When host Nginx proxies to the Docker Compose `web` container on `127.0.0.1:8000`, Docker bridge NAT rewrites the peer IP seen inside the container to the **Docker bridge gateway** (for example `172.17.0.1` or the Compose network gateway `172.x.0.1`), not `127.0.0.1`; set `GUNICORN_FORWARDED_ALLOW_IPS` to that bridge gateway IP/CIDR (or `172.16.0.0/12` on a host-loopback-bound stack) while keeping `BIND_ADDRESS=127.0.0.1`.
-- **Privacy-safe logging:** Private pages and the proxy both send `Referrer-Policy: no-referrer` so browsers never attach private URLs or `?tester=` UUIDs to static or follow-up requests. `deploy/nginx.conf` defines `log_format playtest_safe` (omitting query strings and `$http_referer`), suppresses access logs on `/playtests/`, `/api/playtests/`, and health probes via `map $uri $playtest_loggable` and `access_log off`, sets `log_not_found off`, and sets server-level `error_log` to `crit` (because Nginx appends raw client `Referer` headers to `error`-level entries on upstream or file errors; Django and Gunicorn emit sanitized HTTP error logs via `PlaytestPrivacyFilter`).
+- **Privacy-safe logging:** Private pages and the proxy both send `Referrer-Policy: no-referrer` so browsers never attach private URLs or `?tester=` UUIDs to static or follow-up requests. `deploy/nginx.conf` defines `log_format playtest_safe` (omitting query strings and `$http_referer`), suppresses access logs on `/playtests/`, `/api/playtests/`, `/admin/playtests/`, and health probes via `map $uri $playtest_loggable` and `access_log off`, sets `log_not_found off`, and sets server-level `error_log` to `crit` (because Nginx appends raw client `Referer` headers to `error`-level entries on upstream or file errors; Django and Gunicorn emit sanitized HTTP error logs via `PlaytestPrivacyFilter`).
 
 ## 2. Scheduled Retention Purge (6-Month Expiry)
 
 `MAINTENANCE_MAX_AGE_MINUTES` defaults to `1500` (25 hours) regardless of `PLAYTESTS_COLLECTION_ENABLED`. Whenever collection is enabled **or** stored runs/testers exist, `/readyz/` returns `503 degraded` until a successful `purge_playtests --apply` heartbeat exists and stays fresh (empty instances with collection disabled return `200 ok`).
 
-- **Docker Compose:** The `maintenance` service in `docker-compose.yml` runs `purge_playtests --apply` in a bounded loop until complete, verifies state with `playtest_status --check`, and repeats hourly (`MAINTENANCE_INTERVAL_SECONDS=3600`).
-- **Non-Docker hosts (cron):** Run the bounded purge loop hourly and verify with `playtest_status --check`:
+- **Docker Compose:** The `maintenance` service in `docker-compose.yml` runs `purge_playtests --apply` in a bounded loop (default 25 runs/pass × 20 passes/cycle = up to 500 runs/cycle, configurable via `PURGE_LIMIT`, `PURGE_BATCH_SIZE`, `PURGE_TIME_BUDGET`, `PURGE_MAX_PASSES`, and `MAINTENANCE_INTERVAL_SECONDS`), then runs up to 20 summary-rebuild passes (`rebuild_playtest_summaries --apply --limit 100 --time-budget 15`, configurable via `SUMMARY_MAX_PASSES`), verifies state with `playtest_status --check`, and repeats hourly. Pending summaries warn without failing readiness.
+- **Non-Docker hosts (cron):** Run the bounded purge and summary-rebuild loops hourly and verify retention with `playtest_status --check`:
 
 ```cron
-15 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import subprocess,sys; [sys.exit(0) for _ in range(20) if subprocess.run([".venv/bin/python","manage.py","purge_playtests","--apply"]).returncode==0]' && .venv/bin/python manage.py playtest_status --check
+15 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import subprocess,sys; [sys.exit(0) for _ in range(20) if subprocess.run([".venv/bin/python","manage.py","purge_playtests","--apply"]).returncode==0]; sys.exit(1)' && .venv/bin/python manage.py playtest_status --check
+20 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import json,subprocess,sys; [sys.exit(0) for _ in range(20) if json.loads(subprocess.check_output([".venv/bin/python","manage.py","rebuild_playtest_summaries","--apply","--limit","100","--time-budget","15"]))["complete"]]; sys.exit(1)'
 ```
 
 ## 3. PostgreSQL Backup and Restore

@@ -12,7 +12,7 @@ cd playtest-lab
 uv sync --frozen
 ```
 
-Optional local `.env` for interactive development (`DJANGO_ENV=development` enables reading `.env`):
+Optional local `.env` for interactive development (`DJANGO_ENV=development` enables reading `.env`; `.env.example` keeps `DJANGO_DEBUG=false`, so set `DJANGO_DEBUG=true` only when running bare-metal local `manage.py runserver`, never in Docker Compose):
 
 ```bash
 cp .env.example .env
@@ -28,6 +28,12 @@ Run these before opening a pull request (set `PYTHONDONTWRITEBYTECODE=1` to keep
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 uv run --script contracts/playtests/validate.py --self-test
+```
+
+Expected output (including stream checks and adapter hooks):
+
+```json
+{"input": "self-test", "valid": true, "valid_batches": 97, "rejected_cases": 199, "adapters": ["awakening-1", "awakening-2", "awakening-3", "awakening-4", "awakening-5", "awakening-6", "laneheroes-1"], "streams": 26, "adapter_checks": ["awakening-1"]}
 ```
 
 ### 2. Django checks and migration consistency
@@ -53,11 +59,15 @@ DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage report
 ```
 
-### 4. Lint and formatting
+### 4. Lint, formatting, type checking, and dependency audit
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+PYTHONDONTWRITEBYTECODE=1 uv run mypy
+PYTHONDONTWRITEBYTECODE=1 uv export --frozen --no-emit-project --quiet -o /tmp/playtest-lab-reqs.txt && \
+  uv run pip-audit --require-hashes --disable-pip -r /tmp/playtest-lab-reqs.txt && \
+  rm -f /tmp/playtest-lab-reqs.txt
 ```
 
 ### 5. Translations (i18n)

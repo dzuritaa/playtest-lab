@@ -915,6 +915,7 @@
                   },
                   "madness_dread": {
                     "type": "number",
+                    "maximum": 1000000000,
                     "minimum": 0
                   },
                   "quickened_sites": {

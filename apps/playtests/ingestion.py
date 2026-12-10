@@ -8,7 +8,6 @@ row FOR UPDATE first, so it never overlaps a batch of the same project.
 
 import calendar
 from datetime import timezone as datetime_timezone
-import hashlib
 import json
 
 from django.db import IntegrityError, connection, transaction
@@ -19,7 +18,8 @@ from .adapters import descriptor
 from .adapters.state import StateMismatch
 from .collection import collection_error
 from .comments import redact
-from .contract import LIMITS, InvalidJSON, compact, depth, validate_bytes
+from .contract import InvalidJSON, compact, depth, validate_bytes
+from .contract_limits import LIMITS
 from .errors import ContractViolation, IngestionError
 from .models import (
     PlaytestBudget,
@@ -34,24 +34,18 @@ from .models import (
     PlaytestTester,
 )
 from .policy import limits
-
-
-def normalized(value):
-    if isinstance(value, dict):
-        return {key: normalized(item) for key, item in sorted(value.items())}
-    if isinstance(value, list):
-        return [normalized(item) for item in value]
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    return value
-
-
-def canonical(value):
-    return compact(normalized(value))
-
-
-def digest(value):
-    return hashlib.sha256(canonical(value)).hexdigest()
+from .replay import (
+    MAX_INLINE_REPLAY_EVENTS,
+    by_sequence,
+    canonical,
+    digest,
+    event_hash,
+    mark_stale,
+    normalized,
+    replay,
+    save_state,
+    stored_items,
+)
 
 
 def load_batch(raw):
@@ -60,9 +54,7 @@ def load_batch(raw):
         if len(raw) > configured["max_body_bytes"]:
             raise IngestionError("payload_too_large", 413)
         batch = validate_bytes(raw)
-        if len(raw) > configured["max_body_bytes"] or any(
-            len(compact(event)) > configured["max_event_bytes"] for event in batch["events"]
-        ):
+        if any(len(compact(event)) > configured["max_event_bytes"] for event in batch["events"]):
             raise IngestionError("payload_too_large", 413)
         if depth(batch) > configured["max_json_depth"]:
             raise IngestionError("invalid_json", 400)
@@ -102,8 +94,20 @@ def check_collection(round_, project, now, origin):
         raise error
 
 
-def by_sequence(items):
-    return sorted(items, key=lambda item: item[1]["sequence"])
+def check_identity(round_, batch):
+    """The batch must name this round, its build and adapter, and the build's ruleset."""
+    if (
+        str(round_.pk) != batch["round_id"]
+        or str(round_.build_id) != batch["build_id"]
+        or round_.build.adapter != batch["adapter"]
+    ):
+        raise IngestionError("collection_unavailable", 404)
+    # A build plays one ruleset; a run started under another rules version is incompatible.
+    if any(
+        event["type"] in ("run_started", "capture_started") and event["data"]["ruleset"] != round_.build.ruleset
+        for event in batch["events"]
+    ):
+        raise IngestionError("unsupported_version", 422)
 
 
 def share_lock(model, pk):
@@ -118,46 +122,6 @@ def share_lock(model, pk):
             f"SELECT 1 FROM {quote(model._meta.db_table)} WHERE {quote(model._meta.pk.column)} = %s FOR SHARE",
             [pk],
         )
-
-
-def stored_items(run, maximum):
-    """Every stored event of a run as (session client id, payload): the full-replay input."""
-    rows = run.events.order_by("sequence").values_list("session__client_id", "payload")[: maximum + 1]
-    return [(str(session_id), payload) for session_id, payload in rows]
-
-
-def replay(adapter, items, coverage):
-    """Validate and summarize a whole run. Returns (has_gaps, summary, state or None)."""
-    adapter = descriptor(adapter)
-    items = by_sequence([(str(session_id), event) for session_id, event in items])
-    if adapter.state_version is None:
-        has_gaps = adapter.implementation.validate_stream(items, coverage)
-        return has_gaps, summarize(adapter, items, coverage), None
-    state = adapter.start_state(coverage)
-    state.validate(items)
-    state.summarize(items)
-    return state.has_gaps, state.result(), state
-
-
-def summarize(adapter, items, coverage):
-    from .reporting import summarize_for
-
-    return summarize_for(adapter.name, items, coverage)
-
-
-def save_state(run, adapter, state, last_sequence, event_count, *, exists):
-    stream, summary = state.dump()
-    values = {
-        "version": adapter.state_version,
-        "last_sequence": last_sequence,
-        "event_count": event_count,
-        "stream": stream,
-        "summary": summary,
-    }
-    if exists:
-        PlaytestRunState.objects.filter(run=run).update(**values)
-    else:
-        PlaytestRunState.objects.create(run=run, **values)
 
 
 def resumable(adapter, run, row, fresh_items):
@@ -263,60 +227,78 @@ def charge_budget(project, events, byte_count, today, configured):
     )
 
 
+def event_row(run, session, session_id, event):
+    """The stored form of one contract-valid event: normalized payload, size and content hash."""
+    return PlaytestEvent(
+        run=run,
+        session=session,
+        client_id=event["event_id"],
+        sequence=event["sequence"],
+        content_hash=event_hash(session_id, event),
+        payload=normalized(event),
+        size_bytes=len(canonical(event)),
+    )
+
+
 def fresh_events(run, session, batch):
     """Deduplicate only IDs/sequences mentioned in this batch, rejecting changed content."""
     hash_by_id, hash_by_sequence = stored_matches(run, batch["events"])
     fresh = []
     for event in batch["events"]:
-        event_hash = digest({"session_id": batch["session_id"], "event": event})
+        row = event_row(run, session, batch["session_id"], event)
         old = hash_by_id.get(event["event_id"]) or hash_by_sequence.get(event["sequence"])
         if old:
-            if old != event_hash:
+            if old != row.content_hash:
                 raise IngestionError("content_conflict", 409)
         else:
-            fresh.append(
-                PlaytestEvent(
-                    run=run,
-                    session=session,
-                    client_id=event["event_id"],
-                    sequence=event["sequence"],
-                    content_hash=event_hash,
-                    payload=normalized(event),
-                    size_bytes=len(canonical(event)),
-                )
-            )
+            fresh.append(row)
     return fresh
 
 
+def stored_count(run, row):
+    """Stored events of a run: from current state when present, else one indexed COUNT."""
+    return row.event_count if row is not None else run.events.count()
+
+
 def fold_events(adapter, run, batch, fresh, created, configured):
-    """Append current bounded state, or use the shared full replay on fallback."""
+    """Fold the batch into the run's summary and state with bounded work.
+
+    Returns (appended, row, items, event_count, outcome). ``outcome`` is
+    (has_gaps, summary, state), or None when the replay is deferred to maintenance.
+    """
     fresh_items = by_sequence([(batch["session_id"], item.payload) for item in fresh])
     row = None
     if created:
-        # A run inserted by this transaction has no stored events to replay.
+        # A run inserted by this transaction has no stored events: the batch is the whole run.
         state = adapter.start_state(run.coverage) if adapter.state_version else None
-    elif adapter.state_version:
-        row = PlaytestRunState.objects.filter(run=run).first()
+        event_count = 0
+    else:
+        if adapter.state_version:
+            row = PlaytestRunState.objects.filter(run=run).first()
         state = resumable(adapter, run, row, fresh_items)
-    else:
-        state = None
-    appended = state is not None
-    if appended:
-        # Common path: the batch extends the run in sequence order; stored events stay unread.
-        event_count, items = (row.event_count if row else 0), fresh_items
-    else:
-        # Gap fill, out-of-order batch, missing or stale state, or no incremental support.
-        items = by_sequence(stored_items(run, configured["max_sequence"]) + fresh_items)
-        event_count = len(items) - len(fresh_items)
+        event_count = stored_count(run, row)
     if event_count + len(fresh) > configured["max_sequence"]:
         raise IngestionError("quota_exceeded", 429, 86400)
-    if appended:
-        state.validate(items)
-        state.summarize(items)
-        has_gaps, summary = state.has_gaps, state.result()
-    else:
-        has_gaps, summary, state = replay(adapter.name, items, run.coverage)
-    return appended, row, items, event_count, has_gaps, summary, state
+    if state is not None:
+        # Common path: the batch extends the run in sequence order; stored events stay unread.
+        state.validate(fresh_items)
+        state.summarize(fresh_items)
+        return True, row, fresh_items, event_count, (state.has_gaps, state.result(), state)
+    if created:
+        return True, row, fresh_items, event_count, replay(adapter.name, fresh_items, run.coverage)
+    # Gap fill, out-of-order batch, missing or stale state, or no incremental support.
+    if event_count > MAX_INLINE_REPLAY_EVENTS:
+        # Bounded request work: keep the contract-valid events, replay in maintenance.
+        return False, row, fresh_items, event_count, None
+    items = by_sequence(stored_items(run, configured["max_sequence"]) + fresh_items)
+    return False, row, items, event_count, replay(adapter.name, items, run.coverage)
+
+
+def redacted_comment(comment, configured):
+    """The stored form of a wire comment: contact data redacted, within the configured length."""
+    text, redacted = redact(comment["text"])
+    # Redaction markers can lengthen text; keep within the deployment's tightened limit.
+    return {**comment, "text": text[: configured["max_comment_characters"]]}, redacted
 
 
 def prepare_comment(run, round_, batch, configured):
@@ -326,8 +308,7 @@ def prepare_comment(run, round_, batch, configured):
     redacted = False
     comment_hash = digest(comment) if comment else ""
     if comment:
-        text, redacted = redact(comment["text"])
-        comment = {**comment, "text": text}
+        comment, redacted = redacted_comment(comment, configured)
     new_comment = False
     if comment:
         old = run.comments.filter(client_id=comment["comment_id"]).first()
@@ -362,18 +343,7 @@ def receive_batch(batch, *, origin=None):
         check_collection(round_, project, now, origin)
         if descriptor(round_.build.adapter).status == "retired":
             raise IngestionError("unsupported_version", 422)
-        if (
-            str(round_.pk) != batch["round_id"]
-            or str(round_.build_id) != batch["build_id"]
-            or round_.build.adapter != batch["adapter"]
-        ):
-            raise IngestionError("collection_unavailable", 404)
-        # A build plays one ruleset; a run started under another rules version is incompatible.
-        if any(
-            event["type"] in ("run_started", "capture_started") and event["data"]["ruleset"] != round_.build.ruleset
-            for event in batch["events"]
-        ):
-            raise IngestionError("unsupported_version", 422)
+        check_identity(round_, batch)
         batch_hash = digest(batch)
         # The run lock serializes every batch of this run, including retries of this batch.
         run = locked_run(project, batch["run_id"])
@@ -404,9 +374,7 @@ def receive_batch(batch, *, origin=None):
             raise IngestionError("quota_exceeded", 429, 86400)
         fresh = fresh_events(run, session, batch)
         adapter = descriptor(round_.build.adapter)
-        appended, row, items, event_count, has_gaps, summary, state = fold_events(
-            adapter, run, batch, fresh, created, configured
-        )
+        appended, row, items, event_count, outcome = fold_events(adapter, run, batch, fresh, created, configured)
         comment, comment_hash, redacted, new_comment = prepare_comment(run, round_, batch, configured)
         byte_count = sum(item.size_bytes for item in fresh) + configured["receipt_metadata_bytes"]
         if new_comment:
@@ -424,17 +392,16 @@ def receive_batch(batch, *, origin=None):
                 redacted=redacted,
                 content_hash=comment_hash,
             )
-        if fresh or not appended:
+        if outcome is None:
+            if fresh:
+                mark_stale(run)
+        elif fresh or not appended:
+            has_gaps, summary, state = outcome
             if state is not None:
-                run.summary = summary
                 last_sequence = items[-1][1]["sequence"] if items else 0
                 save_state(run, adapter, state, last_sequence, event_count + len(fresh), exists=row is not None)
-            else:
-                run.summary = summary
-            run.has_gaps = has_gaps
-            run.summary_version = adapter.summary_version
             PlaytestRun.objects.filter(pk=run.pk).update(
-                has_gaps=run.has_gaps, summary=run.summary, summary_version=run.summary_version
+                has_gaps=has_gaps, summary=summary, summary_version=adapter.summary_version
             )
         try:
             with transaction.atomic():

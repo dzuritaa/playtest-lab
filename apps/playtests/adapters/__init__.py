@@ -51,6 +51,15 @@ class Adapter:
         return self.implementation.SUMMARY_VERSION
 
     @property
+    def template_library(self) -> str | None:
+        """Dotted path of a ``template.Library`` module with this game's review filters.
+
+        Declared as ``TEMPLATE_LIBRARY`` in the adapter module; ``{% load adapter_tags %}``
+        exposes the filters of every registered adapter's library.
+        """
+        return getattr(self.implementation, "TEMPLATE_LIBRARY", None)
+
+    @property
     def state_version(self) -> str | None:
         """Version of resumable stream state, or None when only full replay is supported.
 

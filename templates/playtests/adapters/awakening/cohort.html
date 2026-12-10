@@ -1,4 +1,4 @@
-{% load i18n playtest_tags awakening_tags %}
+{% load i18n playtest_tags adapter_tags %}
 <section class="lab-section"><div class="lab-section-heading"><h2>{% translate "Observed choices" %}</h2><p>{% translate "Unknowns keep their place in the total." %}</p></div><div class="lab-choice-grid">
 {% for key, values in summary.choices.items %}<article class="lab-card"><h3>{% if key == 'difficulty' %}{% translate "Difficulty" %}{% elif key == 'starting_region' %}{% translate "Starting region" %}{% elif key == 'first_action' %}{% translate "First power" %}{% else %}{% translate "Doctrine" %}{% endif %}</h3>
 <ul class="lab-distribution">{% for choice in values %}<li><div><span>{{ choice.id|choice_label:key }}</span><strong>{{ choice.count }} / {{ summary.runs }}</strong></div><div class="lab-track" aria-hidden="true"><span style="width: {{ choice.percent }}%"></span></div></li>{% endfor %}</ul></article>{% endfor %}

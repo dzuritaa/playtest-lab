@@ -82,7 +82,7 @@ class ProjectAccessTests(LabFixture):
         self.assertEqual(list(PlaytestProject.objects.visible_to(self.reader)), [self.lab])
         self.assertEqual(list(PlaytestProject.objects.visible_to(AnonymousUser())), [])
 
-    def test_non_alumni_reader_can_only_see_assigned_project(self):
+    def test_non_registry_member_reader_can_only_see_assigned_project(self):
         self.client.force_login(self.reader)
         response = self.client.get(reverse("playtests:projects"))
         self.assertEqual(response.status_code, 200)
@@ -346,7 +346,7 @@ class AdminAccessTests(LabFixture):
             403,
         )
 
-    def test_operator_can_administer_without_alumni_or_auth_model_permissions(self):
+    def test_operator_can_administer_without_registry_or_auth_model_permissions(self):
         self.stranger.is_staff = True
         self.stranger.save()
         self.stranger.user_permissions.add(Permission.objects.get(codename="manage_playtests"))
@@ -356,7 +356,7 @@ class AdminAccessTests(LabFixture):
                 self.assertEqual(self.client.get(reverse(f"admin:playtests_{name}_changelist")).status_code, 200)
                 self.assertEqual(self.client.get(reverse(f"admin:playtests_{name}_add")).status_code, 200)
 
-    def test_admin_can_create_configuration_and_membership_for_non_alumni(self):
+    def test_admin_can_create_configuration_and_membership_for_non_registry_member(self):
         self.client.force_login(self.operator)
         game = Project.objects.create(studio=self.studio, title="Nuevo", slug="new")
         response = self.client.post(

@@ -6,7 +6,10 @@ from statistics import median
 from ..errors import ContractViolation
 from . import awakening4
 
-SUMMARY_VERSION = "awakening-5:4"
+TEMPLATE_LIBRARY = awakening4.TEMPLATE_LIBRARY
+
+SUMMARY_VERSION = "awakening-5:5"
+MAX_TALENTS = 6
 BLOCKERS = ("scattered", "unsupported", "dormant", "destroyed", "unprepared")
 
 
@@ -28,6 +31,8 @@ def validate_observations(events, seen=None):
                 raise ContractViolation("capstone_outside_play")
             if data["talent"] in invocations:
                 raise ContractViolation("duplicate_capstone")
+            if len(invocations) >= MAX_TALENTS:
+                raise ContractViolation("too_many_capstones")
             invocations.add(data["talent"])
         if kind in ("awakening_started", "rite_month"):
             if seen["required"] is not None and data["required"] != seen["required"]:
@@ -69,6 +74,8 @@ class StreamValidator(awakening4.StreamValidator):
                 self.prefix_sequence = event["sequence"]
                 data = event["data"]
                 if event["type"] == "talent_taken":
+                    if len(self.known | {data["talent"]}) > MAX_TALENTS:
+                        raise ContractViolation("too_many_known_talents")
                     self.known.add(data["talent"])
                 if event["type"] == "capstone_invoked" and self.prefix and data["talent"] not in self.known:
                     raise ContractViolation("unowned_capstone")

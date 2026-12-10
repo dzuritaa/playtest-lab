@@ -12,7 +12,7 @@ from django.utils.cache import patch_vary_headers
 from django.views.decorators.csrf import csrf_exempt
 
 from .errors import ContractViolation, IngestionError
-from .ingestion import check_collection, limits, load_batch, receive_batch
+from .ingestion import check_collection, check_identity, limits, load_batch, receive_batch
 from .models import PlaytestRound
 from .operations import observe
 from .rates import cleanup_rate_windows, consume_rate
@@ -114,14 +114,17 @@ def batches(request):
         )
         if round_ is None:
             raise IngestionError("collection_unavailable", 404)
-        # Last-resort circuit breaker for recognized, well-formed collections.
-        # Edge per-IP limits provide abuse protection; this bucket does not.
-        consume_rate("global", configured["requests_global_per_minute"])
-        admitted = True
-        cleanup_rate_windows()
-        project_id = round_.build.project_id
-        consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
+        # Reject unavailable collections and mismatched build identities before
+        # charging any tenant or shared window. receive_batch rechecks under lock.
         check_collection(round_, round_.build.project, timezone.now(), origin)
+        check_identity(round_, batch)
+        project_id = round_.build.project_id
+        admitted = True
+        consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
+        # Last-resort circuit breaker: a project cannot spend another tenant's share
+        # once its own window is exhausted. Edge limits still handle per-IP abuse.
+        consume_rate("global", configured["requests_global_per_minute"])
+        cleanup_rate_windows()
         consume_rate(f"run:{project_id}:{batch['run_id']}", configured["requests_per_run_per_minute"], burst=True)
         receipt, created = receive_batch(batch, origin=origin)
         accepted_events = receipt.accepted_events if created else 0

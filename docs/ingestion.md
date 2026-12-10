@@ -1,12 +1,12 @@
 # Ingestion internals
 
-How `POST /api/playtests/v1/batches/` turns one batch into stored events, a receipt and an updated run summary, and how that work stays correct under concurrency. Code: `apps/playtests/receiver.py` (HTTP edge), `apps/playtests/ingestion.py` (transaction), `apps/playtests/adapters/state.py` (resumable state).
+How `POST /api/playtests/v1/batches/` turns one batch into stored events, a receipt and an updated run summary, and how that work stays correct under concurrency. Code: `apps/playtests/receiver.py` (HTTP edge), `apps/playtests/ingestion.py` (transaction), `apps/playtests/replay.py` (canonical hashing, full replay and derived-state persistence shared with rebuild and import), `apps/playtests/adapters/state.py` (resumable state).
 
 ## Guarantees
 
 - **All or nothing.** Events, the optional comment, the derived summary, the stream state, the receipt and the budget charge commit in one transaction. A `201` or `200` means the events are stored.
 - **Idempotent receipts.** The same `batch_id` with the same content returns the original receipt with `200`. Different content under a stored `batch_id`, or a stored event ID/sequence with different content, returns `409 content_conflict` and changes nothing.
-- **Summary equals a full replay.** After every accepted batch, `PlaytestRun.summary` and `has_gaps` are exactly what validating and summarizing all stored events of the run in sequence order would produce. `apps/playtests/test_ingestion_incremental.py` checks this over random in-order, gap-filling, shuffled and repeated batch sequences for every adapter.
+- **Summary equals a full replay, or is explicitly pending.** After every accepted batch, `PlaytestRun.summary` and `has_gaps` are exactly what validating and summarizing all stored events of the run in sequence order would produce, except when the batch needed a replay of more than `MAX_INLINE_REPLAY_EVENTS` stored events. Then the summary is marked pending and `rebuild_playtest_summaries` restores it (see [Bounded replay](#bounded-replay)). `apps/playtests/test_ingestion_incremental.py` checks equivalence over random in-order, gap-filling, shuffled and repeated batch sequences for every adapter, and the deferred path on a 20,000-event run.
 - **Quotas never overshoot.** Per-run, per-session, per-comment and project budget limits hold under concurrent batches.
 
 ## Admission order
@@ -15,15 +15,15 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
 
 1. Method, `PLAYTESTS_COLLECTION_ENABLED`, exact `Origin` allowlist, preflight.
 2. Media type and body size; strict JSON; envelope and adapter schema; within-batch invariants (`validate_batch`).
-3. Collection lookup by `collection_id` (`404` when unknown). Only now are rate buckets touched: global circuit breaker, per project, then per run with burst. A round with `require_browser_origin=True` rejects a missing `Origin` with `403 origin_denied`; it must have a configured exact HTTPS `browser_origin`. The default is off for native/non-browser engines. A supplied origin must always match the allowlist and the round. These checks repeat under lock. The collection identifier is public in shipped builds, not a secret; see the threat model.
+3. Collection lookup by `collection_id` (`404` when unknown), then collection eligibility, round origin and `check_identity()` before any rate charge. Eligible traffic consumes the per-project bucket, then the global circuit breaker, then the per-run bucket with burst. A round with `require_browser_origin=True` rejects a missing `Origin` with `403 origin_denied`; it must have a configured exact HTTPS `browser_origin`. The default is off for native/non-browser engines. A supplied origin must always match the allowlist and the round. These checks repeat under lock. The collection identifier is public in shipped builds, not a secret; see the threat model.
 4. `receive_batch()`:
    1. Ensure the project's budget row exists. `PlaytestProject.save()` creates it; projects without one get it here, committed on its own before the batch transaction.
-   2. Open the transaction; take the locks below; re-check the collection window (`collection_error`) and that `round_id`, `build_id` and `adapter` match the round; the start event's `ruleset` must equal the build's.
+   2. Open the transaction; take the locks below; re-check the collection window (`collection_error`) and, in `check_identity()`, that `round_id`, `build_id` and `adapter` match the round and the start event's `ruleset` equals the build's.
    3. Lock the run row; a stored receipt for `batch_id` answers `200` or `409` here.
    4. Create the tester and run if new; otherwise check run expiry (`410`), round, tester and coverage (`409`).
    5. Receipt count, new-session count (`429`).
-   6. Deduplicate: load only stored events whose ID or sequence appears in the batch (at most 128 rows (each of the 64 incoming IDs and sequences can match a different stored row)). Equal hashes are repeats; different hashes are `409`.
-   7. Run-wide stream validation of the new events (`409`/`422`), incrementally when possible (next section).
+   6. Deduplicate: load only stored events whose ID or sequence appears in the batch, at most 128 rows, because each of the 64 incoming IDs and sequences can match a different stored row. Equal hashes are repeats; different hashes are `409`. `event_row()` computes each new event's stored form (normalized payload, canonical size, `replay.event_hash`).
+   7. Run-wide stream validation of the new events (`409`/`422`), incrementally when possible (next section). A replay of more than `MAX_INLINE_REPLAY_EVENTS` stored events is deferred instead.
    8. Comment redaction, comment conflict and comment quota.
    9. Early budget check from the budget row as read (no lock): obvious overflows return `429` before any write.
    10. Write events, comment, summary, stream state and receipt.
@@ -64,21 +64,34 @@ Both folds are plain objects whose attributes are dicts, lists, sets, tuples, `C
 
 ### Common path
 
-A batch whose new events all have sequences above `last_sequence`, against state with the current `version`, is an **append**. The stored folds are restored, fed only the new events, and saved again. Stored events are not read back. A brand-new run starts from empty folds. Per-append work is bounded by the new batch (at most 64 events) and compact state limited by schema domains, session ceilings and sample caps. `LongRunBenchmarkTests` exercises an active `awakening-6` run with 20,000 events, checks SQL work at the beginning and end, and asserts summary/fold serialized size and bounded run-page rendering. Full replay remains proportional to the stored run length.
+A batch whose new events all have sequences above `last_sequence`, against state with the current `version`, is an **append**. The stored folds are restored, fed only the new events, and saved again. Stored events are not read back. A brand-new run starts from empty folds. Per-append work is bounded by the new batch (at most 64 events) and compact state limited by schema domains, session ceilings and sample caps. `LongRunBenchmarkTests` exercises an active `awakening-6` run with 20,000 events, checks SQL work at the beginning and end, and asserts summary/fold serialized size and bounded run-page rendering.
 
 ### Full replay
 
-`ingestion.replay()` is the single full-replay implementation used by ingestion fallback, `import_playtest_config` and `summaries.rebuild`. Every path supplies string client session UUIDs, recomputes `has_gaps`, and writes a fresh summary and resumable state. Rebuild uses a direct update under its project lock, without calling model relationship validation per run.
+`replay.replay()` is the single full-replay implementation; `replay.replay_run()` adds the write of summary, `has_gaps` and resumable state. Ingestion fallback, `importer.py` (`import_playtest_config`) and `summaries.rebuild` all use them. Every path supplies string client session UUIDs, recomputes `has_gaps`, and writes a fresh summary and resumable state. Rebuild uses a direct update under its project lock, without calling model relationship validation per run.
 
-The run's stored events are loaded (up to `max_sequence`), merged with the new ones, validated and summarized from scratch, and the state is rewritten when:
+A batch needs a full replay when:
 
-- the batch fills a gap or arrives out of order (a new sequence ≤ `last_sequence`);
-- the state row is missing: runs stored before migration `0002`, imported runs whose state was not built, or manually deleted state;
+- it fills a gap or arrives out of order (a new sequence ≤ `last_sequence`);
+- the state row is missing: runs stored before migration `0002`, imported runs whose state was not built, runs marked pending (below), or manually deleted state;
 - `version` differs: the adapter's `SUMMARY_VERSION` or `STATE_VERSION`, or the encoding format, changed;
 - the stored attributes no longer match the code;
-- the adapter does not support incremental state (below).
+- the adapter does not support incremental state (below), for every batch after a run's first.
 
 A batch with no new events (a repeat under a new `batch_id`) against current state changes neither the summary nor the state.
+
+### Bounded replay
+
+A full replay inside a request reads at most `replay.MAX_INLINE_REPLAY_EVENTS` (2,000) stored events. The stored count comes from the state row, or from one indexed `COUNT` when there is none; no payload is read to decide.
+
+- **Run with at most 2,000 stored events:** the stored events are loaded, merged with the new ones, validated and summarized from scratch, and summary and state are rewritten in the same transaction, as before.
+- **Larger run:** the batch still passes every contract, identity, deduplication, conflict and quota check, and its events, comment and receipt are stored. The run-wide stream check and the summary are deferred: `replay.mark_stale()` clears `summary`/`summary_version` and deletes the state row. Later batches of that run take the same path (no state to resume) until maintenance rebuilds it. No stored payload is read in the request; `GapFillBoundTests` asserts this, and the statement count, for a gap fill on a 20,000-event run.
+
+Reviewers see the pending state: the run page shows "Summary rebuild pending", and the round page counts runs that need a rebuild. Cohort aggregates use the neutral summary for those runs. `summaries.pending_rebuild()` returns the number of unexpired runs waiting, for status reporting. `rebuild_playtest_summaries --apply` selects them like any stale summary and restores the full-replay result and state; the next appends are incremental again.
+
+Trade-off: events of a deferred batch are checked against the closed schema and within-batch invariants, but cross-batch stream invariants run at rebuild. If the stored stream breaks one, rebuild lists the run under `failed`, rolls that run back and leaves it pending; the events remain in the timeline and export. Only clients that hold the run's own `run_id` can write to it. Each deferred batch costs at most one indexed `COUNT`; together with the per-run rate (`requests_per_run_per_minute`), this bounds gap-fill amplification to O(batch) instead of O(run).
+
+Changing a `STATE_VERSION` without a `SUMMARY_VERSION` bump keeps current summaries; large active runs then go pending on their next batch and catch up on the next rebuild.
 
 ### Adapter interface
 
@@ -86,7 +99,7 @@ Incremental support is optional and declared by the adapter module, so a new ada
 
 - **Full-replay default:** `validate_stream(items, coverage) -> has_gaps` and `RunSummary(coverage)` with `add(session_id, event)` and `result()`. Every batch replays the run.
 - **Incremental:** additionally `StreamValidator`, a subclass of `adapters.state.StreamFold` whose `feed(items)` checks events in ascending sequence order that follow everything fed before, calling the shared `StreamFold.feed(items)` after base invariant checks. Adapter-specific subclasses call their parent first, then check their own invariants. Keep the original order of checks so the first error for a stream is unchanged: each layer (base checks, then adapter-specific ones) runs over the new events in turn, as `awakening3`–`awakening5` do. `validate_stream` should become a thin wrapper that feeds a fresh validator.
-- Bump the module's `STATE_VERSION` (default `1`) when a fold's attributes or their meaning change without a `SUMMARY_VERSION` change. Stale state is never wrong, only replayed once per run.
+- Bump the module's `STATE_VERSION` (default `1`) when a fold's attributes or their meaning change without a `SUMMARY_VERSION` change. Stale state is never wrong, only replayed once per run (inline, or by rebuild for runs above the replay bound).
 
 The registry exposes this through `Adapter.state_version` (`None` means full replay only), `Adapter.start_state(coverage)` and `Adapter.resume_state(coverage, stream, summary)`.
 
@@ -117,11 +130,11 @@ WHERE project_id = :project
 
 Under PostgreSQL `READ COMMITTED`, a concurrent writer of the row makes this statement wait and then re-evaluate the `WHERE` clause on the committed row, so the check and the increment are atomic. Zero rows updated means `429 quota_exceeded` with `Retry-After: 86400`.
 
-`import_playtest_config --include-runs` adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged.
+`import_playtest_config --include-runs` (`importer.py`) adds the imported runs' `charges()` to the retained counters under the project lock and leaves daily counters unchanged. Imported events pass the same contract checks as ingestion (`load_batch` on one-event batches rebuilt with the run's IDs, then `check_identity`), are stored through `event_row()` with the same content hash, and each run is replayed by `replay_run()`; any rejection rolls back the whole import.
 
 ## Bounded histories and review
 
-Awakening speed changes, threat decisions, annual snapshots, cornered threats and checkpoints retain the **first 32 observations** per history in summaries/state; Lane Heroes wave observations use the same cap. Small schema-domain histories (six talents, bounded capstones and at most 24 rite months) remain complete. `history_samples` records received/sample counts and truncation. Shared pages disclose sampling. Speed-transition, threat, cornered-threat and grace counters, plus Madness totals/maxima, cover all received events; annual chart distributions describe the bounded snapshot sample. Full evidence stays in the paginated event timeline and streamed run export. Summary versions changed, so run the rebuild command after upgrading.
+Awakening speed changes, threat decisions, annual snapshots, cornered threats and checkpoints retain the **first 32 observations** per history in summaries/state; Lane Heroes wave observations use the same cap. Small schema-domain histories remain complete and bounded: at most six known talents and six unique capstones per run, and at most 24 rite months. `awakening-6` caps `madness_dread` at 1,000,000,000 in its schema. Current summary versions, which also key the resumable state: `awakening-5:5` and `awakening-6:4`. `history_samples` records received/sample counts and truncation. Shared pages disclose sampling. Speed-transition, threat, cornered-threat and grace counters, plus Madness totals/maxima, cover all received events; annual chart distributions describe the bounded snapshot sample. Full evidence stays in the paginated event timeline and streamed run export. Summary versions changed, so run the rebuild command after upgrading.
 
 Run pages fetch only one timeline page. Round pages load at most `cohort_limit` summaries and one listing page; cohort aggregates are cached for 30 seconds per round, summary version, filters and policy. Aggregate counts may lag ingestion/purge/rebuild by that TTL; the listing and exports use current visibility. No individual run payload or tester ID is stored in the cohort cache. `last_received_at` is maintained in the ingestion transaction and backfilled from receipts by migration; review queries need no receipt join. Listing counts are reused for aggregation. Evidence selection is a numeric run ID, validated against visible, unexpired runs in the same round, with no unbounded run dropdown.
 

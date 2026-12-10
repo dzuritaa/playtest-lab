@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.core.models import MaintenanceHeartbeat
 
+from . import summaries
 from .models import (
     PlaytestBudget,
     PlaytestComment,
@@ -82,6 +83,12 @@ def retention_problems(now=None, max_age=None):
     return problems
 
 
+def retention_warnings(*, problems, expired_runs, orphan_testers):
+    if not problems and (expired_runs > 0 or orphan_testers > 0):
+        return ["playtest_retention_progressing"]
+    return []
+
+
 def postgres_relation_tables():
     return [
         model._meta.db_table
@@ -102,7 +109,17 @@ def postgres_relation_tables():
 def snapshot(now=None):
     now = now or timezone.now()
     expired = PlaytestRun.objects.filter(expires_at__lte=now)
+    expired_runs = expired.count()
+    oldest_expiry = expired.aggregate(value=Min("expires_at"))["value"]
+    orphan_testers = PlaytestTester.objects.filter(runs__isnull=True).count()
     beat = MaintenanceHeartbeat.objects.filter(name="purge_playtests").first()
+    problems = retention_problems(now)
+    warnings = retention_warnings(
+        problems=problems,
+        expired_runs=expired_runs,
+        orphan_testers=orphan_testers,
+    )
+    pending_summaries = summaries.pending_rebuild(now)
     traffic_fields = [field.name for field in PlaytestTrafficHour._meta.fields if field.name not in ("hour", "max_ms")]
     hours = PlaytestTrafficHour.objects.filter(hour__gte=now - timedelta(hours=24), hour__lte=now)
     totals = {
@@ -133,18 +150,27 @@ def snapshot(now=None):
     return {
         "generated_at": now.isoformat(),
         "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
+        "summaries_pending_rebuild": pending_summaries,
+        "warnings": ["summaries_pending_rebuild"] if pending_summaries else [],
         "projects": PlaytestProject.objects.count(),
         "enabled_projects": PlaytestProject.objects.filter(is_enabled=True, is_archived=False).count(),
         "rounds": PlaytestRound.objects.count(),
         "paused_rounds": PlaytestRound.objects.filter(collection_paused=True).count(),
         "retention": {
-            "expired_runs": expired.count(),
-            "oldest_expiry": expired.aggregate(value=Min("expires_at"))["value"],
-            "orphan_testers": PlaytestTester.objects.filter(runs__isnull=True).count(),
+            "expired_runs": expired_runs,
+            "oldest_expiry": oldest_expiry,
+            "oldest_expired_age_seconds": max(0, round((now - oldest_expiry).total_seconds())) if oldest_expiry else 0,
+            "orphan_testers": orphan_testers,
             "last_run": beat.last_run_at if beat else None,
             "last_success": beat.last_success_at if beat else None,
+            "heartbeat_age_seconds": max(0, round((now - beat.last_run_at).total_seconds())) if beat else None,
+            "last_success_age_seconds": (
+                max(0, round((now - beat.last_success_at).total_seconds())) if beat and beat.last_success_at else None
+            ),
+            "max_age_minutes": settings.MAINTENANCE_MAX_AGE_MINUTES,
             "last_failure_codes": beat.last_failures if beat else "",
-            "problems": retention_problems(now),
+            "problems": problems,
+            "warnings": warnings,
         },
         "stored": {
             "runs": PlaytestRun.objects.count(),
@@ -159,3 +185,116 @@ def snapshot(now=None):
         "traffic_last_24_hours": totals,
         "traffic_scope": "global-admitted POSTs only; CORS/paused/global-denied requests do not write metrics; received bytes are bounded bytes read; latency excludes observation write",
     }
+
+
+def format_prometheus(data):
+    """Render an aggregate operational snapshot in Prometheus text exposition format (no IDs)."""
+    retention = data["retention"]
+    stored = data["stored"]
+    traffic = data["traffic_last_24_hours"]
+    retained = stored["estimated_retained"]
+    metrics = [
+        (
+            "playtest_collection_enabled",
+            "Whether global telemetry ingestion is enabled (1=yes, 0=no).",
+            int(bool(data["collection_enabled"])),
+        ),
+        (
+            "playtest_summaries_pending_rebuild",
+            "Unexpired runs awaiting summary rebuild (warning only).",
+            data["summaries_pending_rebuild"],
+        ),
+        ("playtest_projects_total", "Total Playtest Lab projects.", data["projects"]),
+        ("playtest_projects_enabled", "Enabled non-archived Playtest Lab projects.", data["enabled_projects"]),
+        ("playtest_rounds_total", "Total playtest rounds.", data["rounds"]),
+        ("playtest_rounds_paused", "Paused playtest rounds.", data["paused_rounds"]),
+        (
+            "playtest_retention_ready",
+            "Whether retention readiness checks pass (1=ready, 0=degraded).",
+            int(not retention["problems"]),
+        ),
+        (
+            "playtest_retention_problems_total",
+            "Count of active retention readiness problems.",
+            len(retention["problems"]),
+        ),
+        (
+            "playtest_retention_warnings_total",
+            "Count of active non-fatal retention warnings (e.g. progressing backlog).",
+            len(retention["warnings"]),
+        ),
+        ("playtest_retention_expired_runs", "Expired runs awaiting physical purge.", retention["expired_runs"]),
+        ("playtest_retention_orphan_testers", "Orphan testers awaiting cleanup.", retention["orphan_testers"]),
+        (
+            "playtest_retention_oldest_expired_age_seconds",
+            "Age in seconds of the oldest expired run (0 when none).",
+            retention["oldest_expired_age_seconds"],
+        ),
+        (
+            "playtest_retention_heartbeat_present",
+            "Whether a purge_playtests heartbeat exists (1=yes, 0=no).",
+            int(retention["heartbeat_age_seconds"] is not None),
+        ),
+        ("playtest_stored_runs", "Stored playtest runs.", stored["runs"]),
+        ("playtest_stored_events", "Stored playtest events.", stored["events"]),
+        ("playtest_stored_comments", "Stored playtest comments.", stored["comments"]),
+        ("playtest_stored_testers", "Stored playtest testers.", stored["testers"]),
+        ("playtest_stored_retained_events", "Accounted retained events across projects.", retained["events"] or 0),
+        (
+            "playtest_stored_retained_bytes",
+            "Accounted retained bytes across projects.",
+            retained["estimated_bytes"] or 0,
+        ),
+        ("playtest_traffic_24h_requests", "Admitted requests in the last 24 hours.", traffic["requests"]),
+        (
+            "playtest_traffic_24h_accepted_events",
+            "Accepted events in the last 24 hours.",
+            traffic["accepted_events"],
+        ),
+        ("playtest_traffic_24h_rejected", "4xx/5xx responses among admitted requests (24h).", traffic["rejected"]),
+        ("playtest_traffic_24h_throttled", "429 responses among admitted requests (24h).", traffic["throttled"]),
+        (
+            "playtest_traffic_24h_server_errors",
+            "5xx responses among admitted requests (24h).",
+            traffic["server_errors"],
+        ),
+        ("playtest_traffic_24h_max_ms", "Maximum admitted request latency in ms (24h).", traffic["max_ms"]),
+    ]
+    if retention["heartbeat_age_seconds"] is not None:
+        metrics.append(
+            (
+                "playtest_retention_heartbeat_age_seconds",
+                "Seconds since the last purge_playtests --apply run.",
+                retention["heartbeat_age_seconds"],
+            )
+        )
+    if retention["last_success_age_seconds"] is not None:
+        metrics.append(
+            (
+                "playtest_retention_last_success_age_seconds",
+                "Seconds since the last successful or progressing purge_playtests --apply run.",
+                retention["last_success_age_seconds"],
+            )
+        )
+    if stored["postgres_relations_bytes"] is not None:
+        metrics.append(
+            (
+                "playtest_postgres_relations_bytes",
+                "Total PostgreSQL relation bytes for Playtest Lab telemetry tables.",
+                stored["postgres_relations_bytes"],
+            )
+        )
+    if traffic["p95_bucket_upper_ms"] is not None:
+        metrics.append(
+            (
+                "playtest_traffic_24h_p95_bucket_upper_ms",
+                "Upper bound of the p95 latency bucket in ms (24h).",
+                traffic["p95_bucket_upper_ms"],
+            )
+        )
+    lines = []
+    for name, help_text, value in metrics:
+        lines.append(f"# HELP {name} {help_text}")
+        lines.append(f"# TYPE {name} gauge")
+        lines.append(f"{name} {value}")
+    return "\n".join(lines) + "\n"

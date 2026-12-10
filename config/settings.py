@@ -58,14 +58,15 @@ def parse_proxy_ssl_header(raw_value):
     return (parts[0], parts[1])
 
 
-def default_maintenance_max_age(collection_enabled=False):
+def default_maintenance_max_age():
     return DEFAULT_MAINTENANCE_MAX_AGE_MINUTES
 
 
 def resolve_maintenance_max_age(raw_value, *, collection_enabled=False):
+    del collection_enabled
     cleaned = "" if raw_value is None else str(raw_value).strip()
     if not cleaned:
-        return default_maintenance_max_age(collection_enabled)
+        return default_maintenance_max_age()
     return int(cleaned)
 
 
@@ -124,6 +125,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_htmx",
     "apps.core",
+    "apps.alumni",
     "apps.registry",
     "apps.playtests",
 ]

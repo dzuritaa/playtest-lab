@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
+from typing import Any
 from unittest.mock import patch
 import uuid
 
@@ -79,7 +80,8 @@ class AdmissionPrivacyTests(LabFixture):
         return self.client.post("/api/playtests/v1/batches/", compact(body), content_type="application/json")
 
     def test_malformed_discriminators_are_stable_4xx_before_rate_admission(self):
-        for value in ({}, [], None, 3, True, "awakening-1\n", ""):
+        values: tuple[object, ...] = ({}, [], None, 3, True, "awakening-1\n", "")
+        for value in values:
             with self.subTest(adapter=value):
                 body = {**self.body, "adapter": value}
                 response = self.post(body)
@@ -219,13 +221,16 @@ def synthetic_cohort(reports):
 class SyntheticAdapterTests(LabFixture):
     def test_third_game_ingests_and_renders_with_registration_only(self):
         module = ModuleType("synthetic_adapter_defined_in_this_test_only")
-        module.SUMMARY_VERSION = "synthetic-1:1"
-        module.validate_batch = lambda batch: None
-        module.validate_stream = lambda items, coverage: False
-        module.RunSummary = SyntheticSummary
-        module.summarize_cohort = synthetic_cohort
-        with TemporaryDirectory() as folder:
-            folder = Path(folder)
+        for name, implementation in {
+            "SUMMARY_VERSION": "synthetic-1:1",
+            "validate_batch": lambda batch: None,
+            "validate_stream": lambda items, coverage: False,
+            "RunSummary": SyntheticSummary,
+            "summarize_cohort": synthetic_cohort,
+        }.items():
+            setattr(module, name, implementation)
+        with TemporaryDirectory() as temporary_directory:
+            folder = Path(temporary_directory)
             schema = {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "$id": "urn:playtest-lab:synthetic-1",
@@ -274,7 +279,9 @@ class SyntheticAdapterTests(LabFixture):
                     closes_at=timezone.now() + timedelta(days=1),
                 )
                 round_.open()
-                body = {key: str(uuid.uuid4()) for key in ("tester_id", "run_id", "session_id", "batch_id")}
+                body: dict[str, Any] = {
+                    key: str(uuid.uuid4()) for key in ("tester_id", "run_id", "session_id", "batch_id")
+                }
                 body.update(
                     adapter="synthetic-1",
                     schema_version="1.0",

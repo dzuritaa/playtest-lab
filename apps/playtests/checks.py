@@ -2,9 +2,11 @@
 
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
+from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError, ProgrammingError
 from django.utils import timezone
 
+from .policy import ingestion_policy_check
 from .receiver import valid_origin
 
 
@@ -66,7 +68,7 @@ def check_open_round_origins(app_configs, databases=None, **kwargs):
                     build__project__is_archived=False,
                 )
                 .exclude(browser_origin="")
-                .only("browser_origin", "opened_at", "closes_at")
+                .only("browser_origin", "opened_at", "closes_at", "closed_at")
             )
             missing = sorted(
                 {
@@ -87,3 +89,11 @@ def check_open_round_origins(app_configs, databases=None, **kwargs):
                 )
             )
     return warnings
+
+
+def validate_startup_config():
+    """Enforce non-DB deployment checks during WSGI startup so Gunicorn fails fast."""
+    errors = [*check_allowed_origins(None), *ingestion_policy_check(None)]
+    if errors:
+        detail = "; ".join(f"{item.id}: {item.msg}" for item in errors)
+        raise ImproperlyConfigured(detail)

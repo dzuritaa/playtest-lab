@@ -7,6 +7,7 @@ from . import awakening3
 from .history import record
 
 SUMMARY_VERSION = "awakening-4:4"
+TEMPLATE_LIBRARY = awakening3.TEMPLATE_LIBRARY
 BRANCHES = ("congregation", "hidden_hand", "harbinger")
 
 
@@ -76,7 +77,7 @@ class RunSummary(awakening3.RunSummary):
         super().__init__(coverage)
         self.talents = []
         self.cornered = []
-        self.new_actions = Counter()
+        self.new_actions: Counter[str] = Counter()
 
     def add(self, session_id, event):
         super().add(session_id, event)
@@ -118,8 +119,9 @@ def summarize_cohort(reports):
             r["offering"] for report in reports for r in report["threats"] if r["kind"] == row["kind"]
         )
         row["resolved"] += row["offering"]
-    counts, branch_runs = Counter(), Counter()
-    annual = defaultdict(lambda: {"samples": 0, "with_unused_slots": 0})
+    counts: Counter[str] = Counter()
+    branch_runs: Counter[str] = Counter()
+    annual: dict[int, dict[str, int]] = defaultdict(lambda: {"samples": 0, "with_unused_slots": 0})
     for report in reports:
         for row in report["branches"]:
             counts[row["id"]] += row["count"]

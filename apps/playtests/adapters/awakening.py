@@ -7,6 +7,7 @@ from .awakening_reporting import summarize_cohort as summarize_cohort
 from .state import StreamFold
 
 SUMMARY_VERSION = "awakening-1:3"
+TEMPLATE_LIBRARY = "apps.playtests.adapters.awakening_tags"
 
 
 def validate_batch(value):
@@ -153,3 +154,84 @@ def validate_stream(items, coverage):
     validator = StreamValidator(coverage)
     validator.feed(sorted(items, key=lambda item: item[1]["sequence"]))
     return validator.incomplete()
+
+
+def check_fixtures(manifest, folder, validate_file):
+    """Offline self-test hook (contracts/playtests/validate.py) for the v1 reference fixtures.
+
+    Returns the number of rejected mutation cases, or None for manifests without the
+    v1 known stream (awakening-2 shares this module).
+    """
+    if "expected_stream" not in manifest:
+        return None
+    from copy import deepcopy
+
+    from ..contract import validate_bytes
+
+    original = validate_file(folder / "new-run.json")
+    mutations = []
+
+    def case(name, mutate):
+        changed = deepcopy(original)
+        mutate(changed)
+        mutations.append((name, compact(changed)))
+
+    case("unsupported-version", lambda x: x.update(schema_version="2.0"))
+    case("unknown-top-level", lambda x: x.update(email="test@example.invalid"))
+    case("unknown-event-field", lambda x: x["events"][0].update(extra=True))
+    case("invalid-difficulty", lambda x: x["events"][0]["data"].update(difficulty="expert"))
+    case("invalid-region", lambda x: x["events"][2]["data"].update(region="moon"))
+    case("missing-field", lambda x: x.pop("tester_id"))
+    case("negative-clock", lambda x: x["events"][0]["clock"].update(simulation_ms=-1))
+    case("clock-mismatch", lambda x: x["events"][0]["clock"].update(elapsed_ms=1))
+    case("negative-spend", lambda x: x["events"][3]["data"]["spent"].update(influence=-30))
+    case("duplicate-sequence", lambda x: x["events"][1].update(sequence=1))
+    case("duplicate-id", lambda x: x["events"][1].update(event_id=x["events"][0]["event_id"]))
+    case("unordered-events", lambda x: x["events"].reverse())
+    case("clock-reversal", lambda x: x["events"][-1].update(clock=x["events"][0]["clock"]))
+    case("wrong-coverage", lambda x: x.update(coverage="partial"))
+    case("invalid-session-start", lambda x: x["events"][1]["clock"].update(elapsed_ms=1, planning_ms=1))
+    case("too-many-events", lambda x: x.update(events=x["events"] * 13))
+    case("invalid-uuid", lambda x: x.update(run_id="not-a-uuid"))
+    case("seed-too-long", lambda x: x["events"][0]["data"].update(seed="x" * 65))
+    case("action-before-placement", lambda x: x["events"][3].update(phase="placing"))
+    case("comment-too-long", lambda x: x.update(comment={"comment_id": x["batch_id"], "text": "x" * 1001}))
+    case("comment-without-id", lambda x: x.update(comment={"text": "example"}))
+    for name, raw in mutations:
+        try:
+            validate_bytes(raw)
+        except (ValueError, RecursionError):
+            continue
+        raise AssertionError(f"Invalid input accepted: {name}")
+    # Check known timing/choices across two sessions. This is not a receiver simulation.
+    batches = [validate_file(folder / name) for name in manifest["ordered_stream"]]
+    events = [event for batch in batches for event in batch["events"]]
+    assert [event["sequence"] for event in events] == list(range(1, 11))
+    clocks = [batch["events"][-1]["clock"] for batch in batches]
+    observed = {
+        "distinct_runs": len({b["run_id"] for b in batches}),
+        "distinct_sessions": len({b["session_id"] for b in batches}),
+        "events": len(events),
+        "difficulty": events[0]["data"]["difficulty"],
+        "initial_region": events[2]["data"]["region"],
+        "first_action": next(e["data"]["action"] for e in events if e["type"] == "action_performed"),
+        "spent": spending(events),
+        "simulation_ms": sum(c["simulation_ms"] for c in clocks),
+        "planning_ms": sum(c["planning_ms"] for c in clocks),
+        "foreground_ms": sum(c["simulation_ms"] + c["planning_ms"] for c in clocks),
+        "background_ms": sum(c["background_ms"] for c in clocks),
+        "result": events[-1]["data"]["reason"],
+    }
+    assert observed == manifest["expected_stream"], "Known stream totals changed"
+    reference = manifest["reference_stream"]
+    source_events = [e for name in reference["batches"] for e in validate_file(folder / name)["events"]]
+    assert spending(source_events) == reference["expected_spent"], "Reference spending disagrees with engine export"
+    assert source_events[-1]["data"]["outcome"] == reference["expected_result"]
+    return len(mutations)
+
+
+def spending(events):
+    return {
+        key: sum(event["data"].get("spent", {}).get(key, 0) for event in events)
+        for key in ("influence", "dread", "followers")
+    }

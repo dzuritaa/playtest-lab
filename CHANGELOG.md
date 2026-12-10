@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Breaking
+- Deployments must retain `apps.alumni` as a migrations-only installed app; runtime Studio and Project models now live in `apps.registry`.
+- Awakening 5/6 reject runs exceeding six unique capstones or known talents. Awakening 6 limits `madness_dread` to 1,000,000,000. All existing valid contract fixtures remain accepted.
+- Unpublished development databases that applied rewritten initial migrations must be recreated or restored from a published-release backup before upgrading.
+- Game template filters moved from core `awakening_tags` / `lane_tags` to adapter-owned libraries. Custom templates must use `{% load adapter_tags %}`.
+
 ### Added
 - **Pluggable adapter core:** Typed `Adapter` and `FilterField` registry driven by `contracts/playtests/registry.json`, shared `v1/envelope.schema.json` (`urn:playtest-lab:envelope:1.0`) composed via `$ref`, built-in generic templates, and a synthetic third-adapter boundary test proving zero core/template/migration edits.
 - **Privacy & comment controls:** Conservative contact redaction (emails, phone numbers, URLs, UUIDs) before storing free-text comments (`apps/playtests/comments.py`), per-round `comments_enabled` toggle, and uniform `@private` headers across HTML and JSON routes.
@@ -15,21 +21,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Documentation, community files, and i18n:** English `docs/architecture.md`, `docs/operations.md`, `docs/adding-an-adapter.md`, `docs/versioning.md`; archived `gtc-web` Spanish phase diaries in `docs/history/`; `contracts/playtests/evidence/README.md`; `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates; English source UI with compiled Spanish (`es`) locale and `scripts/i18n.py`.
 - **Vendored HTMX:** Pinned `static/js/htmx.min.js` (2.0.4) with SHA-256 verification and zero third-party requests.
 - **Adapter lifecycle enforcement:** `retired` adapters are rejected at ingestion with `422 unsupported_version`; `deprecated` and `retired` adapters are refused for new builds (imports excepted); builds no longer default to any adapter (migration `0004_adapter_lifecycle_and_review_bounds`).
-- **Per-round `require_browser_origin`**, `PLAYTESTS_INGESTION_LIMITS` server policy (may only tighten contract limits, validated at startup), and a startup system check for `PLAYTESTS_ALLOWED_ORIGINS`.
+- **Per-round `require_browser_origin`**, `PLAYTESTS_INGESTION_LIMITS` server policy (may only tighten contract limits and must keep `requests_global_per_minute > requests_per_project_per_minute`), and eager WSGI startup validation (`config/wsgi.py`) plus Django system checks (`playtests.E001`, `playtests.E010`) for `PLAYTESTS_ALLOWED_ORIGINS` and `PLAYTESTS_INGESTION_LIMITS`.
 - **Executable starter adapter** (`apps/playtests/adapters/starter.py`, `contracts/playtests/starter/`) walked through in `docs/adding-an-adapter.md`.
 - **`docs/threat-model.md`:** public `collection_id`, optional `Origin`, data-poisoning and quota-flooding mitigations.
-- **CI:** 90% coverage floor, Python 3.11 and 3.12 SQLite matrix, `docker compose config` check, Ruff `PIE`/`RET` rules.
+- **Observability:** `playtest_status --format prometheus` text exposition output, enriched retention timing/warning fields in `playtest_status` JSON, and alert recommendations in `docs/operations.md`.
+- **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, Dependabot config, and Ruff `PIE`/`RET` rules.
 
 ### Changed
-- Renamed `apps.alumni` to `apps.registry` and replaced hardcoded GTC branding with configurable `PLAYTESTS_OPERATOR_NAME`.
+- Restored immutable v0.9.0-beta migrations and added a tested, data-preserving forward upgrade into the registry schema; collection eligibility and identity checks run before project and global rate limits; Awakening summary versions are `awakening-5:5` and `awakening-6:4`, rebuild derived summaries after upgrading.
+- Replaced hardcoded GTC branding with configurable `PLAYTESTS_OPERATOR_NAME`.
+- Imports validate every event with the ingestion contract and roll back the entire import on any invalid record.
+- Inline replay is bounded to 2,000 events; larger gap fills mark the run "summary pending rebuild". Compose maintenance and documented host cron rebuild pending summaries in bounded passes, with warning-only `summaries_pending_rebuild` status and Prometheus metrics.
+- Extracted shared replay, import and scoping logic into `replay.py`, `importer.py` and `queries.py`.
+- Contract self-test output now reports generic `streams` and `adapter_checks` keys instead of game-specific results.
 - Moved `/healthz/` and `/readyz/` to `apps/playtests/health.py` (breaking the `apps.core` -> `apps.playtests` import cycle) and fixed `/readyz/` to return bounded `503` on database outage and require a fresh purge heartbeat.
 - Reordered receiver admission so malformed payloads, invalid adapters/UUIDs, and unknown `collection_id` values fail with `4xx` before touching the global rate circuit breaker.
 - Replaced model `choices` on `PlaytestBuild.adapter` and `PlaytestBuild.ruleset` with registry validation in `clean()`.
 - Switched round listings to SQL pagination, bounded cohort aggregation (`cohort_limit` in `limits.json`, 1000 runs), and chunked streaming JSON exports (`StreamingHttpResponse`).
 - Updated adapters to raise transport-agnostic `ContractViolation` instead of HTTP status errors.
 - One full-replay implementation shared by ingestion fallback, `import_playtest_config` and `rebuild_playtest_summaries`; summary and state histories are bounded with exact counters.
-- `/readyz/` and `playtest_status --check` keep checking the purge heartbeat whenever stored runs or testers exist, even with collection disabled.
-- `Referrer-Policy: no-referrer` everywhere; the reference nginx config never logs private paths, query strings or `Referer`; the privacy log filter also scrubs `Referer`.
+- `/readyz/` and `playtest_status --check` keep checking the purge heartbeat whenever stored runs or testers exist, even with collection disabled, and stay ready while a bounded non-overdue purge backlog is actively progressing (failing on stale heartbeat, hard/stalled failure, or overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`).
+- `Referrer-Policy: no-referrer` everywhere; the reference nginx config never logs `/playtests/`, `/api/playtests/`, `/admin/playtests/`, query strings, or `Referer`; `PlaytestPrivacyFilter` covers `/admin/playtests/` and scrubs `Referer`.
+- `.env.example` ships with `DJANGO_DEBUG=false` so Docker Compose quickstarts never boot Gunicorn in debug mode; Compose `maintenance` adds retry backoff, configurable `PURGE_*` throughput env vars, and clean `SIGTERM` handling.
+- Replaced Spanish color tokens (`--marfil`, `--azul`, `--coral`) in `static/css/playtests.css` with semantic English tokens and button modifiers.
 - Blank `DJANGO_CSRF_TRUSTED_ORIGINS` falls back to `PUBLIC_BASE_URL`; Compose accepts an empty `DJANGO_SECURE_PROXY_SSL_HEADER` and builds the image once.
 - Removed the unconfigured password-reset routes.
 
@@ -38,7 +52,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rejected newline-suffixed UUIDs and non-string adapter values with `422` instead of `500`.
 - Set `lock_timeout` and `statement_timeout` before acquiring row locks in `retention.reconcile()`.
 - Enforced `PlaytestRun` project/round and tester/round invariants in `clean()` and `save()`.
-- Lone surrogate code points anywhere in a batch are rejected with `4xx` instead of `500`.
+- Eliminated N+1 deferred-field query on `PlaytestRound.closed_at` in `check_open_round_origins`.
+- Guarded `PlaytestRateWindow` deletion during `retention.purge()` with `expires_at__lte=cutoff` so renewed active rate windows cannot be deleted mid-purge.
 
 ## [0.9.0-beta] - 2026-12-09
 

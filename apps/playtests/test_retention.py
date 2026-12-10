@@ -77,7 +77,7 @@ class RetentionTests(LabFixture):
     def test_notes_survive_and_exact_retained_budget_is_released_but_not_daily(self):
         import uuid
 
-        from .ingestion import canonical
+        from .replay import canonical
 
         body = {
             **self.body,
@@ -279,6 +279,28 @@ class RetentionTests(LabFixture):
         purge(apply=True, now=self.deadline)
         self.assertFalse(PlaytestTrafficHour.objects.exists())
         self.assertFalse(PlaytestRateWindow.objects.exists())
+
+    def test_rate_window_purge_rechecks_expiry_predicate_on_delete(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .models import PlaytestRateWindow
+
+        PlaytestRateWindow.objects.create(
+            key="expired-guarded",
+            window_started_at=self.first,
+            refilled_at=self.first,
+            expires_at=self.first + timedelta(minutes=2),
+        )
+        with CaptureQueriesContext(connection) as captured:
+            result = purge(apply=True, now=self.deadline)
+        self.assertEqual(result["deleted_rate_windows"], 1)
+        rate_deletes = [
+            q["sql"]
+            for q in captured
+            if "DELETE" in q["sql"].upper() and "playtests_playtestratewindow" in q["sql"].lower()
+        ]
+        self.assertTrue(any("expires_at" in sql.lower() for sql in rate_deletes), rate_deletes)
 
     def test_receipt_database_default_accepts_an_older_writer(self):
         import uuid

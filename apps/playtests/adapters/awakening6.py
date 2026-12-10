@@ -2,7 +2,9 @@
 
 from . import awakening5
 
-SUMMARY_VERSION = "awakening-6:3"
+TEMPLATE_LIBRARY = awakening5.TEMPLATE_LIBRARY
+
+SUMMARY_VERSION = "awakening-6:4"
 
 # The v6 schema adds local type/range constraints; v5 stream invariants remain.
 validate_batch = awakening5.validate_batch

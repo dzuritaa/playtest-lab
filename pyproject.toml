@@ -38,6 +38,8 @@ dev = [
     "ruff>=0.11,<1.0",
     "coverage>=7.6,<8.0",
     "polib>=1.2,<2.0",
+    "mypy>=1.15,<2.0",
+    "pip-audit>=2.9,<3.0",
 ]
 
 [tool.uv]
@@ -72,3 +74,15 @@ omit = [
 show_missing = true
 skip_empty = true
 fail_under = 90
+
+[tool.mypy]
+python_version = "3.12"
+files = ["."]
+exclude = ["migrations/", "contracts/playtests/evidence/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+# Runtime libraries do not ship typing metadata; all project bodies remain checked.
+[[tool.mypy.overrides]]
+module = ["polib", "django.*", "environ", "jsonschema.*"]
+ignore_missing_imports = true

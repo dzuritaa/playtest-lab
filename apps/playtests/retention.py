@@ -15,7 +15,6 @@ from django.utils.translation import gettext as _
 
 from apps.core.models import MaintenanceHeartbeat
 
-from .ingestion import canonical
 from .models import (
     PlaytestBudget,
     PlaytestComment,
@@ -28,6 +27,7 @@ from .models import (
     PlaytestTester,
     PlaytestTrafficHour,
 )
+from .replay import canonical
 
 HEARTBEAT = "purge_playtests"
 
@@ -190,24 +190,39 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
             (PlaytestTrafficHour, "hour", now - timedelta(days=14), "traffic_hours"),
         ):
             ids = list(model.objects.filter(**{field + "__lte": cutoff}).values_list("pk", flat=True)[:1000])
-            model.objects.filter(pk__in=ids).delete()
-            result["deleted_" + label] = len(ids)
+            deleted = model.objects.filter(pk__in=ids, **{field + "__lte": cutoff}).delete()[0]
+            result["deleted_" + label] = deleted
     result["duration_ms"] = round((monotonic() - started) * 1000)
-    result["complete"] = (
-        not result["failure_codes"]
-        and not result["blocked_runs"]
-        and (not apply or (not result["expired_remaining"] and not result["orphan_testers_remaining"]))
-    )
     result["failure_codes"] = sorted(set(result["failure_codes"]))
+    has_backlog = bool(result["expired_remaining"] or result["orphan_testers_remaining"])
+    hard_failures = [code for code in result["failure_codes"] if code != "time_budget_reached"]
+    progressed = bool(result["deleted_runs"] > 0 or result["deleted_testers"] > 0)
+    result["complete"] = not result["failure_codes"] and not result["blocked_runs"] and (not apply or not has_backlog)
+    # A bounded pass is "progressing" when it left a backlog without hard errors or blocked runs
+    # and deleted at least one expired run or orphan tester.
+    result["progressing"] = bool(
+        apply
+        and not result["complete"]
+        and not hard_failures
+        and not result["blocked_runs"]
+        and has_backlog
+        and progressed
+    )
     if apply:
-        values = {
-            "last_run_at": now,
-            "last_failures": ",".join(result["failure_codes"] or ([] if result["complete"] else ["retention_backlog"]))[
-                :300
-            ],
-        }
-        if result["complete"]:
-            values["last_success_at"] = now
+        if result["complete"] or result["progressing"]:
+            values = {
+                "last_run_at": now,
+                "last_success_at": now,
+                "last_failures": "",
+            }
+        else:
+            failure_codes = result["failure_codes"] or (
+                ["blocked_runs"] if result["blocked_runs"] else ["retention_stalled"]
+            )
+            values = {
+                "last_run_at": now,
+                "last_failures": ",".join(failure_codes)[:300],
+            }
         MaintenanceHeartbeat.objects.update_or_create(name=HEARTBEAT, defaults=values)
     return result
 

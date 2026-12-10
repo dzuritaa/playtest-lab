@@ -1,2 +1,2 @@
-{% load i18n playtest_tags lane_tags %}
+{% load i18n playtest_tags adapter_tags %}
 <td>{% if report.attempt is not None %}{{ report.attempt }}{% else %}{% translate "Unknown" %}{% endif %}</td><td>{{ report.counts.swaps|default:0 }}</td><td>{{ report.outcome|lane_outcome }}</td>

@@ -1,4 +1,4 @@
-{% load i18n awakening_tags %}{% if telemetry.telemetry_v5 %}
+{% load i18n adapter_tags %}{% if telemetry.telemetry_v5 %}
 <section class="lab-section"><h2>{% translate "Capstones invoked" %}</h2><p>{% translate "Counts received invocations of active powers only. Taking a passive capstone does not count as invoking it." %}</p>
 <div class="lab-table-wrap" tabindex="0" role="region" aria-label="{% translate 'Capstones invoked' %}"><table class="lab-table"><thead><tr><th scope="col">{% translate "Talent" %}</th>{% if cohort %}<th scope="col">{% translate "Invocations" %}</th><th scope="col">{% translate "Median month" %}</th><th scope="col">{% translate "Observed months" %}</th>{% else %}<th scope="col">{% translate "Month" %}</th><th scope="col">{% translate "Awareness before / after" %}</th><th scope="col">{% translate "Threats cancelled" %}</th>{% endif %}</tr></thead><tbody>
 {% if cohort %}{% for row in telemetry.capstones %}<tr><th scope="row">{{ row.talent }}</th><td>{{ row.count }}</td><td>{{ row.median_month }}</td><td>{{ row.months|join:", " }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No invocations received." %}</td></tr>{% endfor %}

@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 import logging
 
-PRIVATE_PREFIXES = ("/playtests/", "/api/playtests/")
+PRIVATE_PREFIXES = ("/playtests/", "/api/playtests/", "/admin/playtests/")
 
 
 def _contains_private_path(value):

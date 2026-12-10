@@ -8,8 +8,8 @@ from django.urls import reverse
 from django.utils.translation import override
 
 from .adapters import ADAPTERS
-from .ingestion import replay
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject
+from .replay import replay
 from .test_ingestion_incremental import STREAMS, load_stream
 from .test_review import ReviewFixture
 
@@ -82,7 +82,7 @@ class DomainLocalizationTests(SimpleTestCase):
         ):
             with self.subTest(language=language), override(language):
                 self.assertEqual(str(PlaytestProject._meta.verbose_name), project)
-                self.assertEqual(str(PlaytestMembership.Role.READER.label), role)
+                self.assertEqual(str(PlaytestMembership.Role.labels[0]), role)
                 with self.assertRaises(ValidationError) as caught:
                     PlaytestBuild(adapter="unknown").clean()
                 self.assertEqual(caught.exception.message_dict, {"adapter": [error]})
@@ -111,7 +111,9 @@ class DomainLocalizationTests(SimpleTestCase):
                             check_ids(child)
 
                 check_ids(summaries[0])
-                self.assertTrue(ADAPTERS[adapter].state_version.endswith(ADAPTERS[adapter].summary_version))
+                state_version = ADAPTERS[adapter].state_version
+                assert state_version is not None
+                self.assertTrue(state_version.endswith(ADAPTERS[adapter].summary_version))
 
         telemetry = {"telemetry_v3": True, "reasons": [{"id": "conceded", "count": 1}]}
         template = "playtests/adapters/awakening/_awakening3.html"

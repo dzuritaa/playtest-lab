@@ -81,7 +81,8 @@
     "duplicate-capstone.json",
     "too-many-rite-months.json",
     "offering.json",
-    "forgotten-with-losses.json"
+    "forgotten-with-losses.json",
+    "too-many-capstones.json"
   ],
   "synthetic_stream": [
     "batch-01.json",

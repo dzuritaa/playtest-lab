@@ -1,3 +1,5 @@
+"""Lane Heroes review filters, loaded through ``templatetags/adapter_tags`` (``TEMPLATE_LIBRARY``)."""
+
 from django import template
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy

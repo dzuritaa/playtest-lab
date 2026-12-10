@@ -9,9 +9,9 @@ Playtest Lab separates four independent version axes so games can evolve without
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
 | **Adapter version** (`adapter`) | `contracts/playtests/registry.json`, `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `awakening-1`..`6`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
 | **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `alignment-1`..`7`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
-| **Summary version** (`SUMMARY_VERSION`) | `apps/playtests/adapters/<module>.py` and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:3`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
+| **Summary version** (`SUMMARY_VERSION`) | `apps/playtests/adapters/<module>.py` and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
 
-Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version triggers one full replay. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
+Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version invalidates resumable state. Ingestion replays small runs within its request budget and marks larger summaries pending a maintenance rebuild. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
 
 ## Compatibility rules
 
@@ -64,4 +64,46 @@ For migrating live *The Awakening of Cthulhu* builds from `gtc-web` to standalon
 
 `contracts/playtests/v1/limits.json` publishes wire ceilings and the default server policy ceilings. JSON Schema embeds numeric bounds because `$ref` cannot substitute scalar values; the offline self-test asserts that envelope batch, comment, sequence and clock bounds match that file. Database sequence/comment constraints are captured in migrations, so changing them also requires a migration.
 
-`settings.PLAYTESTS_INGESTION_LIMITS` may tighten supported ceilings only. `apps/playtests/policy.py` rejects unknown keys, non-integers, booleans, zero/negative values and increases through Django system checks, and validates each runtime policy read. This deployment policy never expands or rewrites a published schema. Client queue timing, retention and round-window constants are not operator overrides. See [ingestion](ingestion.md#operator-policy) for accepted keys.
+`settings.PLAYTESTS_INGESTION_LIMITS` may tighten supported ceilings only. `apps/playtests/policy.py` rejects unknown keys, non-integers, booleans, zero/negative values and increases through startup validation and Django system checks, and validates each runtime policy read. The effective global request ceiling must exceed the per-project ceiling. This deployment policy never expands or rewrites a published schema. Client queue timing, retention and round-window constants are not operator overrides. See [ingestion](ingestion.md#operator-policy) for accepted keys.
+
+## Upgrading a published standalone installation
+
+The v0.9.0-beta migrations published at `82ea436` are immutable. Upgrade an existing
+standalone database in place with ordinary Django migrations; do not fake migration
+history, delete migration records, copy tables manually, or run the `gtc-web`
+configuration importer against it.
+
+1. Stop collection and maintenance workers and back up the complete database. Keep
+   the matching application release and configuration with that backup.
+2. Deploy the new code, install its locked dependencies, and run `python manage.py
+   migrate --noinput` with the same database configuration. Keep `apps.alumni` in
+   `INSTALLED_APPS`: it is a migrations-only compatibility app, with no runtime
+   models or admin. Removing it makes the published dependency graph unloadable.
+3. Run `python manage.py rebuild_playtest_summaries --apply`, followed by the checks
+   in [operations](operations.md), then restart collection and maintenance workers.
+   Existing build, round and collection UUIDs remain valid; clients keep their
+   endpoint and configuration. Deprecated adapters continue accepting uploads.
+
+The forward path first adopts the existing `alumni_studio`, `alumni_project` and
+studio-member tables into `registry`'s migration state with
+`SeparateDatabaseAndState`. After the playtest foreign key points to the adopted
+project and the old model state is removed, Django's `AlterModelTable` renames the
+physical tables (including the member through table) and updates inbound foreign
+keys. No rows are copied and no primary keys are reassigned. Existing content-type
+IDs are relabeled to `registry`, preserving permission grants and admin log
+references. The remaining migrations add comment policy/redaction fields, indexes,
+incremental state and origin policy, and initialize each run's `last_received_at`
+from its latest receipt or its original reception time. Raw events, comments,
+receipts, decisions, retention deadlines and budget counters remain intact.
+
+Both a fresh install and a populated v0.9.0-beta database use this same graph. The
+upgrade regression in `apps/playtests/test_upgrade.py` constructs data through
+historical models, migrates to head, checks all original field values and
+relationships, and extends an old run through the HTTP batch endpoint on SQLite
+and PostgreSQL. Unpublished `arch/round-1` development databases that applied the
+rewritten initial migrations are outside this release path: recreate a disposable
+development database, or restore its published-release backup before upgrading.
+
+For operational rollback, stop the new workers and restore the complete backup
+with its matching previous release. Do not run old code against the upgraded
+schema or depend on reversing migrations to recover newly collected data.

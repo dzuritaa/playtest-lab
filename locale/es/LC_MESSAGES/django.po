@@ -1416,6 +1416,12 @@ msgstr "No copies payloads de telemetría en una decisión. Escribe una observac
 msgid "Enable the project before opening the round."
 msgstr "Habilita el proyecto antes de abrir la ronda."
 
+msgid "%(model)s %(pk)s fails the %(adapter)s contract (%(code)s)."
+msgstr "%(model)s %(pk)s no cumple el contrato de %(adapter)s (%(code)s)."
+
+msgid "Comment %(pk)s belongs to a run without events."
+msgstr "El comentario %(pk)s pertenece a una partida sin eventos."
+
 msgid "Event %(pk)s does not match its content hash."
 msgstr "El evento %(pk)s no coincide con su hash de contenido."
 

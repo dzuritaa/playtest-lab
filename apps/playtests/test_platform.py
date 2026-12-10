@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from django.conf import settings
 from django.core.checks import Tags, run_checks
@@ -213,6 +214,7 @@ class PlatformSettingsTests(SimpleTestCase):
         import logging.config
 
         spec = importlib.util.spec_from_file_location("gunicorn_conf", REPO_ROOT / "config" / "gunicorn.conf.py")
+        assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.assertGreater(module.timeout, 0)
@@ -286,6 +288,90 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("playtests.E001", result.stderr + result.stdout)
 
+    def test_wsgi_startup_fails_fast_on_invalid_origins_or_ingestion_limits(self):
+        base_env = _clean_env(
+            DJANGO_ENV="production",
+            DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+            DJANGO_ALLOWED_HOSTS="playtests.example.com",
+            PUBLIC_BASE_URL="https://playtests.example.com",
+            PLAYTESTS_ALLOWED_ORIGINS="https://html-classic.itch.zone",
+            PLAYTESTS_INGESTION_LIMITS='{"requests_per_project_per_minute": 60, "requests_global_per_minute": 120}',
+        )
+        ok = subprocess.run(
+            [sys.executable, "-c", "import config.wsgi; assert config.wsgi.application is not None"],
+            cwd=REPO_ROOT,
+            env=base_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+        cases = (
+            ("bad_origin", {"PLAYTESTS_ALLOWED_ORIGINS": "https://html-classic.itch.zone/"}, "playtests.E001"),
+            ("unknown_limit_key", {"PLAYTESTS_INGESTION_LIMITS": '{"unknown_key": 5}'}, "playtests.E010"),
+            ("above_contract", {"PLAYTESTS_INGESTION_LIMITS": '{"max_events_per_batch": 999}'}, "playtests.E010"),
+            (
+                "global_not_above_project",
+                {"PLAYTESTS_INGESTION_LIMITS": '{"requests_global_per_minute": 120}'},
+                "playtests.E010",
+            ),
+            (
+                "global_below_project",
+                {
+                    "PLAYTESTS_INGESTION_LIMITS": (
+                        '{"requests_global_per_minute": 50, "requests_per_project_per_minute": 60}'
+                    )
+                },
+                "playtests.E010",
+            ),
+        )
+        for label, overrides, expected_id in cases:
+            with self.subTest(case=label):
+                env = {**base_env, **overrides}
+                result = subprocess.run(
+                    [sys.executable, "-c", "import config.wsgi"],
+                    cwd=REPO_ROOT,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                combined = result.stderr + result.stdout
+                self.assertIn("ImproperlyConfigured", combined)
+                self.assertIn(expected_id, combined)
+
+    def test_validate_startup_config_helper_enforces_origins_and_policy(self):
+        from apps.playtests.checks import validate_startup_config
+
+        with override_settings(
+            PLAYTESTS_ALLOWED_ORIGINS=["https://html-classic.itch.zone"],
+            PLAYTESTS_INGESTION_LIMITS={"requests_per_project_per_minute": 60, "requests_global_per_minute": 120},
+        ):
+            validate_startup_config()
+        with (
+            override_settings(PLAYTESTS_ALLOWED_ORIGINS=["http://insecure.example.com"]),
+            self.assertRaisesRegex(ImproperlyConfigured, "playtests.E001"),
+        ):
+            validate_startup_config()
+        with (
+            override_settings(
+                PLAYTESTS_ALLOWED_ORIGINS=[],
+                PLAYTESTS_INGESTION_LIMITS={"requests_global_per_minute": 120, "requests_per_project_per_minute": 120},
+            ),
+            self.assertRaisesRegex(ImproperlyConfigured, "playtests.E010"),
+        ):
+            validate_startup_config()
+
+    def test_env_example_and_compose_quickstart_fail_closed_on_debug(self):
+        env_example = (REPO_ROOT / ".env.example").read_text()
+        self.assertIn("\nDJANGO_DEBUG=false\n", env_example)
+        self.assertNotIn("\nDJANGO_DEBUG=true\n", env_example)
+        compose_yml = (REPO_ROOT / "docker-compose.yml").read_text()
+        self.assertIn("; sys.exit(1)", compose_yml)
+        self.assertIn("trap 'exit 0' TERM INT", compose_yml)
+        deploy_readme = (REPO_ROOT / "deploy" / "README.md").read_text()
+        self.assertIn("; sys.exit(1)", deploy_readme)
+
     def test_unconfigured_password_reset_routes_are_not_exposed(self):
         for name in ("login", "logout", "password_change", "password_change_done"):
             self.assertTrue(reverse(name).startswith("/accounts/"))
@@ -301,6 +387,8 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("map $uri $playtest_loggable", nginx_conf)
         self.assertIn("~^/playtests/", nginx_conf)
         self.assertIn("~^/api/playtests/", nginx_conf)
+        self.assertIn("~^/admin/playtests/", nginx_conf)
+        self.assertIn("location /admin/playtests/", nginx_conf)
         self.assertIn("log_format playtest_safe", nginx_conf)
         log_format_section = nginx_conf.split("log_format playtest_safe", 1)[1].split(";", 1)[0]
         self.assertNotIn("$http_referer", log_format_section)
@@ -310,3 +398,201 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("log_not_found off;", nginx_conf)
         self.assertIn('add_header Referrer-Policy "no-referrer" always;', nginx_conf)
         self.assertIn("error_log /var/log/nginx/playtest-lab.error.log crit;", nginx_conf)
+
+
+def _resolved_imports(path: Path) -> set[str]:
+    """Return dotted module names imported by a Python file under REPO_ROOT."""
+    rel = path.relative_to(REPO_ROOT).with_suffix("")
+    parts = list(rel.parts)
+    package_parts = parts[:-1] if parts[-1] == "__init__" else parts[:-1]
+    tree = ast.parse(path.read_text(), filename=str(path))
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                base = node.module or ""
+            else:
+                up = len(package_parts) - (node.level - 1)
+                prefix = package_parts[: max(0, up)]
+                base = ".".join([*prefix, *([node.module] if node.module else [])])
+            if base:
+                found.add(base)
+            for alias in node.names:
+                if alias.name != "*" and base:
+                    found.add(f"{base}.{alias.name}")
+    return found
+
+
+class ImportLayeringContractTests(SimpleTestCase):
+    """AST-enforced architectural import boundaries."""
+
+    def _assert_no_forbidden(self, paths, forbidden_prefixes):
+        for path in paths:
+            if "migrations" in path.parts:
+                continue
+            imports = _resolved_imports(path)
+            for target in sorted(imports):
+                for prefix in forbidden_prefixes:
+                    if target == prefix or target.startswith(prefix + "."):
+                        self.fail(f"Layering violation: {path.relative_to(REPO_ROOT)} imports {target}")
+
+    def test_core_never_imports_playtests_or_registry(self):
+        self._assert_no_forbidden(
+            sorted((REPO_ROOT / "apps" / "core").rglob("*.py")),
+            ("apps.playtests", "apps.registry", "apps.alumni"),
+        )
+
+    def test_contract_and_errors_stay_django_free(self):
+        self._assert_no_forbidden(
+            [
+                REPO_ROOT / "apps" / "playtests" / "contract.py",
+                REPO_ROOT / "apps" / "playtests" / "contract_limits.py",
+                REPO_ROOT / "apps" / "playtests" / "errors.py",
+            ],
+            (
+                "django",
+                "apps.playtests.models",
+                "apps.playtests.views",
+                "apps.playtests.review",
+                "apps.playtests.receiver",
+                "apps.playtests.ingestion",
+                "apps.playtests.operations",
+                "apps.playtests.retention",
+                "apps.playtests.policy",
+                "apps.playtests.checks",
+                "apps.playtests.health",
+            ),
+        )
+
+    def test_adapters_never_import_django_http_views_or_orm(self):
+        self._assert_no_forbidden(
+            sorted((REPO_ROOT / "apps" / "playtests" / "adapters").rglob("*.py")),
+            (
+                "django.http",
+                "django.views",
+                "django.shortcuts",
+                "django.urls",
+                "django.forms",
+                "django.contrib",
+                "django.db",
+                "django.core.handlers",
+                "apps.playtests.models",
+                "apps.playtests.views",
+                "apps.playtests.review",
+                "apps.playtests.receiver",
+                "apps.playtests.ingestion",
+                "apps.playtests.operations",
+                "apps.playtests.retention",
+                "apps.playtests.policy",
+                "apps.playtests.checks",
+                "apps.playtests.health",
+                "apps.playtests.forms",
+                "apps.playtests.admin",
+                "apps.playtests.permissions",
+                "apps.playtests.privacy",
+                "apps.playtests.rates",
+                "apps.playtests.summaries",
+                "apps.playtests.urls",
+                "apps.playtests.api_urls",
+            ),
+        )
+
+    def test_reporting_stays_pure_dispatch_and_registry_models_decoupled(self):
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / "reporting.py"],
+            (
+                "django",
+                "apps.playtests.adapters.awakening",
+                "apps.playtests.adapters.awakening3",
+                "apps.playtests.adapters.awakening4",
+                "apps.playtests.adapters.awakening5",
+                "apps.playtests.adapters.awakening6",
+                "apps.playtests.adapters.awakening_reporting",
+                "apps.playtests.adapters.laneheroes",
+                "apps.playtests.adapters.starter",
+            ),
+        )
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "registry" / "models.py"],
+            ("apps.playtests",),
+        )
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / "retention.py"],
+            ("apps.playtests.ingestion", "apps.playtests.receiver", "apps.playtests.views", "apps.playtests.review"),
+        )
+
+    def test_replay_and_summary_layers_never_import_http_entry_points(self):
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / f"{name}.py" for name in ("replay", "summaries", "importer")],
+            (
+                "apps.playtests.receiver",
+                "apps.playtests.views",
+                "apps.playtests.privacy",
+                "apps.playtests.urls",
+                "apps.playtests.api_urls",
+                "django.urls",
+                "django.http",
+                "django.views",
+                "django.shortcuts",
+                "django.core.handlers",
+            ),
+        )
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / "review.py"],
+            ("apps.playtests.views",),
+        )
+
+    def test_core_template_libraries_are_game_independent(self):
+        directory = REPO_ROOT / "apps" / "playtests" / "templatetags"
+        self.assertEqual(
+            {path.name for path in directory.glob("*.py")}, {"__init__.py", "adapter_tags.py", "playtest_tags.py"}
+        )
+
+
+class MaintenanceLoopTests(SimpleTestCase):
+    def test_summary_rebuild_retries_until_complete_or_pass_limit_then_checks_status(self):
+        compose = (REPO_ROOT / "docker-compose.yml").read_text()
+        command = compose.split("        set -u\n", 1)[1].split("\nvolumes:", 1)[0]
+        script = "set -u\n" + "\n".join(line[8:] for line in command.splitlines())
+        script = script.replace("$$", "$").replace("while true; do", "for cycle in 1; do")
+        for required, maximum, expected in ((2, 5, 2), (5, 2, 2)):
+            with self.subTest(required=required, maximum=maximum), TemporaryDirectory() as folder:
+                root = Path(folder)
+                runner = root / "python"
+                runner.write_text(
+                    f"#!{sys.executable}\n"
+                    "import json, os, pathlib, sys\n"
+                    "if sys.argv[1] == '-c': os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+                    "log = pathlib.Path(os.environ['MAINTENANCE_TEST_LOG'])\n"
+                    "calls = log.read_text().splitlines() if log.exists() else []\n"
+                    "name = sys.argv[2]\n"
+                    "log.write_text(''.join(call + '\\n' for call in [*calls, name]))\n"
+                    "complete = name != 'rebuild_playtest_summaries' or calls.count(name) + 1 >= int(os.environ['REQUIRED_PASSES'])\n"
+                    "print(json.dumps({'complete': complete}))\n"
+                )
+                runner.chmod(0o755)
+                sleeper = root / "sleep"
+                sleeper.write_text("#!/bin/sh\nexit 0\n")
+                sleeper.chmod(0o755)
+                log = root / "calls"
+                result = subprocess.run(
+                    ["sh", "-c", script],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    env={
+                        **os.environ,
+                        "PATH": f"{root}:{os.environ['PATH']}",
+                        "MAINTENANCE_TEST_LOG": str(log),
+                        "REQUIRED_PASSES": str(required),
+                        "SUMMARY_MAX_PASSES": str(maximum),
+                    },
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    log.read_text().splitlines(),
+                    ["purge_playtests", *["rebuild_playtest_summaries"] * expected, "playtest_status"],
+                )

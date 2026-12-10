@@ -2,8 +2,9 @@
 # Place a reverse proxy (see deploy/nginx.conf) in front of 127.0.0.1:8000 for TLS,
 # per-client-IP rate limiting, and 64 KB ingestion body caps.
 #
-# Non-Docker hosts: schedule hourly retention purge + readiness check via cron:
-#   15 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import subprocess,sys; [sys.exit(0) for _ in range(20) if subprocess.run([".venv/bin/python","manage.py","purge_playtests","--apply"]).returncode==0]' && .venv/bin/python manage.py playtest_status --check
+# Non-Docker hosts: schedule hourly retention purge, bounded summary rebuilds and readiness checks:
+#   15 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import subprocess,sys; [sys.exit(0) for _ in range(20) if subprocess.run([".venv/bin/python","manage.py","purge_playtests","--apply"]).returncode==0]; sys.exit(1)' && .venv/bin/python manage.py playtest_status --check
+#   20 * * * * cd /srv/playtest-lab && .venv/bin/python -c 'import json,subprocess,sys; [sys.exit(0) for _ in range(20) if json.loads(subprocess.check_output([".venv/bin/python","manage.py","rebuild_playtest_summaries","--apply","--limit","100","--time-budget","15"]))["complete"]]; sys.exit(1)'
 
 x-app-env: &app-env
   DJANGO_ENV: production
@@ -95,22 +96,49 @@ services:
     environment:
       <<: *app-env
       MAINTENANCE_INTERVAL_SECONDS: ${MAINTENANCE_INTERVAL_SECONDS:-3600}
+      PURGE_LIMIT: ${PURGE_LIMIT:-25}
+      PURGE_BATCH_SIZE: ${PURGE_BATCH_SIZE:-1}
+      PURGE_TIME_BUDGET: ${PURGE_TIME_BUDGET:-15}
+      PURGE_MAX_PASSES: ${PURGE_MAX_PASSES:-20}
+      SUMMARY_MAX_PASSES: ${SUMMARY_MAX_PASSES:-20}
     command:
       - sh
       - -c
       - |
         set -u
+        trap 'exit 0' TERM INT
         interval="$${MAINTENANCE_INTERVAL_SECONDS:-3600}"
+        max_passes="$${PURGE_MAX_PASSES:-20}"
         while true; do
           attempt=0
-          while [ "$$attempt" -lt 20 ]; do
+          while [ "$$attempt" -lt "$$max_passes" ]; do
             attempt=$$((attempt + 1))
-            if python manage.py purge_playtests --apply; then
+            if python manage.py purge_playtests --apply \
+              --limit "$${PURGE_LIMIT:-25}" \
+              --batch-size "$${PURGE_BATCH_SIZE:-1}" \
+              --time-budget "$${PURGE_TIME_BUDGET:-15}"; then
               break
             fi
+            sleep 2 &
+            wait "$$!"
+          done
+          attempt=0
+          while [ "$$attempt" -lt "$${SUMMARY_MAX_PASSES:-20}" ]; do
+            attempt=$$((attempt + 1))
+            if result=$$(python manage.py rebuild_playtest_summaries --apply --limit 100 --time-budget 15); then
+              echo "$$result"
+              if echo "$$result" | python -c 'import json,sys; sys.exit(not json.load(sys.stdin)["complete"])'; then
+                break
+              fi
+            else
+              echo "WARNING: summary rebuild pass failed" >&2
+            fi
+            sleep 2 &
+            wait "$$!"
           done
           python manage.py playtest_status --check || echo "WARNING: playtest_status --check failed" >&2
-          sleep "$$interval"
+          sleep "$$interval" &
+          wait "$$!"
         done
 
 volumes:

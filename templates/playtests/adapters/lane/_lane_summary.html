@@ -1,4 +1,4 @@
-{% load i18n playtest_tags lane_tags %}
+{% load i18n playtest_tags adapter_tags %}
 <section class="lab-section"><h2>{% translate "Observed decisions in Lane Heroes" %}</h2>
 <dl class="lab-facts"><div><dt>{% translate "Identified playthroughs" %}</dt><dd>{{ summary.playthroughs }}</dd></div><div><dt>{% translate "Swaps performed" %}</dt><dd>{{ summary.swaps }}</dd></div><div><dt>{% translate "Rejected swaps" %}</dt><dd>{{ summary.blocked_swaps }}</dd></div><div><dt>{% translate "Ultimates with no target" %}</dt><dd>{{ summary.no_target_ultimates }}</dd></div><div><dt>{% translate "Guided equipment changes" %}</dt><dd>{{ summary.assisted_equips }}</dd></div><div><dt>{% translate "Observed rewards" %}</dt><dd>{{ summary.rewards }}</dd></div></dl>
 <p>{% blocktranslate with median=summary.finished_median_ms|duration finished=summary.finished finished_incomplete=summary.finished_incomplete incomplete=summary.incomplete %}Median observed play on finished runs: <strong>{{ median }}</strong> ({{ finished }} runs; {{ finished_incomplete }} with incomplete coverage). {{ incomplete }} incomplete or still open captures.{% endblocktranslate %}</p>

@@ -85,7 +85,10 @@
     "negative-grace-months.json",
     "wrong-ruleset.json",
     "wrong-capture-ruleset.json",
-    "nonfinite-madness-dread.json"
+    "nonfinite-madness-dread.json",
+    "too-many-capstones.json",
+    "oversized-madness-dread.json",
+    "huge-finite-madness-dread.json"
   ],
   "synthetic_stream": [
     "batch-01.json",

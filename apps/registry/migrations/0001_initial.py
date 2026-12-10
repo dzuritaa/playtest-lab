@@ -6,42 +6,80 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+        ("playtests", "0001_initial"),
     ]
 
+    # Adopt the existing tables without copying rows or changing primary keys.
     operations = [
-        migrations.CreateModel(
-            name='Studio',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('name', models.CharField(max_length=160)),
-                ('slug', models.SlugField(max_length=80, unique=True)),
-                ('members', models.ManyToManyField(blank=True, related_name='studios', to=settings.AUTH_USER_MODEL)),
-                ('owner', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='owned_studios', to=settings.AUTH_USER_MODEL)),
-            ],
-            options={
-                'ordering': ['name'],
-            },
-        ),
-        migrations.CreateModel(
-            name='Project',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('title', models.CharField(max_length=160)),
-                ('slug', models.SlugField(max_length=80)),
-                ('studio', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='projects', to='registry.studio')),
-            ],
-            options={
-                'ordering': ['title'],
-                'constraints': [models.UniqueConstraint(fields=('studio', 'slug'), name='project_unique_studio_slug')],
-            },
-        ),
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.CreateModel(
+                    name="Studio",
+                    fields=[
+                        (
+                            "id",
+                            models.BigAutoField(
+                                auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
+                            ),
+                        ),
+                        ("created_at", models.DateTimeField(auto_now_add=True, db_index=True)),
+                        ("updated_at", models.DateTimeField(auto_now=True)),
+                        ("name", models.CharField(max_length=160)),
+                        ("slug", models.SlugField(max_length=80, unique=True)),
+                        (
+                            "members",
+                            models.ManyToManyField(blank=True, related_name="studios", to=settings.AUTH_USER_MODEL),
+                        ),
+                        (
+                            "owner",
+                            models.ForeignKey(
+                                blank=True,
+                                null=True,
+                                on_delete=django.db.models.deletion.PROTECT,
+                                related_name="owned_studios",
+                                to=settings.AUTH_USER_MODEL,
+                            ),
+                        ),
+                    ],
+                    options={
+                        "ordering": ["name"],
+                        "db_table": "alumni_studio",
+                    },
+                ),
+                migrations.CreateModel(
+                    name="Project",
+                    fields=[
+                        (
+                            "id",
+                            models.BigAutoField(
+                                auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
+                            ),
+                        ),
+                        ("created_at", models.DateTimeField(auto_now_add=True, db_index=True)),
+                        ("updated_at", models.DateTimeField(auto_now=True)),
+                        ("title", models.CharField(max_length=160)),
+                        ("slug", models.SlugField(max_length=80)),
+                        (
+                            "studio",
+                            models.ForeignKey(
+                                on_delete=django.db.models.deletion.PROTECT,
+                                related_name="projects",
+                                to="registry.studio",
+                            ),
+                        ),
+                    ],
+                    options={
+                        "ordering": ["title"],
+                        "db_table": "alumni_project",
+                        "constraints": [
+                            models.UniqueConstraint(fields=("studio", "slug"), name="project_unique_studio_slug")
+                        ],
+                    },
+                ),
+            ]
+        )
     ]

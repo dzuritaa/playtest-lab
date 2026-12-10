@@ -11,7 +11,7 @@ from .permissions import is_operator
 class OperatorAdmin(admin.ModelAdmin):
     """Standard model permissions alone must never grant Lab administration."""
 
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields: tuple[str, ...] = ("created_at", "updated_at")
 
     def has_module_permission(self, request):
         return is_operator(request.user)

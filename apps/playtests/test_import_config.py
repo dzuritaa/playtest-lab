@@ -15,7 +15,6 @@ from django.test import TestCase, override_settings
 from apps.registry.models import Project, Studio
 
 from .contract import LIMITS, compact
-from .ingestion import replay, stored_items
 from .models import (
     PlaytestBudget,
     PlaytestBuild,
@@ -27,6 +26,7 @@ from .models import (
     PlaytestRun,
     PlaytestRunState,
 )
+from .replay import canonical, digest, event_hash, normalized, replay, stored_items
 from .retention import charges
 
 EXPORT = Path(__file__).resolve().parent / "testdata/gtc_web_export.json"
@@ -179,6 +179,60 @@ class ImportPlaytestConfigTests(TestCase):
         with self.assertRaisesMessage(CommandError, "content hash"):
             self.run_import("--apply", "--include-runs", path=self.edited_export(change))
         self.assertEqual(self.counts(), [0] * 7)
+
+    def rehashed(self, pk, mutate):
+        """Change one event payload and recompute its hash and size as a consistent export would."""
+
+        def change(records):
+            sessions = {r["pk"]: r["fields"]["client_id"] for r in records if r["model"] == "playtests.playtestsession"}
+            event = next(r for r in records if r["model"] == "playtests.playtestevent" and r["pk"] == pk)
+            mutate(event["fields"]["payload"])
+            payload = event["fields"]["payload"]
+            event["fields"]["content_hash"] = event_hash(sessions[event["fields"]["session"]], payload)
+            event["fields"]["size_bytes"] = len(canonical(payload))
+
+        return change
+
+    def all_counts(self):
+        models = (PlaytestComment, PlaytestReceipt, PlaytestRunState, PlaytestBudget)
+        return [*self.counts(), *(model.objects.count() for model in models)]
+
+    def test_correctly_hashed_events_outside_the_contract_roll_back_the_whole_import(self):
+        cases = (
+            ("identity field", lambda payload: payload.update(email="player@example.invalid")),
+            ("identity field in data", lambda payload: payload["data"].update(name="Player One")),
+            ("invalid value", lambda payload: payload.update(game_month=-1)),
+            (
+                "unbalanced clock",
+                lambda payload: payload["clock"].update(elapsed_ms=payload["clock"]["elapsed_ms"] + 1),
+            ),
+        )
+        for label, mutate in cases:
+            with self.subTest(label), self.assertRaisesMessage(CommandError, "fails the awakening-6 contract"):
+                self.run_import("--apply", "--include-runs", path=self.edited_export(self.rehashed(2005, mutate)))
+            # Configuration was written first in the same transaction: nothing remains.
+            self.assertEqual(self.all_counts(), [0] * 11)
+
+    def test_comment_outside_the_contract_is_rejected(self):
+        def change(records):
+            comment = next(r for r in records if r["model"] == "playtests.playtestcomment")
+            comment["fields"]["text"] = "x" * (LIMITS["max_comment_characters"] + 1)
+
+        with self.assertRaisesMessage(CommandError, "playtests.playtestcomment 1 fails the awakening-6 contract"):
+            self.run_import("--apply", "--include-runs", path=self.edited_export(change))
+        self.assertEqual(self.all_counts(), [0] * 11)
+
+    def test_imported_events_are_stored_exactly_as_ingestion_stores_them(self):
+        self.run_import("--apply", "--include-runs")
+        run = PlaytestRun.objects.get()
+        for event in run.events.select_related("session"):
+            self.assertEqual(event.content_hash, event_hash(event.session.client_id, event.payload))
+            self.assertEqual(event.size_bytes, len(canonical(event.payload)))
+            self.assertEqual(event.payload, normalized(event.payload))
+        self.assertEqual(
+            PlaytestComment.objects.get().content_hash,
+            digest({"comment_id": COMMENT, "text": live_body(2)["comment"]["text"]}),
+        )
 
     def test_include_runs_carries_unexpired_runs_and_clients_continue_them(self):
         report = self.run_import("--apply", "--include-runs")

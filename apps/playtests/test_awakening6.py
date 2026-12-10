@@ -179,7 +179,7 @@ class Awakening6ContractTests(SimpleTestCase):
             batch = load("batch-01.json")
             next(e for e in batch["events"] if e["type"] == "action_performed")["data"]["madness_after"] = madness
             snapshot = next(e for e in batch["events"] if e["type"] == "month_snapshot")["data"]
-            snapshot.update(madness={"africa": madness}, madness_dread=1e20, quickened_sites=8)
+            snapshot.update(madness={"africa": madness}, madness_dread=1_000_000_000, quickened_sites=8)
             validate_bytes(compact(batch))
         for response in ("counter", "silence"):
             for months in (0, 24):
@@ -193,7 +193,7 @@ class Awakening6ContractTests(SimpleTestCase):
             next(e for e in batch["events"] if e["type"] == "action_performed")["data"]["madness_after"] = value
             with self.subTest(madness_after=value), self.assertRaises(ValueError):
                 validate_bytes(compact(batch))
-        for key, value in (
+        for key, invalid_value in (
             ("madness", []),
             ("madness", None),
             ("madness_dread", True),
@@ -201,8 +201,8 @@ class Awakening6ContractTests(SimpleTestCase):
             ("quickened_sites", True),
         ):
             batch = load("batch-01.json")
-            next(e for e in batch["events"] if e["type"] == "month_snapshot")["data"][key] = value
-            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+            next(e for e in batch["events"] if e["type"] == "month_snapshot")["data"][key] = invalid_value
+            with self.subTest(key=key, value=invalid_value), self.assertRaises(ValueError):
                 validate_bytes(compact(batch))
 
     def test_madness_and_grace_render_in_run_and_cohort(self):
@@ -264,7 +264,7 @@ class Awakening6ContractTests(SimpleTestCase):
         build = PlaytestBuild(label="Test", source_revision="test", adapter="awakening-6", ruleset="alignment-7")
         build.clean_fields(exclude=["project"])
         build.clean()
-        self.assertEqual(get_adapter("awakening-6").SUMMARY_VERSION, "awakening-6:3")
+        self.assertEqual(get_adapter("awakening-6").SUMMARY_VERSION, "awakening-6:4")
         self.assertEqual(get_adapter("awakening-4").SUMMARY_VERSION, "awakening-4:4")
         for adapter, ruleset in (("awakening-6", "alignment-6"), ("awakening-5", "alignment-7")):
             with self.assertRaises(ValidationError):
@@ -303,7 +303,7 @@ class Awakening6ReceiverTests(LabFixture):
             self.assertEqual(response.status_code, 201, response.content)
         run = PlaytestRun.objects.get()
         self.assertTrue(run.summary["complete"])
-        self.assertEqual(run.summary_version, "awakening-6:3")
+        self.assertEqual(run.summary_version, "awakening-6:4")
         self.assertEqual(run.summary["rite_halted_count"], 2)
         self.assertEqual(run.summary["madness_mean"], 50)
         self.assertEqual(run.summary["grace_months_total"], 10)

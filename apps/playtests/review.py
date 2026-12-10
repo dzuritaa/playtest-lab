@@ -1,4 +1,4 @@
-"""Private review UI and stable configuration JSON routes."""
+"""Private HTML review interface: projects, rounds, runs and their streamed exports."""
 
 import hashlib
 import json
@@ -21,9 +21,9 @@ from .models import PlaytestDecision, PlaytestRun
 from .permissions import can_review, is_operator
 from .policy import limits
 from .privacy import private
+from .queries import lab_rounds, project_for
 from .reporting import cohort_for
 from .summaries import observed_summary
-from .views import lab_rounds, project_for
 
 
 def page_of(items, value, size=None):
@@ -195,7 +195,7 @@ def round_detail(request, project_id, round_id):
                     None, _("The evidence or follow-up is no longer available. Check your selection.")
                 )
             else:
-                return redirect(reverse("playtests:review_round", args=[lab.pk, round_.pk]) + "#decisiones")
+                return redirect(reverse("playtests:review_round", args=[lab.pk, round_.pk]) + "#decisions")
     form = filters_for(request, round_.build.adapter)
     if form is None:
         return HttpResponseBadRequest(_("Invalid filter."))
