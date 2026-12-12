@@ -14,8 +14,35 @@ from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
-from apps.playtests.configuration import apply_manifest, create_game, create_round, set_collection
+from apps.playtests.configuration import (
+    apply_manifest,
+    client_configuration,
+    create_game,
+    create_round,
+    round_label,
+    set_collection,
+)
 from apps.playtests.models import PlaytestDecision, PlaytestErasure, PlaytestProject, PlaytestRound, PlaytestRun
+from playtest_lab.label import canonical_bytes
+
+
+def write_label_examples(folder):
+    """Refresh explicitly synthetic examples, including on a reused demo volume."""
+    ids = json.loads((folder / "paths.json").read_text())
+    round_ = PlaytestRound.objects.get(pk=ids["active"], is_test=True)
+    label = round_label(round_)
+    exported = {
+        "format_version": 1,
+        "configuration": client_configuration(round_),
+        "history_omitted": 0,
+        "batches": [json.loads((folder / "batch.json").read_text())],
+    }
+    (folder / "label.json").write_bytes(canonical_bytes(label))
+    (folder / "export-pass.json").write_text(json.dumps(exported, indent=2) + "\n")
+    bad = deepcopy(exported)
+    event = next(item for item in bad["batches"][0]["events"] if item["type"] == "custom_event")
+    event["data"]["name"] = "session_probe"
+    (folder / "export-undeclared-event.json").write_text(json.dumps(bad, indent=2) + "\n")
 
 
 def seed(folder, *, operator_password):
@@ -117,6 +144,7 @@ def seed(folder, *, operator_password):
     }
     (folder / "paths.json").write_text(json.dumps(metadata))
     (folder / "batch.json").write_text(json.dumps(batch("complete")))
+    write_label_examples(folder)
     print("Synthetic walkthrough ready: 3 retained runs, 1 erased tester; paused and erased uploads rejected.")
 
 

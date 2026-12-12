@@ -1,6 +1,7 @@
 """Private configuration and durable, project-scoped telemetry records."""
 
 from datetime import timedelta
+import hashlib
 import uuid
 
 from django.conf import settings
@@ -240,6 +241,8 @@ class PlaytestRound(ValidatedConfiguration):
     player_profile = models.CharField(_("target player profile"), max_length=1000, blank=True)
     browser_origin = models.URLField(_("build HTTPS origin"), blank=True, max_length=200)
     opened_at = models.DateTimeField(_("opened at"), null=True, blank=True, editable=False)
+    label_canonical = models.BinaryField(null=True, blank=True, editable=False)
+    label_sha256 = models.CharField(max_length=64, blank=True, editable=False)
     closes_at = models.DateTimeField(_("scheduled close"), null=True, blank=True)
     closed_at = models.DateTimeField(_("early close"), null=True, blank=True, editable=False)
     require_browser_origin = models.BooleanField(_("require browser origin"), default=False)
@@ -291,12 +294,27 @@ class PlaytestRound(ValidatedConfiguration):
             "player_profile",
             "browser_origin",
             "is_test",
+            "comments_enabled",
+            "label_canonical",
+            "label_sha256",
         ]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, ["build_id", "collection_id", "is_test"])
             if old["opened_at"] is not None:
-                self.require_unchanged(old, ["opened_at", "closes_at", "question", "player_profile", "browser_origin"])
+                self.require_unchanged(
+                    old,
+                    [
+                        "opened_at",
+                        "closes_at",
+                        "question",
+                        "player_profile",
+                        "browser_origin",
+                        "comments_enabled",
+                        "label_canonical",
+                        "label_sha256",
+                    ],
+                )
             for field in ("closed_at", "collection_revoked_at"):
                 if old[field] is not None:
                     self.require_unchanged(old, [field])
@@ -311,6 +329,19 @@ class PlaytestRound(ValidatedConfiguration):
             not self.opened_at or not self.closes_at or not self.opened_at <= self.closed_at <= self.closes_at
         ):
             raise ValidationError(_("The early close must be within the round's window."))
+
+    def save(self, *args, **kwargs):
+        # Also cover historical imports and callers setting opened_at directly.
+        if self.opened_at and self.build.adapter == "standard-1" and self.label_canonical is None:
+            from playtest_lab.label import canonical_bytes
+
+            from .configuration import round_label
+
+            self.label_canonical = canonical_bytes(round_label(self))
+            self.label_sha256 = hashlib.sha256(self.label_canonical).hexdigest()
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"label_canonical", "label_sha256"}
+        return super().save(*args, **kwargs)
 
     @property
     def status(self):

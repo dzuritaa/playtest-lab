@@ -4,16 +4,17 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.http import HttpResponseBadRequest, HttpResponseForbidden
-from django.shortcuts import get_object_or_404, redirect
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
 from playtest_lab.definitions import DEFAULT_DEFINITION
+from playtest_lab.label import canonical_bytes, label_sha256, short_hash
 
-from .configuration import client_configuration, create_build, create_game, create_round, set_collection
-from .models import PlaytestRun
+from .configuration import client_configuration, create_build, create_game, create_round, round_label, set_collection
+from .models import PlaytestRound, PlaytestRun
 from .permissions import is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -142,6 +143,7 @@ def connect(request, project_id, round_id):
             "lab": lab,
             "round": round_,
             "latest": latest,
+            "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
             "operator": is_operator(request.user),
             "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
             "origin_allowed": not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
@@ -160,3 +162,35 @@ def client_config(request, project_id, round_id):
     except ValidationError:
         return HttpResponseBadRequest(_("Set a scheduled close before downloading client configuration."))
     return private_json(config, attachment=f"playtest-{round_.pk}.json")
+
+
+@require_safe
+def label_page(request, round_id, as_json=False):
+    round_ = get_object_or_404(
+        PlaytestRound.objects.select_related("build__project__project__studio"),
+        pk=round_id,
+        build__adapter="standard-1",
+        closes_at__isnull=False,
+    )
+    label = round_label(round_)
+    fingerprint = round_.label_sha256 or label_sha256(label)
+    if as_json:
+        response = HttpResponse(
+            bytes(round_.label_canonical) if round_.label_canonical is not None else canonical_bytes(label),
+            content_type="application/json; charset=utf-8",
+        )
+        response["ETag"] = '"' + fingerprint + '"'
+    else:
+        response = render(
+            request,
+            "playtests/label.html",
+            {"label": label, "label_sha256": fingerprint, "short_hash": short_hash(fingerprint)},
+        )
+    response["Cache-Control"] = "no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+@require_safe
+def label_json(request, round_id):
+    return label_page(request, round_id, as_json=True)

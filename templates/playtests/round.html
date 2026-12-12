@@ -3,5 +3,5 @@
 <nav class="lab-breadcrumb" aria-label="{% translate 'Breadcrumb' %}"><a href="{% url 'playtests:index' %}">{% translate "Games" %}</a><span aria-hidden="true">/</span><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a><span aria-hidden="true">/</span><span>{{ round.label }}</span></nav>
 <header class="lab-heading"><div><p class="eyebrow">{{ round.build.label }}</p><h1>{{ round.label }}</h1><p class="lab-question">{{ round.question }}</p>{% if round.build.release_notes %}<details class="lab-build-notes"><summary>{% translate "Build changes" %}</summary><p>{{ round.build.release_notes|linebreaksbr }}</p></details>{% endif %}</div></header>
 {% include "playtests/_round_content.html" %}
-{% if round.build.adapter == 'standard-1' %}<p><a href="{% url 'playtests:connect' lab.pk round.pk %}">{% translate "Connection and configuration" %}</a></p>{% endif %}
+{% if round.build.adapter == 'standard-1' %}<p><a href="{% url 'playtests:connect' lab.pk round.pk %}">{% translate "Connection and configuration" %}</a>{% if round.closes_at %} · <a href="{% url 'playtests:label' round.pk %}">{% translate "Data label" %}</a>{% endif %}</p>{% endif %}
 {% endblock %}

@@ -17,6 +17,8 @@ All screenshots use **synthetic Signal Garden data**, not human playtests or an 
 | **Decisions keep their limits** | **Erasure leaves only a hash** |
 | ![Design decision with synthetic evidence, stated limitations and a follow-up check.](docs/walkthrough/07-design-decision.png) | ![Erasure ledger entry: round-scoped hash and expiry, no player data.](docs/walkthrough/10-erasure-ledger.png) |
 
+Each round publishes a [data label](docs/data-label.md) players can check their export against (scheduled `standard-1` rounds). See the [synthetic label screenshot](docs/walkthrough/11-data-label.png), including its limits.
+
 The [visual walkthrough](docs/walkthrough.md) covers setup, the player consent text, cohort summary, retention status and purge audit, with reproduction commands.
 
 ## Try it in one command
@@ -34,6 +36,15 @@ To see a new run arrive, leave Compose running and use another terminal, then re
 ```bash
 docker compose -f docker-compose.demo.yml exec web python /demo/send_batch.py
 ```
+
+The startup terminal also prints the public **Data label** URL (no login). Follow the label link on the active round or open that URL. Check the generated synthetic local record, then an intentionally undeclared custom event:
+
+```bash
+docker compose -f docker-compose.demo.yml exec web python -m playtest_lab.cli verify-export /demo-state/export-pass.json --label /demo-state/label.json
+docker compose -f docker-compose.demo.yml exec web python -m playtest_lab.cli verify-export /demo-state/export-undeclared-event.json --label /demo-state/label.json
+```
+
+The first prints PASS (exit 0); the second prints FAIL with `undeclared_custom_event` (exit 1). The files are generated examples, not records of a human consent session. The check does not prove other game code is telemetry-free or what the operator stores/deletes.
 
 Stop with Ctrl+C. Delete the demo database and disposable credentials:
 
