@@ -3,6 +3,9 @@
     "whisper.json"
   ],
   "invalid_batches": [
-    "unknown.json"
+    "unknown.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
   ]
 }
