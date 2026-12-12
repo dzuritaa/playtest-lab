@@ -43,6 +43,34 @@ namespace PlaytestLab.Tests
             Assert.Throws<ArgumentException>(() => TelemetryProtocol.ParseConfiguration(TelemetryProtocol.ConfigurationJson(config)));
         }
 
+        [TestCase(null)] [TestCase("")] [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+        public void LabelHashRoundTripsAndIsExposedBeforeConsent(string hash)
+        {
+            var config = Configuration();
+            config.label_sha256 = hash;
+            string json = TelemetryProtocol.ConfigurationJson(config);
+            Assert.That(json.Contains("label_sha256"), Is.EqualTo(!string.IsNullOrEmpty(hash)));
+            Assert.That(TelemetryProtocol.ParseConfiguration(json).label_sha256, Is.EqualTo(string.IsNullOrEmpty(hash) ? null : hash));
+            var game = new GameObject("Playtest label test");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(json), Is.True);
+                Assert.That(client.LabelSha256, Is.EqualTo(string.IsNullOrEmpty(hash) ? null : hash));
+                Assert.That(client.LabelUrl, Is.EqualTo(config.server_url + "/playtests/labels/" + config.round_id + "/"));
+                Assert.That(client.HasConsent, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
+        }
+
+        [TestCase("short")] [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeF")]
+        [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")]
+        public void InvalidLabelHashIsRejected(string hash)
+        {
+            var config = Configuration(); config.label_sha256 = hash;
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.ParseConfiguration(TelemetryProtocol.ConfigurationJson(config)));
+        }
+
         [Test] public void ConsentAndClearingAreRequiredBeforeAnyObservation()
         {
             var game = new GameObject("Playtest Lab consent test");
@@ -91,6 +119,7 @@ namespace PlaytestLab.Tests
             reservation.Stop();
             var config = Configuration();
             config.server_url = "http://127.0.0.1:" + port;
+            config.label_sha256 = new string('a', 64);
             var listener = new HttpListener();
             listener.Prefixes.Add(config.server_url + "/");
             listener.Start();
@@ -146,6 +175,7 @@ namespace PlaytestLab.Tests
                 Assert.That(exported.Length >= 3 && exported[0] == 0xEF && exported[1] == 0xBB && exported[2] == 0xBF,
                     Is.False, "JSON exports must not begin with a UTF-8 BOM.");
                 Assert.That(File.ReadAllText(export), Does.Contain("run_finished"));
+                Assert.That(File.ReadAllText(export), Does.Contain("\"label_sha256\":\"" + config.label_sha256 + "\""));
                 string evidence = Environment.GetEnvironmentVariable("PLAYTEST_LAB_TEST_OUTPUT");
                 if (!string.IsNullOrEmpty(evidence))
                 {

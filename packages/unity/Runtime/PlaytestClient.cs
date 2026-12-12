@@ -13,6 +13,8 @@ namespace PlaytestLab
     public sealed class PlaytestClient : MonoBehaviour
     {
         public TextAsset configuration;
+        public string LabelSha256 => string.IsNullOrEmpty(config?.label_sha256) ? null : config.label_sha256;
+        public string LabelUrl => config == null ? null : config.server_url.TrimEnd('/') + "/playtests/labels/" + config.round_id + "/";
         public bool HasConsent { get; private set; }
         public string LastError { get; private set; }
         public int PendingEvents => journal == null ? 0 : CountPending();

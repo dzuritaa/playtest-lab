@@ -2094,3 +2094,263 @@ msgstr "Esta ronda está cerrada o revocada. Crea otra ronda para habilitar los 
 
 msgid "Set a scheduled close before downloading client configuration."
 msgstr "Programa el cierre de la ronda antes de descargar la configuración del cliente."
+
+msgid "Data label"
+msgstr "Etiqueta de datos"
+
+msgid "Download canonical label JSON"
+msgstr "Descargar JSON canónico de la etiqueta"
+
+msgid "Who runs this playtest"
+msgstr "Quién opera este playtest"
+
+msgid "The operator has not published a contact."
+msgstr "El operador no ha publicado un contacto."
+
+msgid "Declared by the operator; not verified by Playtest Lab."
+msgstr "Declarado por el operador; Playtest Lab no lo ha verificado."
+
+msgid "What this build can record"
+msgstr "Qué puede registrar esta build"
+
+msgid "Event types"
+msgstr "Tipos de evento"
+
+msgid "Random identifiers"
+msgstr "Identificadores aleatorios"
+
+msgid "Relative clocks"
+msgstr "Relojes relativos"
+
+msgid "Run outcomes"
+msgstr "Resultados de las partidas"
+
+msgid "Custom events and allowed properties"
+msgstr "Eventos propios y propiedades permitidas"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Property"
+msgstr "Propiedad"
+
+msgid "Allowed values"
+msgstr "Valores permitidos"
+
+msgid "No properties"
+msgstr "Sin propiedades"
+
+msgid "No custom events declared"
+msgstr "No se declararon eventos propios"
+
+msgid "What the format has no field for"
+msgstr "Para qué datos el formato no tiene campos"
+
+msgid ""
+"Name, email, account, device ID, location, free-text properties. Declared "
+"properties can still describe a person; judging them is up to you."
+msgstr ""
+"Nombre, correo, cuenta, ID de dispositivo, ubicación y propiedades de texto "
+"libre. Las propiedades declaradas pueden describir a una persona; tú decides"
+" cómo evaluarlas."
+
+msgid "Comments"
+msgstr "Comentarios"
+
+msgid "Comments are stored."
+msgstr "Los comentarios se almacenan."
+
+msgid "Comments are not stored."
+msgstr "Los comentarios no se almacenan."
+
+msgid "Maximum %(characters)s characters and %(per_run)s comments per run."
+msgstr ""
+"Máximo %(characters)s caracteres y %(per_run)s comentarios por partida."
+
+msgid ""
+"Redaction targets email, phone, URL and UUID patterns. Redaction cannot "
+"remove every identifying sentence."
+msgstr ""
+"La redacción busca patrones de correo, teléfono, URL y UUID. No puede "
+"eliminar todas las frases que identifiquen a alguien."
+
+msgid "Where it goes and who can read it"
+msgstr "A dónde van los datos y quién puede leerlos"
+
+msgid "Fetched from"
+msgstr "Obtenida de"
+
+msgid ""
+"The operator and assigned project members can read records and export runs."
+msgstr ""
+"El operador y los miembros asignados al proyecto pueden leer registros y "
+"exportar partidas."
+
+msgid "Collection"
+msgstr "Colección"
+
+msgid "Scheduled close"
+msgstr "Cierre programado"
+
+msgid "Late upload days"
+msgstr "Días para envíos tardíos"
+
+msgid "How long it is kept"
+msgstr "Cuánto tiempo se conserva"
+
+msgid ""
+"Detailed records expire %(months)s calendar months after first receipt and "
+"are removed by scheduled purge. Design decisions remain; backups are "
+"operator-managed."
+msgstr ""
+"Los registros detallados vencen %(months)s meses calendario después de su "
+"primera recepción y se eliminan mediante una purga programada. Las "
+"decisiones de diseño permanecen; el operador administra los respaldos."
+
+msgid "The server adds receipt time, expiry time and a derived run summary."
+msgstr ""
+"El servidor añade la hora de recepción, la fecha de vencimiento y un resumen"
+" derivado de la partida."
+
+msgid "How to ask for deletion"
+msgstr "Cómo solicitar la eliminación"
+
+msgid ""
+"Contact the operator with tester_id from your local export. The operator "
+"deletes round records and blocks further uploads. This is not a public self-"
+"service deletion endpoint."
+msgstr ""
+"Contacta al operador con el tester_id de tu exportación local. El operador "
+"elimina los registros de la ronda y bloquea nuevos envíos. No existe un "
+"endpoint público de eliminación por cuenta propia."
+
+msgid "What this label cannot tell you"
+msgstr "Qué no puede demostrar esta etiqueta"
+
+msgid ""
+"This label covers data sent through Playtest Lab. It does not cover other "
+"code in the game."
+msgstr ""
+"Esta etiqueta cubre los datos enviados por Playtest Lab. No cubre otro "
+"código del juego."
+
+msgid ""
+"Retention is enforced by scheduled purge in the published code; the label "
+"cannot show that this operator runs it or what backups hold. The reference "
+"server rejects undeclared data and discards comments when disabled only if "
+"it runs unmodified code."
+msgstr ""
+"El código publicado aplica la retención mediante una purga programada; la "
+"etiqueta no demuestra que este operador la ejecute ni qué contienen los "
+"respaldos. El servidor de referencia rechaza datos no declarados y descarta "
+"comentarios deshabilitados solo si ejecuta el código sin modificaciones."
+
+msgid ""
+"Operator identity is self-declared. A hash identifies content, not its "
+"author; fetch the label over HTTPS. This is not a legal compliance "
+"statement."
+msgstr ""
+"La identidad del operador es autodeclarada. Un hash identifica el contenido,"
+" no a su autor; obtén la etiqueta por HTTPS. No es una declaración de "
+"cumplimiento legal."
+
+msgid ""
+"Your editable local record can omit history (1,024 observations, seven "
+"days). The verifier reports omissions; a PASS covers only the files checked."
+" This check is for your own record. Relative clocks cannot establish wall-"
+"clock timing."
+msgstr ""
+"Tu registro local es editable y puede omitir historial (1.024 observaciones,"
+" siete días). El verificador informa las omisiones; un PASS solo cubre los "
+"archivos revisados. Esta comprobación es para tu propio registro. Los "
+"relojes relativos no demuestran cuándo ocurrieron los eventos."
+
+msgid ""
+"IP address and User-Agent reach the host. The reference app does not store "
+"them and Nginx suppresses access logs on playtest routes; this cannot be "
+"checked from your export."
+msgstr ""
+"La dirección IP y User-Agent llegan al host. La aplicación de referencia no "
+"los guarda y Nginx desactiva los registros de acceso en las rutas de "
+"playtest; tu exportación no permite comprobarlo."
+
+msgid "Check your record"
+msgstr "Comprueba tu registro"
+
+msgid "Label fingerprint"
+msgstr "Huella de la etiqueta"
+
+msgid ""
+"The short form is for recognition; the verifier compares the full hash "
+"embedded in the export."
+msgstr ""
+"La forma corta sirve para reconocer la etiqueta; el verificador compara el "
+"hash completo incluido en la exportación."
+
+msgid ""
+"Changing comments before opening changes the label; download the "
+"configuration again."
+msgstr ""
+"Cambiar los comentarios antes de abrir la ronda cambia la etiqueta; vuelve a"
+" descargar la configuración."
+
+msgid "Capture gaps"
+msgstr "Interrupciones de captura"
+
+msgid "Control and formatting characters are not allowed."
+msgstr "No se permiten caracteres de control ni de formato."
+
+msgid "Data is sent to"
+msgstr "Los datos se envían a"
+
+msgid "Event fields"
+msgstr "Campos de cada evento"
+
+msgid ""
+"Export your record from the game’s playtest menu; download label.json above."
+msgstr ""
+"Exporta tu registro desde el menú de playtest del juego; descarga label.json"
+" arriba."
+
+msgid ""
+"Get the verifier: download the CLI or clone the repository for the uv "
+"command."
+msgstr ""
+"Obtén el verificador: descarga la CLI o clona el repositorio para usar el "
+"comando uv."
+
+msgid ""
+"Keep the 16-character code the game showed before consent; use it as "
+"CODE_SHOWN_IN_GAME below."
+msgstr ""
+"Guarda el código de 16 caracteres que mostró el juego antes de aceptar; "
+"úsalo como CODE_SHOWN_IN_GAME abajo."
+
+msgid "Reason"
+msgstr "Motivo"
+
+msgid "Run coverage"
+msgstr "Cobertura de la partida"
+
+msgid "Session modes"
+msgstr "Modos de sesión"
+
+msgid "or null (unknown)"
+msgstr "o null (desconocido)"
+
+msgid ""
+"Setting a scheduled close makes this label public to anyone with the round "
+"link."
+msgstr ""
+"Programar el cierre hace pública esta etiqueta para cualquiera que tenga el "
+"enlace de la ronda."
+
+msgid ""
+"The label freezes when this round first opens. Before opening, names, "
+"operator settings, destination and comment policy can change it; download "
+"the configuration again after changes."
+msgstr ""
+"La etiqueta se congela cuando esta ronda se abre por primera vez. Antes de "
+"abrirla, los nombres, los ajustes del operador, el destino y la política de "
+"comentarios pueden cambiarla; descarga la configuración de nuevo después de "
+"hacer cambios."

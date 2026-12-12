@@ -130,8 +130,16 @@ class UnicodeOriginTests(LabFixture):
 
     def test_lone_surrogates_anywhere_fail_before_database_admission(self):
         for comments in (True, False):
-            self.round.comments_enabled = comments
-            self.round.save()
+            # Exercise both policies on separate rounds, fixed before opening.
+            round_ = self.build.rounds.create(
+                label="Unicode policy check",
+                question="Synthetic input check",
+                comments_enabled=comments,
+                closes_at=timezone.now() + timedelta(days=1),
+                collection_paused=False,
+            )
+            round_.open()
+            self.body.update(round_id=str(round_.pk), collection_id=str(round_.collection_id))
             for name in ("surrogate-comment", "surrogate-key", "surrogate-event", "surrogate-nested-key"):
                 with self.subTest(comments=comments, fixture=name):
                     raw = (ROOT / f"v1/fixtures/{name}.json").read_bytes()

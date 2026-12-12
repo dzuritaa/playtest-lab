@@ -101,6 +101,9 @@ with sync_playwright() as playwright:
     page.locator("#result_list tbody tr").first.get_by_role("link").first.click()
     page.wait_for_url("**/change/")
     capture("10-erasure-ledger")
+    visit(f"/playtests/labels/{ids['active']}/")
+    assert "What this label cannot tell you" in page.locator("body").inner_text()
+    capture("11-data-label")
     browser.close()
 
-assert sum(path.stat().st_size for path in output.glob("*.png")) < 1_500_000
+assert sum(path.stat().st_size for path in output.glob("*.png")) < 1_900_000

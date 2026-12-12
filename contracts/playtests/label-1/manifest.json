@@ -1,0 +1,56 @@
+[
+  {
+    "file": "export-pass.json",
+    "verdict": "pass",
+    "findings": []
+  },
+  {
+    "file": "export-unbound.json",
+    "verdict": "pass",
+    "findings": [
+      "export_not_bound"
+    ]
+  },
+  {
+    "file": "export-undeclared-event.json",
+    "verdict": "fail",
+    "findings": [
+      "undeclared_custom_event"
+    ]
+  },
+  {
+    "file": "export-undeclared-property.json",
+    "verdict": "fail",
+    "findings": [
+      "undeclared_property"
+    ]
+  },
+  {
+    "file": "export-value-out-of-range.json",
+    "verdict": "fail",
+    "findings": [
+      "value_not_declared"
+    ]
+  },
+  {
+    "file": "export-comment.json",
+    "verdict": "fail",
+    "findings": [
+      "undeclared_comment"
+    ]
+  },
+  {
+    "file": "export-other-label.json",
+    "verdict": "fail",
+    "findings": [
+      "export_bound_to_other_label"
+    ]
+  },
+  {
+    "file": "export-other-config.json",
+    "verdict": "fail",
+    "findings": [
+      "configuration_differs_from_label"
+    ]
+  }
+]

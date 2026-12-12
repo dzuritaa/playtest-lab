@@ -8,13 +8,19 @@ from django.db import models
 
 from apps.core.models import TimeStampedModel
 
+from .validators import prohibit_controls
+
 
 class Studio(TimeStampedModel):
-    name = models.CharField(max_length=160)
+    name = models.CharField(max_length=160, validators=[prohibit_controls])
     slug = models.SlugField(max_length=80, unique=True)
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -22,7 +28,7 @@ class Studio(TimeStampedModel):
 
 class Project(TimeStampedModel):
     studio = models.ForeignKey(Studio, on_delete=models.PROTECT, related_name="projects")
-    title = models.CharField(max_length=160)
+    title = models.CharField(max_length=160, validators=[prohibit_controls])
     slug = models.SlugField(max_length=80)
 
     class Meta:
@@ -30,6 +36,10 @@ class Project(TimeStampedModel):
         constraints = [
             models.UniqueConstraint(fields=["studio", "slug"], name="project_unique_studio_slug"),
         ]
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.title} ({self.studio.name})"

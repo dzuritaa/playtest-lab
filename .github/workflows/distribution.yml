@@ -45,11 +45,26 @@ jobs:
         run: |
           dist/playtest --help
           dist/playtest validate contracts/playtests/standard-1/unity-batch.json --config contracts/playtests/standard-1/unity-configuration.json --json
+          dist/playtest label contracts/playtests/label-1/label.json --json
+          dist/playtest verify-export contracts/playtests/label-1/export-pass.json --label contracts/playtests/label-1/label.json --json
+          if dist/playtest verify-export contracts/playtests/label-1/export-undeclared-event.json --label contracts/playtests/label-1/label.json --json; then
+            echo "Expected an undeclared-event rejection" >&2
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - name: Smoke-test executable (Windows)
         if: runner.os == 'Windows'
         run: |
           dist/playtest.exe --help
           dist/playtest.exe validate contracts/playtests/standard-1/unity-batch.json --config contracts/playtests/standard-1/unity-configuration.json --json
+          dist/playtest.exe label contracts/playtests/label-1/label.json --json
+          if ($LASTEXITCODE -ne 0) { throw "Expected a valid label" }
+          dist/playtest.exe verify-export contracts/playtests/label-1/export-pass.json --label contracts/playtests/label-1/label.json --json
+          if ($LASTEXITCODE -ne 0) { throw "Expected a declared export" }
+          dist/playtest.exe verify-export contracts/playtests/label-1/export-undeclared-event.json --label contracts/playtests/label-1/label.json --json
+          if ($LASTEXITCODE -ne 1) { throw "Expected an undeclared-event rejection" }
+          exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: playtest-${{ runner.os }}-${{ runner.arch }}

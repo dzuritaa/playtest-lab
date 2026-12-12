@@ -1,6 +1,7 @@
 """Shared panel/API configuration operations. No HTTP dependencies."""
 
 from datetime import datetime, timedelta
+import json
 import uuid
 
 from django.conf import settings
@@ -10,9 +11,11 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.registry.models import Project, Studio
+from playtest_lab.label import build_label, label_configuration, label_sha256
 from playtest_lab.manifest import ManifestError, validate_manifest
 
 from .models import PlaytestBuild, PlaytestProject, PlaytestRound
+from .policy import limits
 
 
 @transaction.atomic
@@ -54,7 +57,7 @@ def set_collection(round_, action):
     return locked
 
 
-def client_configuration(round_):
+def base_configuration(round_):
     if round_.closes_at is None:
         raise ValidationError("Set a scheduled close before downloading client configuration.")
     return {
@@ -68,6 +71,27 @@ def client_configuration(round_):
         "is_test": round_.is_test,
         "definition": round_.build.telemetry_definition,
     }
+
+
+def round_label(round_):
+    if round_.label_canonical is not None:
+        return json.loads(bytes(round_.label_canonical))
+    return build_label(
+        base_configuration(round_),
+        operator_name=settings.PLAYTESTS_OPERATOR_NAME,
+        operator_contact=settings.PLAYTESTS_OPERATOR_CONTACT,
+        game_title=round_.build.project.project.title,
+        studio_name=round_.build.project.project.studio.name,
+        comments_stored=round_.comments_enabled,
+        comment_limits=limits(round_.build.project),
+    )
+
+
+def client_configuration(round_):
+    label = round_label(round_)
+    config = label_configuration(label)
+    config["label_sha256"] = round_.label_sha256 or label_sha256(label)
+    return config
 
 
 @transaction.atomic
