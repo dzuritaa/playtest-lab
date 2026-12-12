@@ -1,0 +1,1 @@
+All IDs and observations are synthetic. The pass export embeds the original Unity-generated `standard-1/unity-batch.json` with a bound configuration. Rejection cases change one declaration at a time. These are not human playtests.

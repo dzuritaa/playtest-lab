@@ -257,7 +257,7 @@ The JSON reports `selected`, `rebuilt`, `changed`, `failed` (internal run IDs), 
   - `playtest_retention_backlog` — runs exist with `expires_at <= now - MAINTENANCE_MAX_AGE_MINUTES` (overdue past the configured readiness window).
   - Non-overdue, actively draining backlogs do **not** fail `/readyz/`; instead they surface as `retention.warnings = ["playtest_retention_progressing"]` in `playtest_status` and `/playtests/operations/`.
 - `GET /playtests/operations/` — Authenticated operator-only JSON endpoint returning the same aggregate snapshot as `playtest_status`.
-- `manage.py playtest_status --format prometheus` — Zero-PII Prometheus text exposition format 0.0.4 (`playtest_retention_*`, `playtest_stored_*`, `playtest_traffic_24h_*`, `playtest_postgres_relations_bytes`) for `node_exporter` textfile collector or Pushgateway without exposing an unauthenticated HTTP metrics surface.
+- `manage.py playtest_status --format prometheus` — Aggregate-only Prometheus text exposition (counts and sizes, no tester or run identifiers) format 0.0.4 (`playtest_retention_*`, `playtest_stored_*`, `playtest_traffic_24h_*`, `playtest_postgres_relations_bytes`) for `node_exporter` textfile collector or Pushgateway without exposing an unauthenticated HTTP metrics surface.
 
 Both `/healthz/` and `/readyz/` are exempt from `SECURE_SSL_REDIRECT` so local container and load-balancer HTTP probes succeed.
 

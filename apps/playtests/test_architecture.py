@@ -181,8 +181,16 @@ class AdmissionPrivacyTests(LabFixture):
         self.assertNotIn("a@b.co", comment.text)
 
     def test_disabled_comments_acknowledge_events_without_legacy_retry(self):
-        self.round.comments_enabled = False
-        self.round.save()
+        # Comment policy is chosen before opening; an opened round is immutable.
+        self.round = self.build.rounds.create(
+            label="No comments",
+            question="Synthetic privacy check",
+            comments_enabled=False,
+            closes_at=timezone.now() + timedelta(days=1),
+            collection_paused=False,
+        )
+        self.round.open()
+        self.body.update(round_id=str(self.round.pk), collection_id=str(self.round.collection_id))
         self.body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "feedback"}
         first = self.post(self.body)
         self.assertEqual(first.status_code, 201)

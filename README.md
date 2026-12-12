@@ -7,6 +7,51 @@
 
 **Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using C# and public JSON settings. Standard integrations need no Python code or Django templates.
 
+## See it in 2 minutes
+
+All screenshots use **synthetic Signal Garden data**, not human playtests or an external pilot.
+
+| Rounds start paused | Partial data is labeled |
+|---|---|
+| ![Paused synthetic round: uploads rejected until the operator opens it.](docs/walkthrough/04-round-paused.png) | ![Run list showing a complete run, a partial run with gaps and a run with no confirmed ending.](docs/walkthrough/06-run-list.png) |
+| **Decisions keep their limits** | **Erasure leaves only a hash** |
+| ![Design decision with synthetic evidence, stated limitations and a follow-up check.](docs/walkthrough/07-design-decision.png) | ![Erasure ledger entry: round-scoped hash and expiry, no player data.](docs/walkthrough/10-erasure-ledger.png) |
+
+Each round publishes a [data label](docs/data-label.md) players can check their export against (scheduled `standard-1` rounds). See the [synthetic label screenshot](docs/walkthrough/11-data-label.png), including its limits.
+
+The [visual walkthrough](docs/walkthrough.md) covers setup, the player consent text, cohort summary, retention status and purge audit, with reproduction commands.
+
+## Try it in one command
+
+Requires Docker with Compose v2 and a free port **8000**. From this checkout:
+
+```bash
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Open **http://127.0.0.1:8000/playtests/** and sign in with the throwaway operator login printed in the terminal. The **DEMO — synthetic data** banner marks a read-only Signal Garden panel: three fabricated runs (complete, partial with a gap, unfinished), a sample decision and a verified erasure. No Unity, `.env` edits or supplied secrets. Only the seeded synthetic rounds accept uploads; browser CORS origins are empty. This loopback HTTP configuration is for local evaluation only. The first build downloads images/dependencies; subsequent starts reuse the demo volumes and login. Rounds close after two days; reset the demo to start fresh.
+
+To see a new run arrive, leave Compose running and use another terminal, then refresh the active round's review page:
+
+```bash
+docker compose -f docker-compose.demo.yml exec web python /demo/send_batch.py
+```
+
+The startup terminal also prints the public **Data label** URL (no login). Follow the label link on the active round or open that URL. Check the generated synthetic local record, then an intentionally undeclared custom event:
+
+```bash
+docker compose -f docker-compose.demo.yml exec web python -m playtest_lab.cli verify-export /demo-state/export-pass.json --label /demo-state/label.json
+docker compose -f docker-compose.demo.yml exec web python -m playtest_lab.cli verify-export /demo-state/export-undeclared-event.json --label /demo-state/label.json
+```
+
+The first prints PASS (exit 0); the second prints FAIL with `undeclared_custom_event` (exit 1). The files are generated examples, not records of a human consent session. The check does not prove other game code is telemetry-free or what the operator stores/deletes.
+
+Stop with Ctrl+C. Delete the demo database and disposable credentials:
+
+```bash
+docker compose -f docker-compose.demo.yml down -v
+```
+
 ## Start a Unity playtest
 
 Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
@@ -15,9 +60,9 @@ The developer CLI supports versioned manifests, authenticated apply/dry-run, rou
 
 ## Core Design Principles
 
-- **Explicit opt-in consent:** Players see what is collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
+- **Explicit opt-in consent:** The Unity SDK sends and stores nothing until the player chooses to share. Each game writes its own explanation of what is collected (the tutorial sample shows one). Players can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
 - **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages send a strict `Content-Security-Policy` (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`, `form-action 'self'`), `Referrer-Policy: no-referrer`, vendored HTMX 2.0.4 (zero third-party scripts), search indexing opt-out (`noindex, nofollow`), and browser caching opt-out (`private, no-store`), and strip private paths and referrers from HTTP/proxy logs.
-- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed/stalled, stale, or has overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`, while staying healthy while a bounded, non-overdue purge backlog is actively progressing.
+- **Operator-verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed/stalled, stale, or has overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`, while staying healthy while a bounded, non-overdue purge backlog is actively progressing.
 - **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (validated at WSGI startup and `manage.py check`, no wildcards or cookies), and `collection_id` is a public write-only round address—never read access (see [Threat Model](docs/threat-model.md)).
 - **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Summaries report sample size, partial coverage, and capture gaps. Pending, stale or failed summaries are unavailable: tables and exports mark them, aggregates exclude them and their denominators, and summary filters disclose excluded runs.
 
@@ -42,7 +87,7 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 8 registered adapters against 2 standard batches, 9 rejected/adversarial cases, and 2 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
+By default, checks the one core adapter (`standard-1`) against 2 standard batches, 9 rejected/adversarial cases, and 2 streams. Adapter-specific self-check hooks report their names in `adapter_checks`. To include the 7 optional reference adapters, add `--registry adapters_builtin`.
 
 ```json
 {"input": "self-test", "valid": true, "valid_batches": 2, "rejected_cases": 9, "adapters": ["standard-1"], "streams": 2, "adapter_checks": []}
@@ -130,6 +175,7 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 - [Versioning & Compatibility](docs/versioning.md) — envelope vs. adapter versions, deprecation statuses, and legacy defaults.
 - [Upgrading from `gtc-web`](docs/upgrading-from-gtc-web.md) — ID-preserving migration and live build cutover.
 - [Deployment & Backups](deploy/README.md) — Nginx edge proxy, cron purge, `pg_dump`, and quarantine restore.
+- [Governance](GOVERNANCE.md) — current maintainer, proposals and objections, contract decisions, and continuity limits.
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Roadmap

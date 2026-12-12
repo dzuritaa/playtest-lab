@@ -1,0 +1,43 @@
+name: Proposal or objection
+description: Propose or object to a contract, event, default or documentation change. No code needed.
+title: "[Proposal]: "
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Players, educators, studios and operators are welcome here. See [GOVERNANCE.md](https://github.com/dzuritaa/playtest-lab/blob/main/GOVERNANCE.md) for how decisions are made.
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change or stop?
+    validations:
+      required: true
+  - type: dropdown
+    id: affected
+    attributes:
+      label: Who is affected?
+      multiple: true
+      options:
+        - Player
+        - Educator
+        - Studio
+        - Operator
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: concern
+    attributes:
+      label: Privacy, consent, accessibility or compatibility concern
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Smaller alternative
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data
+      options:
+        - label: I used fictional examples and no real player data, identifiers or credentials.
+          required: true

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scheduled standard rounds publish canonical JSON/EN–ES data labels; client configurations and Unity exports retain their SHA-256. Offline `label` and `verify-export` commands reuse ingestion validators, disclose omitted/unbound records and list limits. Comments freeze once a round opens. The synthetic demo includes bound PASS/FAIL exports and a public label page.
+
 - Add versioned developer manifests, local schema/validation, authenticated CLI apply/dry-run, round controls, public configuration exports, status and aggregate reports.
 - Add hash-only, expiring and revocable project credentials (migration `0010`) and shared panel/API configuration operations.
 - Ship standard telemetry independently; package reference games as optional archives and block missing historical adapters with a read-only preflight and startup check.
@@ -56,6 +58,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, and Ruff `PIE`/`RET` rules.
 
 ### Changed
+
+- CLIs built before the data-label change reject new configurations; update the CLI.
 - Dependency, GitHub Actions, and Docker base-image updates are managed manually on demand (removed `.github/dependabot.yml`; CI continues to enforce `pip-audit` against `uv.lock`).
 - HSTS subdomain coverage and preload now default to false and require explicit operator opt-in; CI enables both for deployment checks. Compose supports `PLAYTEST_LAB_IMAGE_TAG` (default `local`).
 - Nginx protects private/probe paths with or without trailing slashes and applies ingestion limits/log suppression to the whole `/api/playtests` prefix.

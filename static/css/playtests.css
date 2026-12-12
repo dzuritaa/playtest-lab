@@ -117,3 +117,8 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .lab-track progress::-moz-progress-bar { background: var(--accent); border-radius: inherit; }
 .htmx-indicator { opacity: 0; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
+
+/* Public label fingerprints and identifiers must also wrap on small screens. */
+.lab-label dd { overflow-wrap: anywhere; }
+
+.lab-label > section { margin-top: 28px; }
