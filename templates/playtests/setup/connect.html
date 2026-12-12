@@ -4,6 +4,7 @@
 <h1>{{ round.label }}</h1><p>{{ round.question }}</p>
 {% if round.is_test %}<p class="lab-callout">{% translate "Synthetic test round. These observations are not human playtests." %}</p>{% endif %}
 {% if error %}<div role="alert" class="lab-callout">{{ error }}</div>{% endif %}
+{% if round_label_sha256 %}<section class="lab-card"><h2><a href="{% url 'playtests:label' round.pk %}">{% translate "Data label" %}</a></h2><p><code>{{ round_label_sha256 }}</code></p>{% if not round.opened_at %}<p>{% translate "Changing comments before opening changes the label; download the configuration again." %}</p>{% endif %}</section>{% endif %}
 <ol class="lab-setup-steps">
 <li class="lab-card"><h2>{% translate "Download Unity configuration" %}</h2><p>{% translate "Import the Playtest Lab Unity package, then assign this JSON file to the client component. It contains public collection settings, never review credentials." %}</p><a class="btn btn--primary" href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download client configuration" %}</a><p><code>playtest init --from configuration.json</code><br><code>playtest doctor</code></p></li>
 <li class="lab-card"><h2>{% translate "Check collection" %}</h2>

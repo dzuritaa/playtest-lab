@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scheduled standard rounds publish canonical JSON/EN–ES data labels; client configurations and Unity exports retain their SHA-256. Offline `label` and `verify-export` commands reuse ingestion validators, disclose omitted/unbound records and list limits. Comments freeze once a round opens. The synthetic demo includes bound PASS/FAIL exports and a public label page.
+
 - Add versioned developer manifests, local schema/validation, authenticated CLI apply/dry-run, round controls, public configuration exports, status and aggregate reports.
 - Add hash-only, expiring and revocable project credentials (migration `0010`) and shared panel/API configuration operations.
 - Ship standard telemetry independently; package reference games as optional archives and block missing historical adapters with a read-only preflight and startup check.

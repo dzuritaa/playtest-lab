@@ -22,6 +22,11 @@ namespace PlaytestLab.Samples
             if (!decided)
             {
                 GUILayout.Label("Optional telemetry: this example records tutorial checkpoints and an explicit ending, with random IDs for this round. No player name, account, email or device ID is requested. You can play without sharing, stop collection and clear local records, or export your record.", wrapped);
+                if (!string.IsNullOrEmpty(client.LabelSha256))
+                {
+                    string hash = client.LabelSha256;
+                    GUILayout.Label("Data label " + hash.Substring(0, 4) + " " + hash.Substring(4, 4) + " " + hash.Substring(8, 4) + " " + hash.Substring(12, 4) + " · " + client.LabelUrl, wrapped);
+                }
                 if (GUILayout.Button("Share this playtest")) { decided = true; client.SetConsent(true); StartTutorial(); }
                 if (GUILayout.Button("Play without sharing")) { decided = true; client.SetConsent(false); StartTutorial(); }
             }

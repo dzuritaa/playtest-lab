@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Data label" %} · {{ label.game.title }}{% endblock %}
+{% block meta_robots %}<meta name="robots" content="noindex, nofollow" />{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block body %}<section class="lab-shell"><article class="container lab-label">
+<header><p>Playtest Lab · {% translate "Data label" %} v{{ label.label_version }}</p><h1>{{ label.game.title }}</h1><p>{{ label.game.studio }}</p>
+{% if label.round.synthetic %}<p class="lab-callout">{% translate "Synthetic test round. These observations are not human playtests." %}</p>{% endif %}
+<p><a href="label.json" download="label.json">{% translate "Download canonical label JSON" %}</a></p></header>
+<section><h2>{% translate "Who runs this playtest" %}</h2><p>{{ label.operator.name }}</p>
+{% if label.operator.contact %}<p><a href="{{ label.operator.contact }}" rel="noreferrer">{{ label.operator.contact }}</a></p>{% else %}<p>{% translate "The operator has not published a contact." %}</p>{% endif %}
+<p>{% translate "Declared by the operator; not verified by Playtest Lab." %}</p></section>
+<section><h2>{% translate "What this build can record" %}</h2>
+<dl><dt>{% translate "Event types" %}</dt><dd>{{ label.records.event_types|join:", " }}</dd>
+<dt>{% translate "Random identifiers" %}</dt><dd>{{ label.records.random_identifiers|join:", " }}</dd>
+<dt>{% translate "Relative clocks" %}</dt><dd>{{ label.records.clock_fields|join:", " }}</dd>
+<dt>{% translate "Run outcomes" %}</dt><dd>{{ label.records.run_outcomes|join:", " }}</dd>
+<dt>{% translate "Checkpoints" %}</dt><dd>{{ label.records.definition.checkpoints|join:", " }}</dd></dl>
+<div class="lab-table-wrap" tabindex="0" role="region" aria-label="{% translate 'Custom events and allowed properties' %}"><table class="lab-table"><caption>{% translate "Custom events and allowed properties" %}</caption><thead><tr><th scope="col">{% translate "Event" %}</th><th scope="col">{% translate "Property" %}</th><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Allowed values" %}</th></tr></thead><tbody>
+{% for event in label.records.definition.events %}{% for field in event.fields %}<tr><td><code>{{ event.name }}</code></td><td><code>{{ field.name }}</code></td><td>{{ field.type }}</td><td>{% if field.type == 'enum' %}{{ field.choices|join:", " }}{% elif field.type == 'boolean' %}<code>true, false</code>{% else %}{{ field.min }} … {{ field.max }}{% endif %}</td></tr>{% empty %}<tr><td><code>{{ event.name }}</code></td><td colspan="3">{% translate "No properties" %}</td></tr>{% endfor %}{% empty %}<tr><td colspan="4">{% translate "No custom events declared" %}</td></tr>{% endfor %}</tbody></table></div></section>
+<section><h2>{% translate "What the format has no field for" %}</h2><p>{% translate "Name, email, account, device ID, location, free-text properties. Declared properties can still describe a person; judging them is up to you." %}</p></section>
+<section><h2>{% translate "Comments" %}</h2><p>{% if label.comments.stored %}{% translate "Comments are stored." %}{% else %}{% translate "Comments are not stored." %}{% endif %}</p>
+<p>{% blocktranslate with characters=label.comments.max_characters per_run=label.comments.max_per_run %}Maximum {{ characters }} characters and {{ per_run }} comments per run.{% endblocktranslate %}</p>
+<p>{% translate "Redaction targets email, phone, URL and UUID patterns. Redaction cannot remove every identifying sentence." %}</p></section>
+<section><h2>{% translate "Where it goes and who can read it" %}</h2><p>{% translate "Fetched from" %} {{ label.destination.server_url }} · <code>{{ label.destination.upload_path }}</code></p>
+<p>{% translate "The operator and assigned project members can read records and export runs." %}</p>
+<dl><dt>{% translate "Round" %}</dt><dd><code>{{ label.round.round_id }}</code></dd><dt>{% translate "Build" %}</dt><dd><code>{{ label.round.build_id }}</code></dd><dt>{% translate "Collection" %}</dt><dd><code>{{ label.round.collection_id }}</code></dd><dt>{% translate "Scheduled close" %}</dt><dd>{{ label.round.closes_at }}</dd><dt>{% translate "Late upload days" %}</dt><dd>{{ label.round.late_upload_days }}</dd></dl></section>
+<section><h2>{% translate "How long it is kept" %}</h2><p>{% blocktranslate with months=label.retention.detailed_records_months %}Detailed records expire {{ months }} calendar months after first receipt and are removed by scheduled purge. Design decisions remain; backups are operator-managed.{% endblocktranslate %}</p><p>{% translate "The server adds receipt time, expiry time and a derived run summary." %}</p></section>
+<section><h2>{% translate "How to ask for deletion" %}</h2><p>{% translate "Contact the operator with tester_id from your local export. The operator deletes round records and blocks further uploads. This is not a public self-service deletion endpoint." %}</p></section>
+<section class="lab-card"><h2>{% translate "What this label cannot tell you" %}</h2><ul>
+<li>{% translate "This label covers data sent through Playtest Lab. It does not cover other code in the game." %}</li>
+<li>{% translate "Retention is enforced by scheduled purge in the published code; the label cannot show that this operator runs it or what backups hold. The reference server rejects undeclared data and discards comments when disabled only if it runs unmodified code." %}</li>
+<li>{% translate "Operator identity is self-declared. A hash identifies content, not its author; fetch the label over HTTPS. This is not a legal compliance statement." %}</li>
+<li>{% translate "Your editable local record can omit history (1,024 observations, seven days). The verifier reports omissions; a PASS covers only the files checked. This check is for your own record. Relative clocks cannot establish wall-clock timing." %}</li>
+<li>{% translate "IP address and User-Agent reach the host. The reference app does not store them and Nginx suppresses access logs on playtest routes; this cannot be checked from your export." %}</li>
+</ul></section>
+<section><h2>{% translate "Check your record" %}</h2><p><code>playtest verify-export export.json --label label.json --expect-sha256 {{ label_sha256 }}</code></p><p><code>uv run --script contracts/playtests/verify_export.py --label label.json export.json</code></p></section>
+<section><h2>{% translate "Label fingerprint" %}</h2><p><code>{{ label_sha256 }}</code></p><p><code>{{ short_hash }}</code></p><p>{% translate "The short form is for recognition; the verifier compares the full hash embedded in the export." %}</p></section>
+</article></section>{% endblock %}

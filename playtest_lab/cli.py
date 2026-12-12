@@ -4,7 +4,6 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import uuid
@@ -15,10 +14,11 @@ from apps.playtests.contract import reject_constant, unique_keys, validate_bytes
 from apps.playtests.contract_limits import compact
 
 from .client_config import validate_config, validate_configured_batch
-from .definitions import closed, require_valid
+from .definitions import require_valid
+from .label import label_sha256, render_markdown, render_verification, validate_label, verify_export
 from .manifest import MANIFEST_SCHEMA, ManifestError, new_manifest, validate_manifest
+from .records import EXPORT_SCHEMA, group_runs, stream_gaps
 from .remote_client import request as remote_request
-from .standard import validate_stream
 
 MAX_FILE_BYTES = 8 * 1024 * 1024
 
@@ -48,16 +48,7 @@ def validate_record(raw, config_path):
     exported = isinstance(document, dict) and "batches" in document
     if exported:
         require_valid(
-            Draft202012Validator(
-                closed(
-                    {
-                        "format_version": {"const": 1},
-                        "configuration": {"type": "object"},
-                        "history_omitted": {"type": "integer", "minimum": 0},
-                        "batches": {"type": "array", "maxItems": 1024, "items": {"type": "object"}},
-                    }
-                )
-            ),
+            Draft202012Validator(EXPORT_SCHEMA),
             document,
             "export_invalid",
         )
@@ -68,19 +59,13 @@ def validate_record(raw, config_path):
     else:
         config = config_file(config_path or "playtest.json")
         batches = [document]
-    runs: dict[tuple[str, str, str], dict[str, tuple[str, dict[str, Any]]]] = {}
+    checked = []
     for value in batches:
         batch = validate_bytes(compact(value))
         validate_configured_batch(config, batch)
-        key = (batch["tester_id"], batch["run_id"], batch["coverage"])
-        events = runs.setdefault(key, {})
-        for event in batch["events"]:
-            item = (batch["session_id"], event)
-            if events.setdefault(event["event_id"], item) != item:
-                raise ValueError("conflicting_local_event")
-    gaps = 0
-    for (_, _, coverage), events in runs.items():
-        gaps += int(validate_stream(list(events.values()), coverage))
+        checked.append(batch)
+    runs = group_runs(checked)
+    gaps = stream_gaps(runs)
     return {
         "ok": True,
         "command": "validate",
@@ -123,7 +108,14 @@ def main(argv=None):
     )
     doctor = sub.add_parser("doctor", help="Check configuration and public server readiness; no telemetry is uploaded.")
     doctor.add_argument("--config", default="playtest.json")
-    for command in (init, validate, doctor):
+    label = sub.add_parser("label", help="Validate and render a data label offline.")
+    label.add_argument("file")
+    label.add_argument("--markdown", action="store_true", help="Render Markdown (also the default text format).")
+    verify = sub.add_parser("verify-export", help="Check your own local export against a data label; no network.")
+    verify.add_argument("export")
+    verify.add_argument("--label", required=True)
+    verify.add_argument("--expect-sha256", help="64 lowercase hex characters, or a 16-character recognition prefix.")
+    for command in (init, validate, doctor, label, verify):
         command.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     schema = sub.add_parser("schema", help="Print the versioned manifest JSON Schema for developers and agents.")
     apply = sub.add_parser("apply", help="Create a build and paused round from a manifest; retries reuse stable IDs.")
@@ -155,6 +147,35 @@ def main(argv=None):
     schema.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
+        if args.command in ("label", "verify-export"):
+            label = validate_label(
+                json.loads(
+                    read_file(args.file if args.command == "label" else args.label, 65536),
+                    object_pairs_hook=unique_keys,
+                    parse_constant=reject_constant,
+                )
+            )
+            if args.command == "label":
+                result = {
+                    "ok": True,
+                    "command": "label",
+                    "label_sha256": label_sha256(label),
+                    "markdown": render_markdown(label),
+                    "uploaded": False,
+                }
+            else:
+                exported = json.loads(
+                    read_file(args.export), object_pairs_hook=unique_keys, parse_constant=reject_constant
+                )
+                result = verify_export(label, exported, args.expect_sha256)
+            print(
+                json.dumps(result)
+                if args.json
+                else result["markdown"]
+                if args.command == "label"
+                else render_verification(result, label)
+            )
+            return 0 if result["ok"] else 1
         if args.command == "schema":
             print(json.dumps(MANIFEST_SCHEMA))
             return 0

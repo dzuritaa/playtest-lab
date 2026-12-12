@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 from django.core.exceptions import ImproperlyConfigured
 import environ
 
+from playtest_lab.label import validate_contact
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MAINTENANCE_MAX_AGE_MINUTES = 1500
 DEFAULT_DB_CONN_MAX_AGE = 60
@@ -345,6 +347,13 @@ CSRF_TRUSTED_ORIGINS = resolve_csrf_trusted_origins(
 PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
+PLAYTESTS_OPERATOR_CONTACT = env.str("PLAYTESTS_OPERATOR_CONTACT", default="") or None
+try:
+    validate_contact(PLAYTESTS_OPERATOR_CONTACT)
+except ValueError as exc:
+    raise ImproperlyConfigured("PLAYTESTS_OPERATOR_CONTACT must be an HTTPS or mailto URL.") from exc
+if not 1 <= len(PLAYTESTS_OPERATOR_NAME) <= 120:
+    raise ImproperlyConfigured("PLAYTESTS_OPERATOR_NAME must have 1–120 characters.")
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""))
 

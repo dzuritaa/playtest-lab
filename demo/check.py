@@ -20,6 +20,7 @@ from send_batch import send
 django.setup()
 
 from apps.playtests.models import PlaytestRound, PlaytestRun  # noqa: E402
+from playtest_lab.label import canonical_bytes, label_sha256  # noqa: E402
 
 base = "http://127.0.0.1:8000"
 folder = Path("/demo-state")
@@ -41,6 +42,38 @@ def request(path, data=None, *, headers=None, expected=200):
 
 
 assert json.loads(request("/readyz/")[0])["status"] == "ok"
+# The label is public and the synthetic exports run through the offline CLI.
+label_path = f"/playtests/labels/{metadata['active']}/"
+label_page, _ = request(label_path)
+assert "What this label cannot tell you" in label_page
+raw, headers = request(label_path + "label.json")
+label = json.loads(raw)
+assert raw.encode() == canonical_bytes(label)
+assert headers["ETag"] == '"' + label_sha256(label) + '"'
+assert headers["Cache-Control"] == "no-store" and headers["X-Robots-Tag"] == "noindex"
+assert label == json.loads((folder / "label.json").read_text())
+for filename, status, verdict in (("export-pass.json", 0, "pass"), ("export-undeclared-event.json", 1, "fail")):
+    process = subprocess.run(
+        [
+            "python",
+            "-m",
+            "playtest_lab.cli",
+            "verify-export",
+            str(folder / filename),
+            "--label",
+            str(folder / "label.json"),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert process.returncode == status, process.stderr
+    result = json.loads(process.stdout)
+    assert result["verdict"] == verdict and result["export_bound"] and not result["uploaded"]
+    if status:
+        assert [item["code"] for item in result["findings"]] == ["undeclared_custom_event"]
+
 login, headers = request("/accounts/login/")
 assert "DEMO — synthetic data" in login
 assert headers["Referrer-Policy"] == "same-origin"
@@ -129,5 +162,5 @@ finally:
 assert PlaytestRun.objects.count() == before + 1
 assert json.loads(request("/readyz/")[0])["status"] == "ok"
 print(
-    "Demo self-check passed: CSRF login, banner, read-only writes, synthetic-only ingestion, CORS, live run and seed refusal."
+    "Demo self-check passed: CSRF login, banner, read-only writes, synthetic-only ingestion, CORS, live run, public label, offline PASS/FAIL and seed refusal."
 )

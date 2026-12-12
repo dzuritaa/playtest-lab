@@ -291,12 +291,15 @@ class PlaytestRound(ValidatedConfiguration):
             "player_profile",
             "browser_origin",
             "is_test",
+            "comments_enabled",
         ]
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, ["build_id", "collection_id", "is_test"])
             if old["opened_at"] is not None:
-                self.require_unchanged(old, ["opened_at", "closes_at", "question", "player_profile", "browser_origin"])
+                self.require_unchanged(
+                    old, ["opened_at", "closes_at", "question", "player_profile", "browser_origin", "comments_enabled"]
+                )
             for field in ("closed_at", "collection_revoked_at"):
                 if old[field] is not None:
                     self.require_unchanged(old, [field])

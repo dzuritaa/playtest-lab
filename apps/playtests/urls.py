@@ -5,6 +5,8 @@ from . import review, setup_views, views
 app_name = "playtests"
 urlpatterns = [
     path("", review.index, name="index"),
+    path("labels/<uuid:round_id>/", setup_views.label_page, name="label"),
+    path("labels/<uuid:round_id>/label.json", setup_views.label_json, name="label_json"),
     path("setup/games/new/", setup_views.new_game, name="new_game"),
     path("setup/projects/<uuid:project_id>/builds/new/", setup_views.new_build, name="new_build"),
     path(

@@ -96,6 +96,50 @@ Detailed runs expire six calendar months after first ingestion. The host must ru
 
 Generalized decisions remain after detailed evidence is purged. Backup restoration still requires the operator to [reapply the erasure ledger](../deploy/README.md); this walkthrough does not exercise backup restoration. [Governance](../GOVERNANCE.md) explains who controls changes today and what can continue without the maintainer.
 
+## 6. Read the data label and check your record
+
+![Public data label of the synthetic Signal Garden round, with declared events, property bounds, comments, retention, full fingerprint and limits.](walkthrough/11-data-label.png)
+
+*Synthetic data only. This public page is generated from the same build definition the server enforces. It does not prove what other game code sends or what an operator stores, copies or deletes. The full hash is carried in the client configuration and local export; the short form is for recognition.*
+
+The seed writes `label.json`, `export-pass.json` and `export-undeclared-event.json` into `WALKTHROUGH_DIR`. These exports simulate a local record; they are not a human consent session. The second changes one custom event name to an undeclared name. Run:
+
+```bash
+uv run --script contracts/playtests/verify_export.py --label "$WALKTHROUGH_DIR/label.json" "$WALKTHROUGH_DIR/export-pass.json"
+uv run --script contracts/playtests/verify_export.py --label "$WALKTHROUGH_DIR/label.json" "$WALKTHROUGH_DIR/export-undeclared-event.json"
+```
+
+Actual output from this synthetic seed (first exit 0, second exit 1):
+
+```text
+Data label d993 9db0 dee9 ef24  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
+Operator: Playtest Lab operator · contact not published
+Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
+
+PASS  Everything recorded in this export is declared on the label.
+Export bound to this label: True; expected hash: not_given
+Complete local record: yes
+Server, round, build, collection, close, synthetic flag and definition match the label.
+Declared use: checkpoint:garden_powered: 1, checkpoint:relay_repaired: 1, checkpoint:workshop_entered: 1, custom_event:relay_attempt: 1, run_finished: 1, run_started: 1
+
+Not checked by this tool: other code in the game; what the server stored or deleted; who the operator is; when events happened; network metadata.
+This check is for your own editable record, not certification. A 16-hex prefix is for recognition, not adversarial integrity.
+
+Data label d993 9db0 dee9 ef24  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
+Operator: Playtest Lab operator · contact not published
+Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
+
+FAIL  This export does not match the label.
+Export bound to this label: True; expected hash: not_given
+Complete local record: yes
+  fail: undeclared_custom_event (batch 1, sequence 5, name session_probe)
+
+Not checked by this tool: other code in the game; what the server stored or deleted; who the operator is; when events happened; network metadata.
+This check is for your own editable record, not certification. A 16-hex prefix is for recognition, not adversarial integrity.
+```
+
+Older exports without a hash still check declarations but report `export_not_bound`; omitted history makes a partial check. See [the full format and limits](data-label.md).
+
 ## Reproduce locally
 
 Run from the repository root with Python 3.11+ and `uv`. Use a free local port **18765**. The commands below isolate the database in a new temporary directory, disable optional reference adapters, and prevent loading an existing `.env`. They do not read the repository's `db.sqlite3` or import telemetry. The seed refuses an existing populated database.
@@ -121,7 +165,7 @@ The seed uses the Signal Garden manifest, core `standard-1` batch fixture, real 
 Synthetic walkthrough ready: 3 retained runs, 1 erased tester; paused and erased uploads rejected.
 ```
 
-After the server starts, capture the pages with headless Chromium. Playwright and Pillow are temporary capture tools, not new server dependencies. The capture checks page responses, synthetic labels, partial/gap coverage, retention status, and image-size limits; it compresses PNGs without changing their pixels. The 11 checked-in PNGs total about 1 MB.
+After the server starts, capture the pages with headless Chromium. Playwright and Pillow are temporary capture tools, not new server dependencies. The capture checks page responses, synthetic labels, partial/gap coverage, retention status, and image-size limits; it compresses PNGs without changing their pixels. The 12 checked-in PNGs total about 1.4 MB.
 
 ```bash
 # Install Chromium if you do not already have a compatible Playwright browser:

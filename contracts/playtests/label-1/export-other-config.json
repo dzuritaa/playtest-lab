@@ -1,0 +1,118 @@
+{
+  "format_version": 1,
+  "configuration": {
+    "format_version": 1,
+    "server_url": "https://other.example.invalid",
+    "adapter": "standard-1",
+    "build_id": "2cba36d7-db2f-4f59-89c4-35d915621ad1",
+    "round_id": "974c7dc8-81cd-4da8-9b33-0942ec04cbf0",
+    "collection_id": "dac4814d-4a79-4daa-bbda-60262596077b",
+    "closes_at": "2030-01-01T00:00:00+00:00",
+    "is_test": true,
+    "definition": {
+      "version": 1,
+      "checkpoints": [
+        "intro",
+        "movement",
+        "finish"
+      ],
+      "events": [
+        {
+          "name": "jump",
+          "fields": [
+            {
+              "name": "height",
+              "type": "number",
+              "min": 0,
+              "max": 10
+            }
+          ]
+        }
+      ]
+    },
+    "label_sha256": "1ecd91928ff4ab05d0de9a0c51082f0b07b369a3ba3a29b399d5a83ca40ed778"
+  },
+  "history_omitted": 0,
+  "batches": [
+    {
+      "schema_version": "1.0",
+      "adapter": "standard-1",
+      "collection_id": "dac4814d-4a79-4daa-bbda-60262596077b",
+      "build_id": "2cba36d7-db2f-4f59-89c4-35d915621ad1",
+      "round_id": "974c7dc8-81cd-4da8-9b33-0942ec04cbf0",
+      "tester_id": "5f95d5cc-d788-4487-bbaf-deecc18e15bf",
+      "run_id": "7c461271-087a-4a40-b08a-b7e950a6d161",
+      "session_id": "5811df65-b06d-4041-a6cb-d837dfe9308d",
+      "batch_id": "3c1c7426-8063-47c3-a909-baf7b91fa606",
+      "participation_version": "playtests-v1",
+      "coverage": "from_start",
+      "events": [
+        {
+          "event_id": "55b1dcd7-a453-412d-a504-2c4d4017ce9c",
+          "sequence": 1,
+          "type": "run_started",
+          "phase": "playtest",
+          "clock": {
+            "elapsed_ms": 0,
+            "simulation_ms": 0,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "data": {}
+        },
+        {
+          "event_id": "47dd3f4a-1dc4-49f3-8829-5a048e955a19",
+          "sequence": 2,
+          "type": "checkpoint",
+          "phase": "playtest",
+          "clock": {
+            "elapsed_ms": 1000,
+            "simulation_ms": 1000,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "data": {
+            "name": "intro"
+          }
+        },
+        {
+          "event_id": "d9d503ad-ccf5-4268-a826-bb21dbafcab7",
+          "sequence": 3,
+          "type": "custom_event",
+          "phase": "playtest",
+          "clock": {
+            "elapsed_ms": 1100,
+            "simulation_ms": 1100,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0
+          },
+          "data": {
+            "name": "jump",
+            "properties": {
+              "height": 2
+            }
+          }
+        },
+        {
+          "event_id": "1d52cbf4-32f7-4a7f-923e-bb260caebf69",
+          "sequence": 4,
+          "type": "run_finished",
+          "phase": "playtest",
+          "clock": {
+            "elapsed_ms": 2500,
+            "simulation_ms": 2000,
+            "planning_ms": 0,
+            "background_ms": 500,
+            "excluded_ms": 0
+          },
+          "data": {
+            "outcome": "completed"
+          }
+        }
+      ]
+    }
+  ]
+}

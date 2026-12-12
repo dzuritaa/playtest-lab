@@ -53,3 +53,7 @@ playtest validate local-export.json --json
 Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run the package's **PlayMode** tests. They cover schema-bound properties, config serialization, opt-in/clear behavior, and an HTTP retry after client restart.
 
 Set `PLAYTEST_LAB_TEST_OUTPUT` to a temporary directory when running Unity tests to export C#-generated configuration, batch and local-history fixtures for cross-validation with the server and CLI. See the repository's standard telemetry guide.
+
+## Data label at consent
+
+`PlaytestClient.LabelSha256` exposes the optional full label hash before consent; `LabelUrl` points to the round's public page. The tutorial displays its grouped short fingerprint and URL when present. `ExportLocal` retains the full hash in its configuration. Players can run `playtest verify-export export.json --label label.json`; see [the format and honest limits](../../docs/data-label.md). This only checks the player's own Playtest Lab record, not other game code or the host's storage and deletion.
