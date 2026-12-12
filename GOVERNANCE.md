@@ -1,14 +1,14 @@
 # Governance
 
-Playtest Lab currently has one maintainer, **David Zurita** (GitHub: [dzuritaa](https://github.com/dzuritaa)). He decides which changes are merged and released. There is no committee, elected representation, shared custody, or guaranteed maintenance service. Using or contributing to the project does not give someone merge access or a vote.
+Playtest Lab currently has one maintainer, **David Zurita** (GitHub: [dzuritaa](https://github.com/dzuritaa)). The maintainer decides which changes are merged and released. There is no committee, elected representation, shared custody, or guaranteed maintenance service. Using or contributing to the project does not give someone merge access or a vote.
 
 ## Proposals and objections
 
-Anyone, including a player, educator, or studio, can [open an issue](https://github.com/dzuritaa/playtest-lab/issues) to propose or object to a contract, event, default, or documentation change. No code contribution is required. Use an existing issue's comments to disagree with a proposal; if GitHub Discussions is enabled, a discussion can start there and link to the change's issue or pull request.
+Anyone, including a player, educator, or studio, can [open an issue](https://github.com/dzuritaa/playtest-lab/issues) to propose or object to a contract, event, default, or documentation change. No code contribution is required. Use the [proposal or objection form](https://github.com/dzuritaa/playtest-lab/issues/new?template=proposal_or_objection.yml), or comment on an existing issue to disagree with a proposal.
 
 Describe the design question, the event or field affected, why it is needed or harmful, and a smaller alternative if possible. For an objection, explain the privacy, consent, accessibility, or compatibility concern. Use fictional examples: never post player telemetry, identifiers, credentials, or deletion requests containing private records. Report vulnerabilities through [SECURITY.md](SECURITY.md), and direct a player's server-data deletion request to the operator of that installation.
 
-The maintainer evaluates proposals and objections. Contract-change pull requests should link the proposal, record the decision and reasons, and address unresolved objections explicitly, including a reason when an objection is not adopted. This is a public review process, not a promise of consensus, a response deadline, or independent appeal. [CONTRIBUTING.md](CONTRIBUTING.md) describes implementation and verification requirements; the [Code of Conduct](CODE_OF_CONDUCT.md) applies to participation.
+The maintainer evaluates proposals and objections. Contract-change pull requests should link the proposal, record the decision and reasons, and address unresolved objections explicitly, including a reason when an objection is not adopted. This is a public review process, not a promise of consensus, a response deadline, or independent appeal. [CONTRIBUTING.md](CONTRIBUTING.md) describes implementation and verification requirements; the [Code of Conduct](CODE_OF_CONDUCT.md) applies to participation. There is currently no second person to review a Code of Conduct report or an objection about the maintainer's own conduct or decisions. Until one exists, such reports can still be filed privately, and the decision and its reasons will be recorded; this is a known limit, not an independent process.
 
 ## Contract and event decisions
 

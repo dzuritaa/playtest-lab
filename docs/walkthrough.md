@@ -27,18 +27,26 @@ The operator creates a game, saves a build's checkpoints and typed events, and c
 
 New rounds start paused. Enabling server collection alone does not open a round or supply player consent. These are two separate synthetic rounds on the same build: an untouched connection check and an opened observation round.
 
-<details>
-<summary>Paused and active collection — synthetic rounds</summary>
-
 ![Real connection page for the paused synthetic round, with no uploads received.](walkthrough/04-round-paused.png)
 
 *Synthetic paused round: the seed also verifies that attempting an upload returns `503 collection_paused` and stores no run.*
+
+<details>
+<summary>Active collection — synthetic round</summary>
 
 ![Real connection page for the active synthetic round, with a received upload.](walkthrough/04-round-active.png)
 
 *Synthetic active round: uploads are enabled and a reference run is available. This is an operator control, not a consent screen.*
 
 </details>
+
+The tutorial sample shows this text before anything is sent (quoted from [the source](../packages/unity/Samples~/Tutorial/TutorialPlaytest.cs), not a screenshot):
+
+> Optional telemetry: this example records tutorial checkpoints and an explicit ending, with random IDs for this round. No player name, account, email or device ID is requested. You can play without sharing, stop collection and clear local records, or export your record.
+>
+> **[Share this playtest]** · **[Play without sharing]**
+>
+> After sharing: **[Stop sharing and clear local records]** · **[Export my local record]**
 
 The Unity consent screen was **not rendered or captured** for this walkthrough. The [Unity package guide](../packages/unity/README.md) and [tutorial source](../packages/unity/Samples~/Tutorial/TutorialPlaytest.cs) show the actual explanation, “Share this playtest,” “Play without sharing,” stop-and-clear, and local export controls. Integrators must adapt the explanation to their game. Stopping the client clears its queue and local records; it does not delete data already on the server or files exported separately.
 
@@ -70,11 +78,13 @@ The cohort has **3 runs / 3 synthetic tester IDs**, two received endings, and on
 Detailed runs expire six calendar months after first ingestion. The host must run scheduled purge and check its heartbeat. The operator diagnostic currently returns JSON, while Django Admin exposes the purge audit and hash-only erasure ledger.
 
 <details>
-<summary>Retention status, purge audit and erasure ledger — synthetic data</summary>
+<summary>Retention status (operator JSON) — synthetic data</summary>
 
 ![Actual operator JSON diagnostic in Chromium's Pretty-print viewer for the synthetic database.](walkthrough/08-retention-status.png)
 
-*Synthetic retention status: a successful purge heartbeat, no expired backlog, no retention problems, and 3 remaining runs. This is a point-in-time check, not proof of six months of operation.*
+*Synthetic retention status: a successful purge heartbeat (`heartbeat_age_seconds`), no retention problems (`retention.problems: []`), and 3 remaining runs (`stored.runs: 3`). This is a point-in-time check, not proof of six months of operation.*
+
+</details>
 
 ![Real Django Admin purge audit for a fabricated synthetic tester, showing one deleted run.](walkthrough/09-purge-audit.png)
 
@@ -83,8 +93,6 @@ Detailed runs expire six calendar months after first ingestion. The host must ru
 ![Real Django Admin erasure ledger containing a hash and expiry for a synthetic tester.](walkthrough/10-erasure-ledger.png)
 
 *Synthetic erasure ledger: the real purge records a round-scoped hash. The seed verifies that resending that tester's batch returns `410 tester_erased`.*
-
-</details>
 
 Generalized decisions remain after detailed evidence is purged. Backup restoration still requires the operator to [reapply the erasure ledger](../deploy/README.md); this walkthrough does not exercise backup restoration. [Governance](../GOVERNANCE.md) explains who controls changes today and what can continue without the maintainer.
 
@@ -107,7 +115,7 @@ uv run python manage.py runserver 127.0.0.1:18765 --noreload \
 WALKTHROUGH_SERVER_PID=$!
 ```
 
-The seed uses the Signal Garden manifest, core `standard-1` batch fixture, real configuration functions and batch receiver. It verifies paused rejection, accepted complete/partial/unfinished runs, actual tester erasure, `410` retry rejection, three surviving runs and an entirely synthetic set of rounds. Expected final line:
+The seed uses the Signal Garden manifest, core `standard-1` batch fixture, real configuration functions and batch receiver. It verifies paused rejection, accepted complete/partial/unfinished runs, actual tester erasure, `410` retry rejection, three surviving runs and an entirely synthetic set of rounds. The `status=503` and `status=410` log lines it prints are expected: they are the paused and erased uploads the seed checks. Expected final line:
 
 ```text
 Synthetic walkthrough ready: 3 retained runs, 1 erased tester; paused and erased uploads rejected.

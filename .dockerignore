@@ -37,3 +37,7 @@ contracts/playtests/evidence
 
 *.token
 playtest.spec.json
+
+# Synthetic walkthrough screenshots and seed scripts (docs only)
+docs/walkthrough
+docs/walkthrough.md

@@ -9,7 +9,15 @@
 
 ## See it in 2 minutes
 
-Follow the [visual walkthrough](docs/walkthrough.md): configure a game/build/round, compare paused and active collection, review partial observations, record a design decision, and inspect retention and erasure. All screenshots use **synthetic Signal Garden data**, not human playtests or an external pilot. Reproduction commands are included.
+All screenshots use **synthetic Signal Garden data**, not human playtests or an external pilot.
+
+| Rounds start paused | Partial data is labeled |
+|---|---|
+| ![Paused synthetic round: uploads rejected until the operator opens it.](docs/walkthrough/04-round-paused.png) | ![Run list showing a complete run, a partial run with gaps and a run with no confirmed ending.](docs/walkthrough/06-run-list.png) |
+| **Decisions keep their limits** | **Erasure leaves only a hash** |
+| ![Design decision with synthetic evidence, stated limitations and a follow-up check.](docs/walkthrough/07-design-decision.png) | ![Erasure ledger entry: round-scoped hash and expiry, no player data.](docs/walkthrough/10-erasure-ledger.png) |
+
+The [visual walkthrough](docs/walkthrough.md) covers setup, the player consent text, cohort summary, retention status and purge audit, with reproduction commands.
 
 ## Start a Unity playtest
 
@@ -19,9 +27,9 @@ The developer CLI supports versioned manifests, authenticated apply/dry-run, rou
 
 ## Core Design Principles
 
-- **Explicit opt-in consent:** Players see what is collected before any event is sent, can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
+- **Explicit opt-in consent:** The Unity SDK sends and stores nothing until the player chooses to share. Each game writes its own explanation of what is collected (the tutorial sample shows one). Players can play without sharing, can stop and clear unsent local queues at any time, and can export their own local JSON playtest record.
 - **No identity fields requested:** Closed schemas reject player names, emails, logins, and hardware IDs. Each tester gets a random UUID scoped strictly to one project + round. Optional free-text comments are redacted before storage (emails, phone numbers, URLs, and UUIDs replaced with `[redacted]` in `apps/playtests/comments.py`), purged with the run, and can be disabled per round (`comments_enabled=False`). Private review pages send a strict `Content-Security-Policy` (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`, `form-action 'self'`), `Referrer-Policy: no-referrer`, vendored HTMX 2.0.4 (zero third-party scripts), search indexing opt-out (`noindex, nofollow`), and browser caching opt-out (`private, no-store`), and strip private paths and referrers from HTTP/proxy logs.
-- **Verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed/stalled, stale, or has overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`, while staying healthy while a bounded, non-overdue purge backlog is actively progressing.
+- **Operator-verifiable 6-month retention & scheduled purge:** Detailed runs expire **6 calendar months** after first ingestion (retries never extend expiry) and are physically purged by `purge_playtests --apply` (run hourly by the Compose `maintenance` service or host cron), while preserving generalized design decisions. `/readyz/` and `playtest_status --check` fail closed whenever collection is enabled **or** stored runs/testers exist and the purge heartbeat is missing, failed/stalled, stale, or has overdue runs past `MAINTENANCE_MAX_AGE_MINUTES`, while staying healthy while a bounded, non-overdue purge backlog is actively progressing.
 - **Fail-closed defaults:** `DJANGO_DEBUG=false`, `PLAYTESTS_COLLECTION_ENABLED=false`, every round starts paused, CORS accepts exact HTTPS origins only (validated at WSGI startup and `manage.py check`, no wildcards or cookies), and `collection_id` is a public write-only round address—never read access (see [Threat Model](docs/threat-model.md)).
 - **Evidence-driven design loop:** `design question -> build playtest -> gameplay evidence -> recorded decision -> next build`. Summaries report sample size, partial coverage, and capture gaps. Pending, stale or failed summaries are unavailable: tables and exports mark them, aggregates exclude them and their denominators, and summary filters disclose excluded runs.
 

@@ -1,6 +1,6 @@
 # Threat Model & Data Integrity
 
-Playtest Lab is designed to be self-hosted or operated on behalf of independent studios, schools, and game jams without collecting player accounts, emails, or device fingerprints. That zero-PII, opt-in posture shapes what the server can and cannot guarantee—especially at the public ingestion endpoint.
+Playtest Lab is designed to be self-hosted or operated on behalf of independent studios, schools, and game jams without collecting player accounts, emails, or device fingerprints. That opt-in posture, with no identity fields and best-effort redaction of free text, shapes what the server can and cannot guarantee—especially at the public ingestion endpoint.
 
 ## Assets
 
@@ -80,7 +80,7 @@ Each `PlaytestProject` has finite daily and retained ceilings (`max_project_even
 
 ## Non-goals and Residual Risks
 
-- **No client attestation / DRM:** Cryptographically proving that a batch came from an unmodified game binary requires accounts, attestation services, or platform SDK lock-in that conflict with Playtest Lab's zero-PII, self-hostable design.
+- **No client attestation / DRM:** Cryptographically proving that a batch came from an unmodified game binary requires accounts, attestation services, or platform SDK lock-in that conflict with Playtest Lab's account-free, self-hostable design.
 - **Coordinated many-IP floods and volumetric DDoS:** While the `2 req/s` per-IP Nginx limit prevents any single IP from reaching the `1200/min` global circuit breaker, a coordinated flood distributed across many IPs targeting multiple active projects simultaneously can still saturate individual project budgets or reach the global `1200/min` breaker. The global breaker cannot deny another project its first six requests/min, but distributed traffic can exhaust that project's own reservation/budgets, saturate shared overflow, or overwhelm connections and CPU before admission. Adding many public projects also raises the reserve's worst-case load. Mitigating these risks requires upstream CDN/WAF controls, capacity sized to the documented bound, and pausing or revoking targeted rounds.
 - **Compromised host or database administrator:** Anyone with shell or superuser PostgreSQL access can read stored runs until they are purged. Protect hosts, TLS keys, and encrypted backups accordingly (see [deploy/README.md](../deploy/README.md)).
 

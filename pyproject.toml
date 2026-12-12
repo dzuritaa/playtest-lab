@@ -1,7 +1,7 @@
 [project]
 name = "playtest-lab"
 version = "0.10.0.dev0"
-description = "Consent-first, zero-PII, self-hostable game playtesting telemetry protocol and review server."
+description = "Consent-first, self-hostable playtest telemetry and review server: no identity fields, redacted comments, six-month purge."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [
