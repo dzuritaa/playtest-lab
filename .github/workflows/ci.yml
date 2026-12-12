@@ -19,6 +19,27 @@ env:
   PLAYTESTS_ADAPTER_REGISTRIES: "adapters_builtin"
 
 jobs:
+  demo:
+    name: One-command synthetic demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Start demo without supplied secrets or .env
+        run: docker compose -f docker-compose.demo.yml up --build --wait --wait-timeout 180
+      - name: Exercise demo over HTTP
+        run: docker compose -f docker-compose.demo.yml exec -T web python /demo/check.py
+      - name: Check restart reuses the synthetic DB and credentials
+        run: |
+          docker compose -f docker-compose.demo.yml restart web
+          docker compose -f docker-compose.demo.yml up --wait --wait-timeout 90
+          docker compose -f docker-compose.demo.yml exec -T web python /demo/check.py
+      - name: Demo diagnostics
+        if: failure()
+        run: docker compose -f docker-compose.demo.yml logs
+      - name: Delete demo data and disposable credentials
+        if: always()
+        run: docker compose -f docker-compose.demo.yml down -v --remove-orphans
+
   lint:
     name: Lint & format
     runs-on: ubuntu-latest

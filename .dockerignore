@@ -41,3 +41,7 @@ playtest.spec.json
 # Synthetic walkthrough screenshots and seed scripts (docs only)
 docs/walkthrough
 docs/walkthrough.md
+
+# Demo-only settings/scripts are bind-mounted by the local demo, never shipped.
+demo
+docker-compose.demo.yml

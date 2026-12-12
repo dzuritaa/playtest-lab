@@ -19,6 +19,28 @@ All screenshots use **synthetic Signal Garden data**, not human playtests or an 
 
 The [visual walkthrough](docs/walkthrough.md) covers setup, the player consent text, cohort summary, retention status and purge audit, with reproduction commands.
 
+## Try it in one command
+
+Requires Docker with Compose v2 and a free port **8000**. From this checkout:
+
+```bash
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Open **http://127.0.0.1:8000/playtests/** and sign in with the throwaway operator login printed in the terminal. The **DEMO — synthetic data** banner marks a read-only Signal Garden panel: three fabricated runs (complete, partial with a gap, unfinished), a sample decision and a verified erasure. No Unity, `.env` edits or supplied secrets. Only the seeded synthetic rounds accept uploads; browser CORS origins are empty. This loopback HTTP configuration is for local evaluation only. The first build downloads images/dependencies; subsequent starts reuse the demo volumes and login. Rounds close after two days; reset the demo to start fresh.
+
+To see a new run arrive, leave Compose running and use another terminal, then refresh the active round's review page:
+
+```bash
+docker compose -f docker-compose.demo.yml exec web python /demo/send_batch.py
+```
+
+Stop with Ctrl+C. Delete the demo database and disposable credentials:
+
+```bash
+docker compose -f docker-compose.demo.yml down -v
+```
+
 ## Start a Unity playtest
 
 Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.

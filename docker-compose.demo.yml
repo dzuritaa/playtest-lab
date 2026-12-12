@@ -1,0 +1,71 @@
+# LOCAL DEMO — synthetic data only. Separate from production Compose and volumes.
+name: playtest-lab-demo
+
+x-demo: &demo
+  image: playtest-lab-demo:local
+  build: .
+  environment:
+    PYTHONDONTWRITEBYTECODE: "1"
+    PYTHONPATH: /demo:/app
+    DJANGO_SETTINGS_MODULE: settings_demo
+  volumes:
+    - ./demo:/demo:ro
+    - ./docs/walkthrough/seed.py:/walkthrough_seed.py:ro
+    - demo-state:/demo-state
+  labels:
+    org.playtest-lab.purpose: "DEMO — synthetic data"
+
+services:
+  bootstrap:
+    <<: *demo
+    user: "0:0"
+    command: ["python", "/demo/bootstrap.py"]
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: playtest_demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD_FILE: /demo-state/postgres-password
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    volumes:
+      - demo-state:/demo-state:ro
+      - demo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo", "-d", "playtest_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    <<: *demo
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "/demo/start.py"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/readyz/', timeout=3).status == 200"]
+      interval: 2s
+      timeout: 5s
+      start_period: 15s
+      retries: 30
+
+  maintenance:
+    <<: *demo
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["python", "manage.py", "playtest_maintenance", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "playtest_status", "--check"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  demo-state:
+  demo-pgdata:
