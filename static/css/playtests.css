@@ -120,3 +120,5 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 
 /* Public label fingerprints and identifiers must also wrap on small screens. */
 .lab-label dd { overflow-wrap: anywhere; }
+
+.lab-label > section { margin-top: 28px; }

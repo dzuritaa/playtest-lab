@@ -3,20 +3,24 @@
 from copy import deepcopy
 from datetime import timedelta
 import hashlib
+from importlib import import_module
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
+from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 
 from playtest_lab.label import canonical_bytes, label_sha256, verify_export
 
-from .configuration import client_configuration, round_label
+from .configuration import client_configuration, round_label, set_collection
 from .models import PlaytestBuild, PlaytestRound
 from .tests import LabFixture
 
@@ -106,6 +110,89 @@ class PublishedLabelTests(LabFixture):
         self.standard_round.refresh_from_db()
         self.assertTrue(self.standard_round.comments_enabled)
 
+    def test_open_snapshot_survives_admin_changes_resume_and_new_round(self):
+        round_ = set_collection(self.standard_round, "open")
+        original = self.client.get(self.json_url)
+        original_config = client_configuration(round_)
+        self.assertEqual(bytes(round_.label_canonical), original.content)
+        self.assertEqual(round_.label_sha256, hashlib.sha256(original.content).hexdigest())
+        game = round_.build.project.project
+        game.title = "Renamed game"
+        game.save()
+        game.studio.name = "Renamed studio"
+        game.studio.save()
+        with override_settings(
+            PLAYTESTS_OPERATOR_NAME="New operator",
+            PLAYTESTS_OPERATOR_CONTACT="mailto:new@example.edu",
+            PUBLIC_BASE_URL="https://new.example.invalid",
+            PLAYTESTS_INGESTION_LIMITS={"max_comment_characters": 100, "max_comments_per_run": 2},
+        ):
+            response = self.client.get(self.json_url)
+            self.assertEqual(response.content, original.content)
+            self.assertEqual(response["ETag"], original["ETag"])
+            self.assertEqual(client_configuration(round_), original_config)
+            self.assertContains(self.client.get(self.page), original.json()["game"]["title"])
+            round_ = set_collection(set_collection(round_, "pause"), "open")
+            self.assertEqual(round_.label_sha256, original_config["label_sha256"])
+            self.assertEqual(bytes(round_.label_canonical), original.content)
+            fresh = PlaytestRound.objects.create(
+                build=self.standard_build,
+                label="New round",
+                question="New question",
+                closes_at=timezone.now() + timedelta(days=2),
+                is_test=True,
+            )
+            fresh.open()
+            label = round_label(fresh)
+            self.assertEqual(label["game"], {"title": "Renamed game", "studio": "Renamed studio"})
+            self.assertEqual(label["operator"]["contact"], "mailto:new@example.edu")
+            self.assertEqual(label["comments"]["max_characters"], 100)
+            self.assertNotEqual(fresh.label_sha256, round_.label_sha256)
+        for field, value in (("label_canonical", b"{}"), ("label_sha256", "0" * 64)):
+            round_.refresh_from_db()
+            setattr(round_, field, value)
+            with self.assertRaises(ValidationError):
+                round_.save()
+        round_.refresh_from_db()
+        round_.close()
+        with self.assertRaises(ValidationError):
+            set_collection(round_, "open")
+
+    def test_migration_snapshots_existing_open_rounds(self):
+        # Reproduce pre-migration rows, whose open time predates label storage.
+        PlaytestRound.objects.filter(pk=self.standard_round.pk).update(opened_at=timezone.now())
+        migration = import_module("apps.playtests.migrations.0011_playtestround_label_canonical_and_more")
+        migration.freeze_open_labels(apps, SimpleNamespace(connection=connection))
+        self.standard_round.refresh_from_db()
+        content = bytes(self.standard_round.label_canonical)
+        self.assertEqual(self.standard_round.label_sha256, hashlib.sha256(content).hexdigest())
+        self.assertEqual(self.client.get(self.json_url).content, content)
+        with override_settings(PLAYTESTS_OPERATOR_NAME="Changed after migration"):
+            migration.freeze_open_labels(apps, SimpleNamespace(connection=connection))
+            self.assertEqual(self.client.get(self.json_url).content, content)
+
+    def test_registry_models_reject_controls_on_save_and_full_clean(self):
+        game = self.standard_round.build.project.project
+        for model, field in ((game, "title"), (game.studio, "name")):
+            old = getattr(model, field)
+            for control in ("\n", "\x1b", "\x85", "\u200b", "\u2028", "\u202e", "\u2066"):
+                setattr(model, field, "Name" + control)
+                with self.assertRaises(ValidationError):
+                    model.full_clean()
+                with self.assertRaises(ValidationError):
+                    model.save()
+            setattr(model, field, old)
+
+    def test_player_commands_use_consent_placeholder_and_explain_downloads(self):
+        page = self.client.get(self.page)
+        self.assertContains(page, "--expect-sha256 CODE_SHOWN_IN_GAME")
+        self.assertNotContains(page, "--expect-sha256 " + label_sha256(round_label(self.standard_round)))
+        self.assertContains(page, "Get the verifier")
+        self.assertContains(page, "playtest menu")
+        self.assertContains(page, "Data is sent to")
+        for name in ("Run coverage", "Session modes", "Event fields", "Capture gaps", "queue_full", "missing_events"):
+            self.assertContains(page, name)
+
     def test_effective_comment_policy_and_contact_appear_without_operational_settings(self):
         with override_settings(
             PLAYTESTS_OPERATOR_CONTACT="mailto:synthetic@example.edu",
@@ -151,3 +238,16 @@ class OperatorContactTests(SimpleTestCase):
             self.assertEqual(result.returncode == 0, valid, contact)
             if not valid:
                 self.assertIn("ImproperlyConfigured", result.stderr)
+
+    def test_settings_reject_operator_control_characters(self):
+        env = {**os.environ, "DJANGO_ENV": "production", "DJANGO_DEBUG": "true", "PYTHONDONTWRITEBYTECODE": "1"}
+        for name in ("Name\nspoof", "Name\x1b[8m", "Name\u202e", "Name\u200b"):
+            result = subprocess.run(
+                [sys.executable, "-c", "import config.settings"],
+                env={**env, "PLAYTESTS_OPERATOR_NAME": name},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("ImproperlyConfigured", result.stderr)

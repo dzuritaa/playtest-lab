@@ -58,6 +58,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **CI:** 90% coverage floor, Python 3.11/3.12/3.13 SQLite matrix, `mypy` type checking, `pip-audit` dependency vulnerability audit against `uv.lock`, AST import-layering contract tests, `docker compose config` check, and Ruff `PIE`/`RET` rules.
 
 ### Changed
+
+- CLIs built before the data-label change reject new configurations; update the CLI.
 - Dependency, GitHub Actions, and Docker base-image updates are managed manually on demand (removed `.github/dependabot.yml`; CI continues to enforce `pip-audit` against `uv.lock`).
 - HSTS subdomain coverage and preload now default to false and require explicit operator opt-in; CI enables both for deployment checks. Compose supports `PLAYTEST_LAB_IMAGE_TAG` (default `local`).
 - Nginx protects private/probe paths with or without trailing slashes and applies ingestion limits/log suppression to the whole `/api/playtests` prefix.

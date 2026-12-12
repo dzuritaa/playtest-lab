@@ -1,6 +1,7 @@
 """Shared panel/API configuration operations. No HTTP dependencies."""
 
 from datetime import datetime, timedelta
+import json
 import uuid
 
 from django.conf import settings
@@ -10,7 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.registry.models import Project, Studio
-from playtest_lab.label import build_label, label_sha256
+from playtest_lab.label import build_label, label_configuration, label_sha256
 from playtest_lab.manifest import ManifestError, validate_manifest
 
 from .models import PlaytestBuild, PlaytestProject, PlaytestRound
@@ -73,6 +74,8 @@ def base_configuration(round_):
 
 
 def round_label(round_):
+    if round_.label_canonical is not None:
+        return json.loads(bytes(round_.label_canonical))
     return build_label(
         base_configuration(round_),
         operator_name=settings.PLAYTESTS_OPERATOR_NAME,
@@ -85,8 +88,9 @@ def round_label(round_):
 
 
 def client_configuration(round_):
-    config = base_configuration(round_)
-    config["label_sha256"] = label_sha256(round_label(round_))
+    label = round_label(round_)
+    config = label_configuration(label)
+    config["label_sha256"] = round_.label_sha256 or label_sha256(label)
     return config
 
 

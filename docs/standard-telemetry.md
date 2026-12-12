@@ -11,9 +11,9 @@ After installing the server with Docker Compose and creating its first operator:
 3. Configure a build with a source revision and checkpoints. Keep `intro`, `movement`, `finish` for the Unity tutorial. Custom events are optional.
 4. Create a synthetic test round with a design question and a closing window of 1–30 days. Rounds begin paused.
 5. Download the public configuration. It binds the collection, round, build and definition; it contains no review or admin credential.
-6. Read the [public data label](data-label.md) linked from the connection page; after changing comments before opening, download configuration again. Players can check their local export with `playtest verify-export export.json --label label.json`.
+6. Read the [public data label](data-label.md) linked from the connection page; the label freezes at first opening. After changing draft declarations, download configuration again. Players keep the code shown before consent and check their local export with `playtest verify-export export.json --label label.json --expect-sha256 CODE_SHOWN_IN_GAME`.
 7. Follow [the Unity package guide](../packages/unity/README.md), open the round, and enable uploads. The connection page identifies a disabled server-wide switch or missing browser origin allowlist entry.
-7. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests.
+8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests.
 
 Operators configure collection. Assigned readers and reviewers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
 

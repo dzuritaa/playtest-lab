@@ -22,9 +22,12 @@ def self_test():
     manifest = json.loads((folder / "manifest.json").read_text())
     for case in manifest:
         result = verify_export(label, json.loads((folder / case["file"]).read_text()))
-        assert result["verdict"] == case["verdict"], case["file"]
-        assert sorted(item["code"] for item in result["findings"]) == sorted(case["findings"]), case["file"]
-    assert "django" not in sys.modules, "Offline verifier imported Django"
+        if result["verdict"] != case["verdict"]:
+            raise ValueError("Unexpected verdict: " + case["file"])
+        if sorted(item["code"] for item in result["findings"]) != sorted(case["findings"]):
+            raise ValueError("Unexpected findings: " + case["file"])
+    if "django" in sys.modules:
+        raise ValueError("Offline verifier imported Django")
     print(f"PASS {len(manifest)} synthetic export fixtures; Django not imported; nothing uploaded.")
 
 

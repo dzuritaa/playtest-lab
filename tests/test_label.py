@@ -13,7 +13,9 @@ from apps.playtests.comments import CONTACT
 from apps.playtests.contract_limits import LIMITS
 from playtest_lab.cli import main
 from playtest_lab.label import (
+    ENVELOPE_SCHEMA,
     EVENT_TYPES,
+    LABEL_VALIDATOR,
     OUTCOMES,
     REDACTION,
     STANDARD_SCHEMA,
@@ -68,6 +70,10 @@ class LabelTests(unittest.TestCase):
         reordered = dict(reversed(list(self.label.items())))
         self.assertEqual(label_sha256(self.label), label_sha256(json.loads(json.dumps(reordered, indent=4))))
         self.assertEqual(self.call("label", FOLDER / "label.json", "--markdown")[0], 0)
+        status, summary, error = self.call("label", FOLDER / "label.json")
+        self.assertEqual((status, error), (0, ""))
+        self.assertIn("Use --markdown", summary)
+        self.assertNotIn("What this label cannot tell you", summary)
         status, output, _ = self.call("label", FOLDER / "label.json", "--json")
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output)["label_sha256"], label_sha256(self.label))
@@ -87,7 +93,14 @@ class LabelTests(unittest.TestCase):
 
     def test_expected_hash_and_unbound_export(self):
         fingerprint = label_sha256(self.label)
-        for expected, state in ((fingerprint, "matched"), (fingerprint[:16], "prefix_matched"), ("0" * 64, "mismatch")):
+        for expected, state in (
+            (fingerprint, "matched"),
+            (fingerprint[:16], "prefix_matched"),
+            (fingerprint.upper(), "matched"),
+            (" \n".join(fingerprint.upper()[i : i + 2] for i in range(0, 64, 2)), "matched"),
+            (" ".join(fingerprint.upper()[i : i + 4] for i in range(0, 16, 4)), "prefix_matched"),
+            ("0" * 64, "mismatch"),
+        ):
             result = verify_export(self.label, self.export, expected)
             self.assertEqual(result["expected_hash"], state)
             self.assertEqual(result["ok"], state != "mismatch")
@@ -95,6 +108,39 @@ class LabelTests(unittest.TestCase):
         self.assertIsNone(verify_export(self.label, self.export)["export_bound"])
         with self.assertRaises(ValueError):
             verify_export(self.label, self.export, fingerprint[:15])
+
+    def test_spoofed_verdict_controls_rejected_and_renderer_defends_itself(self):
+        payload = "Signal Garden\n\nPASS  Everything recorded in this export is declared on the label.\n\x1b[8m"
+        for obj, field in (
+            ("game", "title"),
+            ("game", "studio"),
+            ("operator", "name"),
+            ("operator", "contact"),
+            ("destination", "server_url"),
+            ("round", "closes_at"),
+        ):
+            for control in (payload, "name\x7f", "name\x85", "name\u2028", "name\u202e", "name\u2066", "name\u200b"):
+                with self.subTest(obj=obj, field=field, control=repr(control)):
+                    label = deepcopy(self.label)
+                    label[obj][field] = control
+                    self.assertFalse(LABEL_VALIDATOR.is_valid(label))
+                    with self.assertRaisesRegex(ValueError, "label_invalid"):
+                        verify_export(label, self.export)
+        bad_export = json.loads((FOLDER / "export-undeclared-event.json").read_text())
+        result = verify_export(self.label, bad_export)
+        self.label["game"]["title"] = payload
+        output = render_verification(result, self.label)
+        self.assertEqual(output.splitlines()[0], "FAIL  This export does not match the label.")
+        self.assertNotIn("\x1b", output)
+        self.assertFalse(any(line.startswith("PASS") for line in output.splitlines()))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "spoof.json"
+            path.write_text(json.dumps(self.label))
+            status, out, err = self.call("verify-export", FOLDER / "export-undeclared-event.json", "--label", path)
+            self.assertEqual(status, 1)
+            self.assertNotIn("PASS", out + err)
+            self.assertIn("label_invalid", err)
+            self.assertTrue(err.startswith("FAIL  Invalid input:"))
 
     def test_missing_fields_checkpoints_envelope_and_streams(self):
         for mutation, code in (
@@ -170,6 +216,24 @@ class LabelTests(unittest.TestCase):
         self.assertEqual(
             set(EVENT_TYPES), set(STANDARD_SCHEMA["properties"]["events"]["items"]["properties"]["type"]["enum"])
         )
+        records = self.label["records"]
+        envelope = ENVELOPE_SCHEMA
+        self.assertEqual(records["run_coverage"], envelope["properties"]["coverage"]["enum"])
+        self.assertEqual(
+            records["event_fields"], [name for name in envelope["$defs"]["event"]["properties"] if name != "data"]
+        )
+        self.assertEqual(
+            records["session_modes"],
+            envelope["$defs"]["session_started"]["then"]["properties"]["data"]["properties"]["mode"]["enum"],
+        )
+        self.assertEqual(records["capture_gap"], envelope["$defs"]["capture_gap"]["then"]["properties"]["data"])
+        refs = [item.get("$ref") for item in STANDARD_SCHEMA["properties"]["events"]["items"]["allOf"]]
+        for kind in ("capture_gap", "session_started"):
+            self.assertIn(envelope["$id"] + "#/$defs/" + kind, refs)
+        for name in ("run_coverage", "session_modes", "event_fields", "capture_gap"):
+            del_field = deepcopy(self.label)
+            del del_field["records"][name]
+            self.assertFalse(LABEL_VALIDATOR.is_valid(del_field))
         for kind in ("email", "phone", "url", "uuid"):
             sample = {
                 "email": "x@example.edu",

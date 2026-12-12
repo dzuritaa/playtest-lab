@@ -10,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 import environ
 
 from playtest_lab.label import validate_contact
+from playtest_lab.text import CONTROL
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MAINTENANCE_MAX_AGE_MINUTES = 1500
@@ -343,6 +344,9 @@ CSRF_TRUSTED_ORIGINS = resolve_csrf_trusted_origins(
     PUBLIC_BASE_URL,
 )
 
+if CONTROL.search(PUBLIC_BASE_URL):
+    raise ImproperlyConfigured("PUBLIC_BASE_URL must not contain control or formatting characters.")
+
 # Playtest Lab collection defaults: disabled until explicitly configured.
 PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
@@ -352,8 +356,10 @@ try:
     validate_contact(PLAYTESTS_OPERATOR_CONTACT)
 except ValueError as exc:
     raise ImproperlyConfigured("PLAYTESTS_OPERATOR_CONTACT must be an HTTPS or mailto URL.") from exc
-if not 1 <= len(PLAYTESTS_OPERATOR_NAME) <= 120:
-    raise ImproperlyConfigured("PLAYTESTS_OPERATOR_NAME must have 1–120 characters.")
+if not 1 <= len(PLAYTESTS_OPERATOR_NAME) <= 120 or CONTROL.search(PLAYTESTS_OPERATOR_NAME):
+    raise ImproperlyConfigured(
+        "PLAYTESTS_OPERATOR_NAME must have 1–120 characters without control or formatting characters."
+    )
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""))
 

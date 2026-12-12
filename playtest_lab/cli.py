@@ -19,6 +19,7 @@ from .label import label_sha256, render_markdown, render_verification, validate_
 from .manifest import MANIFEST_SCHEMA, ManifestError, new_manifest, validate_manifest
 from .records import EXPORT_SCHEMA, group_runs, stream_gaps
 from .remote_client import request as remote_request
+from .text import safe_text
 
 MAX_FILE_BYTES = 8 * 1024 * 1024
 
@@ -110,7 +111,7 @@ def main(argv=None):
     doctor.add_argument("--config", default="playtest.json")
     label = sub.add_parser("label", help="Validate and render a data label offline.")
     label.add_argument("file")
-    label.add_argument("--markdown", action="store_true", help="Render Markdown (also the default text format).")
+    label.add_argument("--markdown", action="store_true", help="Render the full label as Markdown.")
     verify = sub.add_parser("verify-export", help="Check your own local export against a data label; no network.")
     verify.add_argument("export")
     verify.add_argument("--label", required=True)
@@ -172,6 +173,8 @@ def main(argv=None):
                 json.dumps(result)
                 if args.json
                 else result["markdown"]
+                if args.command == "label" and args.markdown
+                else "Data label " + result["label_sha256"] + "\nUse --markdown for declarations and limits."
                 if args.command == "label"
                 else render_verification(result, label)
             )
@@ -266,6 +269,8 @@ def main(argv=None):
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         # jsonschema and contract errors report paths, never event property values.
         error = str(exc) if not isinstance(exc, json.JSONDecodeError) else "invalid_json: check the input file"
+        if args.command == "verify-export" and not args.json:
+            error = "FAIL  Invalid input: " + safe_text(error)
         print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
         return 1
     print(json.dumps(result) if args.json else result.get("message", json.dumps(result)))

@@ -173,9 +173,12 @@ def label_page(request, round_id, as_json=False):
         closes_at__isnull=False,
     )
     label = round_label(round_)
-    fingerprint = label_sha256(label)
+    fingerprint = round_.label_sha256 or label_sha256(label)
     if as_json:
-        response = HttpResponse(canonical_bytes(label), content_type="application/json; charset=utf-8")
+        response = HttpResponse(
+            bytes(round_.label_canonical) if round_.label_canonical is not None else canonical_bytes(label),
+            content_type="application/json; charset=utf-8",
+        )
         response["ETag"] = '"' + fingerprint + '"'
     else:
         response = render(

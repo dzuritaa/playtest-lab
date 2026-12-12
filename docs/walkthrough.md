@@ -112,11 +112,11 @@ uv run --script contracts/playtests/verify_export.py --label "$WALKTHROUGH_DIR/l
 Actual output from this synthetic seed (first exit 0, second exit 1):
 
 ```text
-Data label d993 9db0 dee9 ef24  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
+PASS  Everything recorded in this export is declared on the label.
+Data label 1a1d 7c3c 8489 cbc6  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
 Operator: Playtest Lab operator · contact not published
 Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
 
-PASS  Everything recorded in this export is declared on the label.
 Export bound to this label: True; expected hash: not_given
 Complete local record: yes
 Server, round, build, collection, close, synthetic flag and definition match the label.
@@ -125,11 +125,11 @@ Declared use: checkpoint:garden_powered: 1, checkpoint:relay_repaired: 1, checkp
 Not checked by this tool: other code in the game; what the server stored or deleted; who the operator is; when events happened; network metadata.
 This check is for your own editable record, not certification. A 16-hex prefix is for recognition, not adversarial integrity.
 
-Data label d993 9db0 dee9 ef24  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
+FAIL  This export does not match the label.
+Data label 1a1d 7c3c 8489 cbc6  (Signal Garden (synthetic) · Fictional walkthrough studio · synthetic round)
 Operator: Playtest Lab operator · contact not published
 Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
 
-FAIL  This export does not match the label.
 Export bound to this label: True; expected hash: not_given
 Complete local record: yes
   fail: undeclared_custom_event (batch 1, sequence 5, name session_probe)

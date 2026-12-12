@@ -20,7 +20,9 @@ from apps.playtests.contract_limits import CLOCK_PARTS, LIMITS, ROOT, compact
 from .client_config import validate_config
 from .definitions import DEFINITION_SCHEMA, closed, require_valid, validate_events
 from .records import EXPORT_SCHEMA, group_runs, stream_gaps
+from .text import CONTROL, CONTROL_PATTERN, safe_text
 
+ENVELOPE_SCHEMA = json.loads((ROOT / "v1/envelope.schema.json").read_text())
 STANDARD_SCHEMA = json.loads((ROOT / "standard-1/batch.schema.json").read_text())
 EVENT_TYPES = ["session_started", "run_started", "checkpoint", "custom_event", "run_finished", "capture_gap"]
 OUTCOMES = ["completed", "failed", "abandoned"]
@@ -95,7 +97,11 @@ LABEL_SCHEMA = closed(
                 "clock_fields": literal(["elapsed_ms", *CLOCK_PARTS]),
                 "event_types": literal(EVENT_TYPES),
                 "run_outcomes": literal(OUTCOMES),
-                "definition": DEFINITION_SCHEMA,
+                "run_coverage": literal(["from_start", "partial"]),
+                "session_modes": literal(["new", "resume", "partial"]),
+                "event_fields": literal(["event_id", "sequence", "clock"]),
+                "capture_gap": literal(ENVELOPE_SCHEMA["$defs"]["capture_gap"]["then"]["properties"]["data"]),
+                "definition": deepcopy(DEFINITION_SCHEMA),
             }
         ),
         "comments": closed(
@@ -128,10 +134,30 @@ LABEL_SCHEMA = closed(
 )
 
 
+# Constrain every string leaf, including URLs, dates and nested build definitions.
+def constrain_text(schema, seen):
+    if id(schema) in seen:
+        return
+    seen.add(id(schema))
+    if isinstance(schema, dict):
+        for key, child in list(schema.items()):
+            if key != "const":
+                constrain_text(child, seen)
+        if schema.get("type") == "string" or isinstance(schema.get("type"), list) and "string" in schema["type"]:
+            schema.setdefault("allOf", []).append({"not": {"type": "string", "pattern": CONTROL_PATTERN}})
+    elif isinstance(schema, list):
+        for child in schema:
+            constrain_text(child, seen)
+
+
+constrain_text(LABEL_SCHEMA, set())
+LABEL_VALIDATOR = Draft202012Validator(LABEL_SCHEMA)
+
+
 def validate_contact(value):
     if value is None:
         return value
-    if not isinstance(value, str) or len(value) > 2048 or any(c.isspace() or ord(c) < 32 for c in value):
+    if not isinstance(value, str) or len(value) > 2048 or (CONTROL.search(value) or any(c.isspace() for c in value)):
         raise ValueError("operator_contact_requires_https_or_mailto")
     url = urlsplit(value)
     if url.scheme == "https" and url.hostname and not url.username and not url.password:
@@ -154,7 +180,7 @@ def label_configuration(label):
 
 
 def validate_label(label):
-    require_valid(Draft202012Validator(LABEL_SCHEMA), label, "label_invalid")
+    require_valid(LABEL_VALIDATOR, label, "label_invalid")
     validate_config(label_configuration(label))
     validate_contact(label["operator"]["contact"])
     canonical_bytes(label)  # Also reject non-finite numbers and invalid Unicode.
@@ -219,6 +245,10 @@ def build_label(config, *, operator_name, operator_contact, game_title, studio_n
             "clock_fields": ["elapsed_ms", *CLOCK_PARTS],
             "event_types": EVENT_TYPES.copy(),
             "run_outcomes": OUTCOMES.copy(),
+            "run_coverage": ["from_start", "partial"],
+            "session_modes": ["new", "resume", "partial"],
+            "event_fields": ["event_id", "sequence", "clock"],
+            "capture_gap": deepcopy(ENVELOPE_SCHEMA["$defs"]["capture_gap"]["then"]["properties"]["data"]),
             "definition": deepcopy(config["definition"]),
         },
         "comments": {
@@ -264,14 +294,17 @@ def event_finding(definition, event):
 def verify_export(label, export, expect=None):
     validate_label(label)
     fingerprint = label_sha256(label)
+    if expect is not None:
+        expect = re.sub(r"\s+", "", expect).lower()
     if expect is not None and not re.fullmatch(r"(?:[0-9a-f]{16}|[0-9a-f]{64})", expect):
-        raise ValueError("expected_hash_requires_16_or_64_lowercase_hex")
+        raise ValueError("expected_hash_requires_16_or_64_hex")
     require_valid(Draft202012Validator(EXPORT_SCHEMA), export, "export_invalid")
     config = validate_config(export["configuration"])
     findings = []
 
     def finding(code, severity="fail", **location):
-        assert code in FINDING_CODES
+        if code not in FINDING_CODES:
+            raise ValueError("unknown_finding_code")
         findings.append({"code": code, "severity": severity, **location})
 
     expected_hash = "not_given" if expect is None else "mismatch"
@@ -385,12 +418,14 @@ def render_verification(report, label=None):
         qualifier = "synthetic round" if label["round"]["synthetic"] else "round"
         lines[0] += f"  ({label['game']['title']} · {label['game']['studio']} · {qualifier})"
         lines.insert(
-            1, f"Operator: {label['operator']['name']} · {label['operator']['contact'] or 'contact not published'}"
+            1,
+            f"Operator: {label['operator']['name']} · {label['operator']['contact'] or 'contact not published'}",
         )
-    lines.append(
+    lines.insert(
+        0,
         "PASS  Everything recorded in this export is declared on the label."
         if report["ok"]
-        else "FAIL  This export does not match the label."
+        else "FAIL  This export does not match the label.",
     )
     lines.append(f"Export bound to this label: {report['export_bound']}; expected hash: {report['expected_hash']}")
     lines.append(
@@ -410,7 +445,7 @@ def render_verification(report, label=None):
             "This check is for your own editable record, not certification. A 16-hex prefix is for recognition, not adversarial integrity.",
         ]
     )
-    return "\n".join(lines)
+    return "\n".join(safe_text(line) for line in lines)
 
 
 def render_markdown(label):
@@ -429,6 +464,10 @@ def render_markdown(label):
         "Event types: " + ", ".join(records["event_types"]),
         "Random identifiers: " + ", ".join(records["random_identifiers"]),
         "Relative clocks: " + ", ".join(records["clock_fields"]),
+        "Run coverage: " + ", ".join(records["run_coverage"]),
+        "Session modes: " + ", ".join(records["session_modes"]),
+        "Event fields: " + ", ".join(records["event_fields"]),
+        "Capture gap: " + json.dumps(records["capture_gap"], sort_keys=True),
         "Run outcomes: " + ", ".join(records["run_outcomes"]),
         "Checkpoints: " + ", ".join(records["definition"]["checkpoints"]),
         "",
@@ -440,7 +479,7 @@ def render_markdown(label):
             allowed = (
                 ", ".join(field["choices"])
                 if "choices" in field
-                else f"{field['min']} to {field['max']}"
+                else f"{canonical_bytes(field['min']).decode()} to {canonical_bytes(field['max']).decode()}"
                 if "min" in field
                 else "true, false"
                 if field["type"] == "boolean"
@@ -458,7 +497,7 @@ def render_markdown(label):
             "Redaction cannot remove every identifying sentence.",
             "",
             "## Where it goes and who can read it",
-            f"Fetched from {label['destination']['server_url']}; upload path {label['destination']['upload_path']}. Operator and assigned project members can read records and export runs.",
+            f"Data is sent to {label['destination']['server_url']}; upload path {label['destination']['upload_path']}. Operator and assigned project members can read records and export runs.",
             f"Round {label['round']['round_id']}; build {label['round']['build_id']}; collection {label['round']['collection_id']}. Closes {label['round']['closes_at']}; late uploads {label['round']['late_upload_days']} days. Synthetic: {label['round']['synthetic']}.",
             "",
             "## How long it is kept",
@@ -475,8 +514,11 @@ def render_markdown(label):
             "- IP address and User-Agent reach the host. The reference app does not store them and Nginx suppresses access logs on playtest routes; this cannot be checked from your export.",
             "",
             "## Check your record",
-            "`playtest verify-export export.json --label label.json --expect-sha256 " + fingerprint + "`",
-            "`uv run --script contracts/playtests/verify_export.py --label label.json export.json`",
+            "Keep the 16-character code the game showed before consent; use it as CODE_SHOWN_IN_GAME below.",
+            "Get the verifier: https://github.com/dzuritaa/playtest-lab/blob/main/docs/standard-telemetry.md#developer-cli — download the CLI or clone the repository for the uv command.",
+            "Export your record from the game’s playtest menu; download label.json from the label page.",
+            "`playtest verify-export export.json --label label.json --expect-sha256 CODE_SHOWN_IN_GAME`",
+            "`uv run --script contracts/playtests/verify_export.py --label label.json export.json --expect-sha256 CODE_SHOWN_IN_GAME`",
             "",
             "## Label fingerprint",
             fingerprint,
