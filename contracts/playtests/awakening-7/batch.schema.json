@@ -1,0 +1,1177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playtest-lab:batch:1.0:awakening-7",
+  "title": "The Awakening playtest batch \u2014 awakening-7",
+  "type": "object",
+  "properties": {
+    "adapter": {
+      "const": "awakening-7"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "run_started",
+            "capture_started",
+            "session_started",
+            "starting_region_selected",
+            "action_performed",
+            "talent_taken",
+            "awakening_started",
+            "phase_changed",
+            "checkpoint_reached",
+            "time_checkpoint",
+            "capture_gap",
+            "run_finished",
+            "run_abandoned",
+            "threat_spawned",
+            "threat_resolved",
+            "month_snapshot",
+            "speed_changed",
+            "capstone_invoked",
+            "rite_month"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "placing",
+            "playing",
+            "alignment",
+            "awakening",
+            "ended"
+          ]
+        },
+        "game_month": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 224
+        }
+      },
+      "required": [
+        "type",
+        "phase",
+        "game_month"
+      ],
+      "allOf": [
+        {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/event"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "difficulty": {
+                    "enum": [
+                      "easy",
+                      "normal",
+                      "hard"
+                    ]
+                  },
+                  "seed": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "ruleset": {
+                    "const": "alignment-8"
+                  }
+                },
+                "required": [
+                  "difficulty",
+                  "seed",
+                  "ruleset"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "capture_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "difficulty": {
+                    "enum": [
+                      "easy",
+                      "normal",
+                      "hard"
+                    ]
+                  },
+                  "seed": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "ruleset": {
+                    "const": "alignment-8"
+                  }
+                },
+                "required": [
+                  "difficulty",
+                  "seed",
+                  "ruleset"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/session_started"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "starting_region_selected"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "region": {
+                    "enum": [
+                      "north_america",
+                      "latin_america",
+                      "europe",
+                      "africa",
+                      "middle_east",
+                      "south_asia",
+                      "east_asia",
+                      "oceania"
+                    ]
+                  }
+                },
+                "required": [
+                  "region"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "action_performed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "recruit",
+                      "expand",
+                      "sacrifice",
+                      "reveal",
+                      "hide",
+                      "conceal",
+                      "manifest",
+                      "prepare",
+                      "counter",
+                      "scatter",
+                      "silence",
+                      "exploit",
+                      "convert",
+                      "reveal_figure",
+                      "bury",
+                      "restore",
+                      "whisper",
+                      "link",
+                      "vision",
+                      "devour",
+                      "prophecy",
+                      "corrupt",
+                      "consume",
+                      "inspire",
+                      "ordain",
+                      "burn_canvas",
+                      "open_door",
+                      "seal_door",
+                      "forge",
+                      "bait",
+                      "broadcast",
+                      "blackout",
+                      "feed_dream",
+                      "veil_dream",
+                      "ward",
+                      "stand",
+                      "yield_altar",
+                      "hunger",
+                      "patience"
+                    ]
+                  },
+                  "region": {
+                    "enum": [
+                      "north_america",
+                      "latin_america",
+                      "europe",
+                      "africa",
+                      "middle_east",
+                      "south_asia",
+                      "east_asia",
+                      "oceania"
+                    ]
+                  },
+                  "spent": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "influence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "dread": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "followers": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      }
+                    },
+                    "required": [
+                      "influence",
+                      "dread",
+                      "followers"
+                    ]
+                  },
+                  "rite_advanced": {
+                    "type": "boolean"
+                  },
+                  "madness_after": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "action",
+                  "region",
+                  "spent"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "action": {
+                          "enum": [
+                            "manifest",
+                            "sacrifice"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "madness_after"
+                      ]
+                    },
+                    "else": {
+                      "not": {
+                        "required": [
+                          "madness_after"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "talent_taken"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "talent": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                  },
+                  "branch": {
+                    "enum": [
+                      "congregation",
+                      "hidden_hand",
+                      "harbinger"
+                    ]
+                  },
+                  "tier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "spent": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "influence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "dread": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "followers": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      }
+                    },
+                    "required": [
+                      "influence",
+                      "dread",
+                      "followers"
+                    ]
+                  }
+                },
+                "required": [
+                  "talent",
+                  "branch",
+                  "tier",
+                  "slot",
+                  "spent"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "awakening_started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "spent": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "influence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "dread": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "followers": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      }
+                    },
+                    "required": [
+                      "influence",
+                      "dread",
+                      "followers"
+                    ]
+                  },
+                  "required": {
+                    "type": "integer",
+                    "enum": [
+                      8,
+                      12
+                    ]
+                  }
+                },
+                "required": [
+                  "spent",
+                  "required"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "phase_changed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from_phase": {
+                    "enum": [
+                      "placing",
+                      "playing",
+                      "alignment",
+                      "awakening",
+                      "ended"
+                    ]
+                  }
+                },
+                "required": [
+                  "from_phase"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "checkpoint_reached"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "checkpoint": {
+                    "enum": [
+                      "tutorial_completed",
+                      "first_site_ready"
+                    ]
+                  },
+                  "region": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "north_america",
+                          "latin_america",
+                          "europe",
+                          "africa",
+                          "middle_east",
+                          "south_asia",
+                          "east_asia",
+                          "oceania"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "checkpoint",
+                  "region"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "time_checkpoint"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "periodic",
+                      "focus_changed",
+                      "visibility_changed",
+                      "menu_changed",
+                      "before_save"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/capture_gap"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_finished"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "outcome": {
+                    "enum": [
+                      "won",
+                      "lost"
+                    ]
+                  },
+                  "reason": {
+                    "enum": [
+                      "awakened",
+                      "world_awareness",
+                      "deadline",
+                      "conceded"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$ref": "urn:playtest-lab:envelope:1.0#/$defs/run_abandoned"
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run_abandoned"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "explicit_abandon",
+                      "replaced_by_new_run"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "threat_spawned"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "region": {
+                    "enum": [
+                      "north_america",
+                      "latin_america",
+                      "europe",
+                      "africa",
+                      "middle_east",
+                      "south_asia",
+                      "east_asia",
+                      "oceania"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "raid",
+                      "investigation",
+                      "occult"
+                    ]
+                  },
+                  "severity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "due_month": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 240
+                  },
+                  "legal_responses": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "counter",
+                        "scatter",
+                        "silence"
+                      ]
+                    }
+                  },
+                  "cornered": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "region",
+                  "kind",
+                  "severity",
+                  "due_month",
+                  "legal_responses",
+                  "cornered"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "threat_resolved"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "region": {
+                    "enum": [
+                      "north_america",
+                      "latin_america",
+                      "europe",
+                      "africa",
+                      "middle_east",
+                      "south_asia",
+                      "east_asia",
+                      "oceania"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "raid",
+                      "investigation",
+                      "occult"
+                    ]
+                  },
+                  "severity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "due_month": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 240
+                  },
+                  "response": {
+                    "enum": [
+                      "counter",
+                      "scatter",
+                      "silence",
+                      "forgotten",
+                      "prophecy",
+                      "devour",
+                      "ignored"
+                    ]
+                  },
+                  "legal_responses": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "counter",
+                        "scatter",
+                        "silence"
+                      ]
+                    }
+                  },
+                  "losses": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "followers": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "preparation_months": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 48
+                      },
+                      "income_per_month": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "cells": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "sites": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": [
+                      "followers",
+                      "preparation_months",
+                      "income_per_month",
+                      "cells",
+                      "sites"
+                    ]
+                  },
+                  "grace_months": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "required": [
+                  "region",
+                  "kind",
+                  "severity",
+                  "due_month",
+                  "response",
+                  "legal_responses",
+                  "losses",
+                  "grace_months"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "response": {
+                          "enum": [
+                            "counter",
+                            "silence"
+                          ]
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "grace_months": {
+                          "const": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "month_snapshot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "awareness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "influence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000
+                  },
+                  "dread": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000
+                  },
+                  "followers": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000
+                  },
+                  "cells": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "funded_sites": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "ready_sites": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "talents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "unused_slots": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "bury_uses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20000
+                  },
+                  "yields": {
+                    "type": "object",
+                    "maxProperties": 6,
+                    "propertyNames": {
+                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                    },
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000000
+                    }
+                  },
+                  "madness": {
+                    "type": "object",
+                    "propertyNames": {
+                      "enum": [
+                        "north_america",
+                        "latin_america",
+                        "europe",
+                        "africa",
+                        "middle_east",
+                        "south_asia",
+                        "east_asia",
+                        "oceania"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "madness_dread": {
+                    "type": "number",
+                    "maximum": 1000000000,
+                    "minimum": 0
+                  },
+                  "quickened_sites": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "awareness",
+                  "influence",
+                  "dread",
+                  "followers",
+                  "cells",
+                  "funded_sites",
+                  "ready_sites",
+                  "talents",
+                  "unused_slots",
+                  "bury_uses",
+                  "yields",
+                  "madness",
+                  "madness_dread",
+                  "quickened_sites"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "speed_changed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "previous": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "new": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  }
+                },
+                "required": [
+                  "previous",
+                  "new"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "action_performed"
+              },
+              "phase": {
+                "const": "awakening"
+              },
+              "data": {
+                "properties": {
+                  "action": {
+                    "const": "sacrifice"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "required": [
+                  "rite_advanced"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "data": {
+                "not": {
+                  "required": [
+                    "rite_advanced"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "capstone_invoked"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "talent": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                  },
+                  "awareness_before": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "awareness_after": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "threats_cancelled": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "talent",
+                  "awareness_before",
+                  "awareness_after",
+                  "threats_cancelled"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rite_month"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "progress": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                  },
+                  "required": {
+                    "type": "integer",
+                    "enum": [
+                      8,
+                      12
+                    ]
+                  },
+                  "advancing": {
+                    "type": "boolean"
+                  },
+                  "blockers": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "region": {
+                          "enum": [
+                            "north_america",
+                            "latin_america",
+                            "europe",
+                            "africa",
+                            "middle_east",
+                            "south_asia",
+                            "east_asia",
+                            "oceania"
+                          ]
+                        },
+                        "reason": {
+                          "enum": [
+                            "scattered",
+                            "unsupported",
+                            "dormant",
+                            "destroyed",
+                            "unprepared"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "region",
+                        "reason"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "progress",
+                  "required",
+                  "advancing",
+                  "blockers"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "urn:playtest-lab:envelope:1.0"
+    }
+  ],
+  "unevaluatedProperties": false,
+  "required": [
+    "adapter"
+  ]
+}

@@ -311,6 +311,57 @@
       ],
       "api_version": 1
     },
+    "awakening-7": {
+      "label": "Awakening 7",
+      "module": "adapters_builtin.awakening7",
+      "schema": "../contracts/playtests/awakening-7/batch.schema.json",
+      "fixtures": "../contracts/playtests/awakening-7/fixtures/manifest.json",
+      "rulesets": [
+        "alignment-8"
+      ],
+      "status": "active",
+      "templates": {
+        "cohort_template": "adapters_builtin/awakening/cohort.html",
+        "run_template": "adapters_builtin/awakening/run.html",
+        "timeline_template": "adapters_builtin/awakening/event.html",
+        "row_template": "adapters_builtin/awakening/row.html",
+        "run_heading_template": "adapters_builtin/awakening/heading.html"
+      },
+      "labels": [
+        "Difficulty",
+        "First power"
+      ],
+      "filters": [
+        {
+          "name": "difficulty",
+          "label": "Difficulty",
+          "choices": [
+            [
+              "",
+              "All"
+            ],
+            [
+              "easy",
+              "Easy"
+            ],
+            [
+              "normal",
+              "Normal"
+            ],
+            [
+              "hard",
+              "Hard"
+            ],
+            [
+              "unknown",
+              "Unknown"
+            ]
+          ],
+          "summary_key": "difficulty"
+        }
+      ],
+      "api_version": 1
+    },
     "laneheroes-1": {
       "label": "Laneheroes 1",
       "module": "adapters_builtin.laneheroes",

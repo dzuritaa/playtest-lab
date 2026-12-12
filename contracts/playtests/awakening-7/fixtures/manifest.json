@@ -1,0 +1,8 @@
+{
+  "valid_batches": [
+    "whisper.json"
+  ],
+  "invalid_batches": [
+    "unknown.json"
+  ]
+}
