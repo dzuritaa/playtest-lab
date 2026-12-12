@@ -94,7 +94,7 @@
                     "maxLength": 64
                   },
                   "ruleset": {
-                    "const": "alignment-8"
+                    "enum": ["alignment-8", "alignment-9"]
                   }
                 },
                 "required": [
@@ -133,7 +133,7 @@
                     "maxLength": 64
                   },
                   "ruleset": {
-                    "const": "alignment-8"
+                    "enum": ["alignment-8", "alignment-9"]
                   }
                 },
                 "required": [

@@ -317,7 +317,8 @@
       "schema": "../contracts/playtests/awakening-7/batch.schema.json",
       "fixtures": "../contracts/playtests/awakening-7/fixtures/manifest.json",
       "rulesets": [
-        "alignment-8"
+        "alignment-8",
+        "alignment-9"
       ],
       "status": "active",
       "templates": {
