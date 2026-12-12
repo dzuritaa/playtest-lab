@@ -23,7 +23,7 @@ Run from the repository root:
 
 ```bash
 uv run --script contracts/playtests/validate.py --self-test
-uv run --script contracts/playtests/validate.py --json contracts/playtests/v1/fixtures/new-run.json
+uv run --script contracts/playtests/validate.py --json contracts/playtests/standard-1/batch.json
 ```
 
 ## Documentation

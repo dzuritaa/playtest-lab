@@ -7,6 +7,10 @@
 
 **Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using C# and public JSON settings. Standard integrations need no Python code or Django templates.
 
+## See it in 2 minutes
+
+Follow the [visual walkthrough](docs/walkthrough.md): configure a game/build/round, compare paused and active collection, review partial observations, record a design decision, and inspect retention and erasure. All screenshots use **synthetic Signal Garden data**, not human playtests or an external pilot. Reproduction commands are included.
+
 ## Start a Unity playtest
 
 Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
@@ -42,7 +46,7 @@ Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/).
 uv run --script contracts/playtests/validate.py --self-test
 ```
 
-Checks all 8 registered adapters against 2 standard batches, 9 rejected/adversarial cases, and 2 streams. Adapter-specific self-check hooks report their names in `adapter_checks`.
+By default, checks the one core adapter (`standard-1`) against 2 standard batches, 9 rejected/adversarial cases, and 2 streams. Adapter-specific self-check hooks report their names in `adapter_checks`. To include the 7 optional reference adapters, add `--registry adapters_builtin`.
 
 ```json
 {"input": "self-test", "valid": true, "valid_batches": 2, "rejected_cases": 9, "adapters": ["standard-1"], "streams": 2, "adapter_checks": []}
@@ -130,6 +134,7 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 - [Versioning & Compatibility](docs/versioning.md) — envelope vs. adapter versions, deprecation statuses, and legacy defaults.
 - [Upgrading from `gtc-web`](docs/upgrading-from-gtc-web.md) — ID-preserving migration and live build cutover.
 - [Deployment & Backups](deploy/README.md) — Nginx edge proxy, cron purge, `pg_dump`, and quarantine restore.
+- [Governance](GOVERNANCE.md) — current maintainer, proposals and objections, contract decisions, and continuity limits.
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Roadmap
