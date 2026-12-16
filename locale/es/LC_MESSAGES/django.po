@@ -305,6 +305,9 @@ msgstr "Destruido"
 msgid "Detail"
 msgstr "Detalle"
 
+msgid "Devoured"
+msgstr "Devoradas"
+
 msgid "Difficulty"
 msgstr "Dificultad"
 
@@ -313,6 +316,9 @@ msgstr "Partidas distintas"
 
 msgid "Distribution counts observed talents, not runs or choices made before capture started. A single run can invest in multiple branches."
 msgstr "El reparto cuenta talentos observados, no partidas ni elecciones anteriores a la captura. Una partida puede invertir en varias ramas."
+
+msgid "Diverted"
+msgstr "Desviadas"
 
 msgid "Doctrine"
 msgstr "Doctrina"

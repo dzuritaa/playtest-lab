@@ -33,8 +33,6 @@ def summarize_cohort(reports):
     result["telemetry_v7"] = True
     for row in result["threats"]:
         for power in POWERS:
-            row[power] = sum(
-                r[power] for report in reports for r in report["threats"] if r["kind"] == row["kind"]
-            )
+            row[power] = sum(r[power] for report in reports for r in report["threats"] if r["kind"] == row["kind"])
             row["resolved"] += row[power]
     return result

@@ -85,4 +85,5 @@ print(json.dumps(sorted(ADAPTERS)))
                 registries.append(str(target / f"adapters_builtin/{game}.registry.json"))
                 result = run_probe(registries)
                 self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(len(json.loads(result.stdout)), 8)
+            references = json.loads((ROOT / "adapters_builtin/registry.json").read_text())["adapters"]
+            self.assertEqual(json.loads(result.stdout), sorted(["standard-1", *references]))
