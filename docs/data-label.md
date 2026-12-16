@@ -10,15 +10,15 @@ Download `/playtests/labels/ROUND_ID/label.json` from the operator over HTTPS. T
 
 ```bash
 playtest label label.json --markdown
-playtest verify-export export.json --label label.json --expect-sha256 CODE_SHOWN_IN_GAME
+playtest verify-export export.json --label label.json --expect-sha256 "CODE_SHOWN_IN_GAME"
 # From a checkout, no Django installation or server required:
-uv run --script contracts/playtests/verify_export.py --label label.json export.json --expect-sha256 CODE_SHOWN_IN_GAME
+uv run --script contracts/playtests/verify_export.py --label label.json export.json --expect-sha256 "CODE_SHOWN_IN_GAME"
 uv run --script contracts/playtests/verify_export.py --self-test
 ```
 
 Append `--json` for a machine-readable report. Exit codes: 0 pass, 1 failure or invalid input, 2 usage error. The commands never upload data. The offline wrapper installs only `jsonschema==4.23.0` through uv; after that dependency is cached, checking needs no network.
 
-The verifier checks the closed export shape, the embedded public configuration, every batch through `apps.playtests.contract.validate_bytes`, every event through `playtest_lab.definitions.validate_events`, and deduplicated run streams through the same helpers as `playtest validate`. It checks matching destination, round, build, collection, closing time, synthetic flag and definition. Disabled comments fail; enabled comments must fit the published effective length and unique-comment count limits. The report discloses capture gaps, omitted history and unbound older exports. A PASS with warnings is possible; inspect `export_bound` and `complete_record`. Expected hashes accept uppercase or lowercase and whitespace grouping (including Get-FileHash and certutil output hex). A supplied 16-hex prefix is reported as `prefix_matched` and is only for recognition. Full hashes are compared for export binding.
+The verifier checks the closed export shape, the embedded public configuration, every batch through `apps.playtests.contract.validate_bytes`, every event through `playtest_lab.definitions.validate_events`, and deduplicated run streams through the same helpers as `playtest validate`. It checks matching destination, round, build, collection, closing time, synthetic flag and definition. Disabled comments fail; enabled comments must fit the published effective length and unique-comment count limits. The report discloses capture gaps, omitted history and unbound older exports. The first line says `LIMITED PASS` if a matching file lacks a label hash, contains no events, has capture gaps or omits history. The JSON verdict stays `pass` and the exit code stays 0. Check `export_bound` for the hash match. A true `complete_record` requires a nonempty, validated event stream without detected gaps or omissions. It cannot establish that the game recorded everything. Keep the quotes around the code when copying it with spaces. Expected hashes accept uppercase or lowercase and whitespace grouping (including Get-FileHash and certutil output hex). A supplied 16-hex prefix is reported as `prefix_matched` and is only for recognition. Full hashes are compared for export binding.
 
 Inputs are strict JSON (duplicate keys and non-finite numbers rejected), at most 64 KiB per label and 8 MiB per export. Reports contain names, batch indexes and sequences, never comment text, property values or player/run/session/event IDs. `envelope_invalid` may carry the safe contract code in `name` and schema path in `field`.
 

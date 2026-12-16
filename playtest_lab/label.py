@@ -376,6 +376,7 @@ def verify_export(label, export, expect=None):
                 kind = event["type"]
                 key_name = kind + ":" + event["data"]["name"] if kind in ("checkpoint", "custom_event") else kind
                 declared_use[key_name] += 1
+    complete = False
     try:
         runs = group_runs(batches)
     except ValueError as exc:
@@ -384,6 +385,10 @@ def verify_export(label, export, expect=None):
         try:
             if stream_gaps(runs):
                 finding("capture_gaps", "info")
+            else:
+                complete = (
+                    bool(checked["events"]) and len(batches) == checked["batches"] and not export["history_omitted"]
+                )
         except ValueError:
             finding("stream_invalid")
     not_checked = NOT_CHECKED.copy()
@@ -398,7 +403,7 @@ def verify_export(label, export, expect=None):
         "label_sha256": fingerprint,
         "expected_hash": expected_hash,
         "export_bound": None if bound is None else bound == fingerprint,
-        "complete_record": not bool(export["history_omitted"]),
+        "complete_record": complete,
         "checked": checked,
         "declared_use": dict(sorted(declared_use.items())),
         "findings": findings,
@@ -421,20 +426,31 @@ def render_verification(report, label=None):
             1,
             f"Operator: {label['operator']['name']} · {label['operator']['contact'] or 'contact not published'}",
         )
-    lines.insert(
-        0,
-        "PASS  Everything recorded in this export is declared on the label."
-        if report["ok"]
-        else "FAIL  This export does not match the label.",
-    )
-    lines.append(f"Export bound to this label: {report['export_bound']}; expected hash: {report['expected_hash']}")
+    if not report["ok"]:
+        headline = "FAIL  This export does not match the label."
+    else:
+        limits = []
+        if report["export_bound"] is None:
+            limits.append("no label hash in this export")
+        if not checked["events"]:
+            limits.append("no events to check")
+        elif not report["complete_record"]:
+            limits.append("partial record")
+        headline = "PASS  Everything recorded in this export is declared on the label."
+        if limits:
+            headline = "LIMITED PASS  " + ", ".join(limits) + ". Only the supplied data was checked."
+    lines.insert(0, headline)
+    binding = {True: "yes", False: "no", None: "unknown (missing hash)"}
     lines.append(
-        "Complete local record: "
-        + ("yes" if report["complete_record"] else "no — partial check; omitted history cannot be checked")
+        f"Export bound to this label: {binding[report['export_bound']]}. Expected hash: {report['expected_hash']}"
     )
+    lines.append("Complete local record: " + ("yes" if report["complete_record"] else "not established"))
     if report["ok"]:
         lines.append("Server, round, build, collection, close, synthetic flag and definition match the label.")
-        lines.append("Declared use: " + ", ".join(f"{name}: {count}" for name, count in report["declared_use"].items()))
+        if report["declared_use"]:
+            lines.append(
+                "Declared use: " + ", ".join(f"{name}: {count}" for name, count in report["declared_use"].items())
+            )
     for item in report["findings"]:
         location = ", ".join(f"{key} {item[key]}" for key in ("batch", "sequence", "field", "name") if key in item)
         lines.append(f"  {item['severity']}: {item['code']}" + (f" ({location})" if location else ""))
@@ -517,8 +533,8 @@ def render_markdown(label):
             "Keep the 16-character code the game showed before consent; use it as CODE_SHOWN_IN_GAME below.",
             "Get the verifier: https://github.com/dzuritaa/playtest-lab/blob/main/docs/standard-telemetry.md#developer-cli — download the CLI or clone the repository for the uv command.",
             "Export your record from the game’s playtest menu; download label.json from the label page.",
-            "`playtest verify-export export.json --label label.json --expect-sha256 CODE_SHOWN_IN_GAME`",
-            "`uv run --script contracts/playtests/verify_export.py --label label.json export.json --expect-sha256 CODE_SHOWN_IN_GAME`",
+            '`playtest verify-export export.json --label label.json --expect-sha256 "CODE_SHOWN_IN_GAME"`',
+            '`uv run --script contracts/playtests/verify_export.py --label label.json export.json --expect-sha256 "CODE_SHOWN_IN_GAME"`',
             "",
             "## Label fingerprint",
             fingerprint,

@@ -185,7 +185,7 @@ class PublishedLabelTests(LabFixture):
 
     def test_player_commands_use_consent_placeholder_and_explain_downloads(self):
         page = self.client.get(self.page)
-        self.assertContains(page, "--expect-sha256 CODE_SHOWN_IN_GAME")
+        self.assertContains(page, '--expect-sha256 "CODE_SHOWN_IN_GAME"')
         self.assertNotContains(page, "--expect-sha256 " + label_sha256(round_label(self.standard_round)))
         self.assertContains(page, "Get the verifier")
         self.assertContains(page, "playtest menu")

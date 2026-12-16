@@ -117,7 +117,7 @@ Data label 1a1d 7c3c 8489 cbc6  (Signal Garden (synthetic) · Fictional walkthro
 Operator: Playtest Lab operator · contact not published
 Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
 
-Export bound to this label: True; expected hash: not_given
+Export bound to this label: yes. Expected hash: not_given
 Complete local record: yes
 Server, round, build, collection, close, synthetic flag and definition match the label.
 Declared use: checkpoint:garden_powered: 1, checkpoint:relay_repaired: 1, checkpoint:workshop_entered: 1, custom_event:relay_attempt: 1, run_finished: 1, run_started: 1
@@ -130,7 +130,7 @@ Data label 1a1d 7c3c 8489 cbc6  (Signal Garden (synthetic) · Fictional walkthro
 Operator: Playtest Lab operator · contact not published
 Export: 1 batches, 6 events, 0 comments, 0 omitted from local history
 
-Export bound to this label: True; expected hash: not_given
+Export bound to this label: yes. Expected hash: not_given
 Complete local record: yes
   fail: undeclared_custom_event (batch 1, sequence 5, name session_probe)
 

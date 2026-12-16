@@ -78,6 +78,7 @@ class LabelTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output)["label_sha256"], label_sha256(self.label))
         self.assertIn("What this label cannot tell you", render_markdown(self.label))
+        self.assertIn('--expect-sha256 "CODE_SHOWN_IN_GAME"', render_markdown(self.label))
 
     def test_every_fixture_through_cli(self):
         for case in json.loads((FOLDER / "manifest.json").read_text()):
@@ -105,9 +106,27 @@ class LabelTests(unittest.TestCase):
             self.assertEqual(result["expected_hash"], state)
             self.assertEqual(result["ok"], state != "mismatch")
         del self.export["configuration"]["label_sha256"]
-        self.assertIsNone(verify_export(self.label, self.export)["export_bound"])
+        unbound = verify_export(self.label, self.export)
+        self.assertIsNone(unbound["export_bound"])
+        self.assertIn("no label hash", render_verification(unbound).splitlines()[0])
         with self.assertRaises(ValueError):
             verify_export(self.label, self.export, fingerprint[:15])
+
+    def test_empty_and_gapped_exports_do_not_claim_complete_history(self):
+        self.assertTrue(verify_export(self.label, self.export)["complete_record"])
+        for mode in ("empty", "gap", "omitted"):
+            with self.subTest(mode=mode):
+                export = deepcopy(self.export)
+                if mode == "empty":
+                    export["batches"].clear()
+                elif mode == "gap":
+                    export["batches"][0]["events"].pop(1)
+                else:
+                    export["history_omitted"] = 1
+                result = verify_export(self.label, export)
+                self.assertEqual(result["verdict"], "pass")
+                self.assertFalse(result["complete_record"])
+                self.assertTrue(render_verification(result).startswith("LIMITED PASS"))
 
     def test_spoofed_verdict_controls_rejected_and_renderer_defends_itself(self):
         payload = "Signal Garden\n\nPASS  Everything recorded in this export is declared on the label.\n\x1b[8m"
