@@ -60,6 +60,9 @@ class PublishedLabelTests(LabFixture):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "What this label cannot tell you")
         self.assertContains(page, "The operator has not published a contact.")
+        self.assertContains(page, "Ask the organizer for a private way")
+        self.assertContains(page, 'href="#deletion"')
+        self.assertContains(page, "LIMITED PASS")
         response = self.client.get(self.json_url)
         self.assertEqual(response.status_code, 200)
         label = response.json()
@@ -202,12 +205,17 @@ class PublishedLabelTests(LabFixture):
             self.assertEqual(label["comments"]["max_characters"], 100)
             self.assertEqual(label["comments"]["max_per_run"], 2)
             self.assertEqual(label["operator"]["contact"], "mailto:synthetic@example.edu")
+            page = self.client.get(self.page)
+            self.assertContains(page, "Send just that ID")
+            self.assertNotContains(page, "Ask the organizer")
             self.assertNotIn("requests_", json.dumps(label))
 
     def test_spanish_public_label_and_links_in_review_and_connect(self):
         with translation.override("es"):
             response = self.client.get(self.page, HTTP_ACCEPT_LANGUAGE="es")
             self.assertContains(response, "Etiqueta de datos")
+            self.assertContains(response, "Antes de compartir")
+            self.assertContains(response, "un canal privado")
         self.client.force_login(self.reader)
         self.assertContains(
             self.client.get(reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk])), self.page

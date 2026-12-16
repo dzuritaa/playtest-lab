@@ -61,6 +61,8 @@ playtest report <round-id> --json
 playtest round pause <round-id> --json
 ```
 
+If `round open` returns `operator_contact_required`, have the operator configure `PLAYTESTS_OPERATOR_CONTACT`, restart the server, and re-export the updated settings to a new file before retrying.
+
 These commands read `playtest.spec.json` by default; use `--manifest <path>` for another file. Export refuses to overwrite files. Import `configuration.json` into Unity and assign it to `PlaytestClient.Configuration`; instrument your own game following [the SDK guide](../packages/unity/README.md). Only player opt-in enables SDK capture. Opening a round never overrides the server-wide collection switch, a disabled project, retention readiness, or browser origin restrictions. `status` reports round-level acceptance and received runs; `doctor` continues to check public server readiness separately. A closed/revoked round cannot be reopened; create another round.
 
 Reports use the same bounded aggregation as the panel, hide expired records, disclose unavailable summaries, aggregation limits and partial coverage, and keep synthetic and human rounds separate. They show received observations, not inferred enjoyment or comprehension. The initial reports use fixed generic aggregations; this release does not introduce a formula language.

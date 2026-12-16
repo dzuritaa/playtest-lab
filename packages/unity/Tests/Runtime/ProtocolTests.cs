@@ -92,6 +92,36 @@ namespace PlaytestLab.Tests
             finally { UnityEngine.Object.DestroyImmediate(game); }
         }
 
+        [Test] public void DeletionIdSurvivesRestartWithoutRenewingConsentAndClearsOnStop()
+        {
+            var config = Configuration();
+            string json = TelemetryProtocol.ConfigurationJson(config);
+            var game = new GameObject("Deletion request test");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(json), Is.True);
+                Assert.That(client.GetDeletionId(), Is.Null);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.True);
+                string id = client.GetDeletionId();
+                Assert.That(TelemetryProtocol.IsId(id), Is.True);
+                UnityEngine.Object.DestroyImmediate(game);
+                game = new GameObject("Returning player");
+                client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(json), Is.True);
+                Assert.That(client.GetDeletionId(), Is.EqualTo(id));
+                Assert.That(client.HasConsent, Is.False);
+                Assert.That(client.PendingEvents, Is.Zero);
+                Assert.That(client.SetConsent(false), Is.True);
+                Assert.That(client.GetDeletionId(), Is.Null);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.GetDeletionId(), Is.Not.EqualTo(id));
+                Assert.That(client.SetConsent(false), Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
+        }
+
         [Test] public void ProtocolFixtureCanBeValidatedByTheServer()
         {
             var config = Configuration();

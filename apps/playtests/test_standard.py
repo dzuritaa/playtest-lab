@@ -58,7 +58,11 @@ class DefinitionTests(SimpleTestCase):
                 validate_definition(bad)
 
 
-@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, PUBLIC_BASE_URL="https://playtests.example.invalid")
+@override_settings(
+    PLAYTESTS_COLLECTION_ENABLED=True,
+    PUBLIC_BASE_URL="https://playtests.example.invalid",
+    PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
+)
 class StandardTests(LabFixture):
     def setUp(self):
         self.standard_build = PlaytestBuild.objects.create(

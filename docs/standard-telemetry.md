@@ -13,7 +13,7 @@ After installing the server with Docker Compose and creating its first operator:
 5. Download the public configuration. It binds the collection, round, build and definition; it contains no review or admin credential.
 6. Read the [public data label](data-label.md) linked from the connection page; the label freezes at first opening. After changing draft declarations, download configuration again. Players keep the code shown before consent and check their local export with `playtest verify-export export.json --label label.json --expect-sha256 "CODE_SHOWN_IN_GAME"`.
 7. Follow [the Unity package guide](../packages/unity/README.md), open the round, and enable uploads. The connection page identifies a disabled server-wide switch or missing browser origin allowlist entry.
-8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests.
+8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests. Set `PLAYTESTS_OPERATOR_CONTACT` before downloading that round’s settings and verify the published contact works.
 
 Operators configure collection. Assigned readers and reviewers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
 
@@ -37,7 +37,7 @@ All metrics use the existing bounded cohort selection and unavailable-summary ru
 
 For configuration from files, authenticated remote commands and LLM use, follow [the CLI and agent workflow](agent-workflow.md). It covers `init --manifest`, `schema`, `apply --dry-run`, collection controls, status, configuration export and reports.
 
-The distribution workflow builds native `playtest` executables with an embedded runtime for Linux, Windows and macOS. It must run and its artifacts must be downloaded before those binaries are available; this change does not publish a release by itself. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
+Download the matching `playtest` executable from [GitHub Releases](https://github.com/dzuritaa/playtest-lab/releases). Verify its SHA-256 against the release checksums. On Linux and macOS, run `chmod +x playtest` after saving it as `playtest`. On Windows, save it as `playtest.exe`. Run it from its folder with `./playtest --help` or `.\playtest.exe --help`. The Linux, Windows and macOS builds include the runtime. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
 
 ```sh
 playtest init --from configuration.json --dry-run

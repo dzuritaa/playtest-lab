@@ -520,7 +520,10 @@ def render_markdown(label):
             f"Detailed records: {label['retention']['detailed_records_months']} calendar months from first receipt, then scheduled purge. Design decisions remain. Backups are operator-managed. The server adds receipt time, expiry time and a derived run summary.",
             "",
             "## How to ask for deletion",
-            "Contact the operator with tester_id from your local export. The operator deletes round records and blocks further uploads. This is not a public self-service deletion endpoint.",
+            "Stopping sharing does not erase uploads. Save your tester_id from the game or your export before clearing local records.",
+            "Send only that ID privately to the operator and ask for deletion. Keep the full export on your device."
+            if label["operator"]["contact"]
+            else "Ask the organizer for a private way to reach the operator before sharing any ID.",
             "",
             "## What this label cannot tell you",
             "- This label covers data sent through Playtest Lab. It does not cover other code in the game.",

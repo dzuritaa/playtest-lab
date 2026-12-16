@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+All notable changes to Playtest Lab are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).
+
+## [0.10.0-beta.1] - 2026-12-15
+
+### Player controls and distribution
+
+- Human standard rounds require a public operator contact at first opening. Compose forwards the setting. Existing frozen labels keep their original data.
+- The English and Spanish label highlights how to stop sharing, check the local record and request deletion. Unity 0.1.1 lets players retrieve their ID without resuming collection.
+- The verifier marks unbound, empty and partial checks as LIMITED PASS in human output. JSON verdicts and exit codes retain their meaning. Empty or gapped histories no longer set `complete_record` to true.
+- The optional Awakening archive includes the version 7 schema. Spanish summaries include both new outcomes.
+
+### Standard telemetry
 
 - Scheduled standard rounds publish canonical JSON/EN–ES data labels; client configurations and Unity exports retain their SHA-256. Offline `label` and `verify-export` commands reuse ingestion validators, disclose omitted/unbound records and list limits. Comments freeze once a round opens. The synthetic demo includes bound PASS/FAIL exports and a public label page.
 
@@ -8,12 +21,6 @@
 - Add hash-only, expiring and revocable project credentials (migration `0010`) and shared panel/API configuration operations.
 - Ship standard telemetry independently; package reference games as optional archives and block missing historical adapters with a read-only preflight and startup check.
 - Add independent synthetic CLI/HTTP integration, package isolation and PostgreSQL apply-concurrency checks. External studio/LLM acceptance remains pending.
-
-All notable changes to Playtest Lab are documented in this file.
-
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).
-
-## [Unreleased]
 
 ### Breaking
 - Adapter registry entries must declare `api_version: 1`; game modules and templates moved to the installed `adapters_builtin` package, with unchanged wire IDs and schemas. Custom templates using game filters must use the `adapters_builtin__` namespace.

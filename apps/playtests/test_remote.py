@@ -146,6 +146,25 @@ class RemoteTests(RemoteFixture, TestCase):
         foreign_round = self.base + f"rounds/{uuid.uuid4()}/report/"
         self.assertEqual(self.client.get(foreign_round, **self.headers).status_code, 404)
 
+    @override_settings(PLAYTESTS_OPERATOR_CONTACT=None)
+    def test_human_round_needs_a_deletion_contact_before_first_open(self):
+        self.spec["round"]["is_test"] = False
+        self.assertEqual(self.apply().status_code, 200)
+        url = self.endpoint("open/collection")
+        denied = self.client.post(url, **self.headers)
+        self.assertEqual(denied.status_code, 422)
+        self.assertEqual(denied.json()["error"]["code"], "operator_contact_required")
+        self.assertIn("PLAYTESTS_OPERATOR_CONTACT", denied.json()["error"]["message"])
+        draft = PlaytestRound.objects.get()
+        self.assertTrue(draft.collection_paused)
+        self.assertIsNone(draft.opened_at)
+        self.assertIsNone(draft.label_canonical)
+        with override_settings(PLAYTESTS_OPERATOR_CONTACT="mailto:help@example.org"):
+            self.assertEqual(self.client.post(url, **self.headers).status_code, 200)
+        draft.refresh_from_db()
+        self.assertEqual(json.loads(bytes(draft.label_canonical))["operator"]["contact"], "mailto:help@example.org")
+        self.assertFalse(draft.collection_paused)
+
     def test_collection_controls_and_public_configuration(self):
         self.apply()
         config = self.client.get(self.endpoint("config"), **self.headers).json()["configuration"]

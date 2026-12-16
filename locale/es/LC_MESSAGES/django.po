@@ -2221,15 +2221,6 @@ msgstr ""
 msgid "How to ask for deletion"
 msgstr "Cómo solicitar la eliminación"
 
-msgid ""
-"Contact the operator with tester_id from your local export. The operator "
-"deletes round records and blocks further uploads. This is not a public self-"
-"service deletion endpoint."
-msgstr ""
-"Contacta al operador con el tester_id de tu exportación local. El operador "
-"elimina los registros de la ronda y bloquea nuevos envíos. No existe un "
-"endpoint público de eliminación por cuenta propia."
-
 msgid "What this label cannot tell you"
 msgstr "Qué no puede demostrar esta etiqueta"
 
@@ -2360,3 +2351,33 @@ msgstr ""
 "abrirla, los nombres, los ajustes del operador, el destino y la política de "
 "comentarios pueden cambiarla; descarga la configuración de nuevo después de "
 "hacer cambios."
+
+msgid "Before you share"
+msgstr "Antes de compartir"
+
+msgid "You can play without sharing. If you opt in, the game can record the actions below with a random ID for this round."
+msgstr "Puedes jugar sin compartir datos. Si aceptas, el juego puede registrar las acciones que se indican abajo con un ID aleatorio para esta ronda."
+
+msgid "Stopping clears local history in the Unity sample. Earlier uploads stay on the server until deletion or expiry."
+msgstr "En el ejemplo de Unity, dejar de compartir borra el historial local. Los datos enviados permanecen en el servidor hasta que se eliminen o caduquen."
+
+msgid "Technical details of each recording"
+msgstr "Detalles técnicos de cada registro"
+
+msgid "Round identifiers and upload window"
+msgstr "Identificadores de la ronda y plazo de envío"
+
+msgid "Save your tester_id from the game or a local export before clearing your records. Keep the ID private."
+msgstr "Guarda tu tester_id desde el juego o una exportación local antes de borrar tus registros. Mantén ese ID en privado."
+
+msgid "Send just that ID to the operator and ask them to delete your uploads. Keep the full export on your device."
+msgstr "Envíale solo ese ID al operador y pídele que elimine tus datos. Conserva la exportación completa en tu dispositivo."
+
+msgid "This label has no contact. Ask the organizer for a private way to reach the operator before sharing any ID."
+msgstr "Esta etiqueta no incluye un contacto. Pide al organizador un canal privado para comunicarte con el operador antes de compartir tu ID."
+
+msgid "PASS means the checked data matches this label. LIMITED PASS flags missing history, no events or a missing label hash. For FAIL, check the round and ask the operator about any unexpected data."
+msgstr "PASS indica que los datos revisados coinciden con la etiqueta. LIMITED PASS indica que falta historial, que no hay eventos o que falta la huella de la etiqueta. Si aparece FAIL, revisa la ronda y consulta al operador sobre cualquier dato inesperado."
+
+msgid "Set PLAYTESTS_OPERATOR_CONTACT to a public HTTPS or mailto URL for deletion requests before opening this round. Then download the updated client configuration."
+msgstr "Antes de abrir esta ronda, configura PLAYTESTS_OPERATOR_CONTACT con una dirección pública HTTPS o mailto para las solicitudes de eliminación. Luego descarga la configuración actualizada del cliente."

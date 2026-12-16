@@ -337,7 +337,15 @@ class PlaytestRound(ValidatedConfiguration):
 
             from .configuration import round_label
 
-            self.label_canonical = canonical_bytes(round_label(self))
+            label = round_label(self)
+            if not self.is_test and not label["operator"]["contact"]:
+                raise ValidationError(
+                    _(
+                        "Set PLAYTESTS_OPERATOR_CONTACT to a public HTTPS or mailto URL for deletion requests before opening this round. Then download the updated client configuration."
+                    ),
+                    code="operator_contact_required",
+                )
+            self.label_canonical = canonical_bytes(label)
             self.label_sha256 = hashlib.sha256(self.label_canonical).hexdigest()
             if kwargs.get("update_fields") is not None:
                 kwargs["update_fields"] = set(kwargs["update_fields"]) | {"label_canonical", "label_sha256"}

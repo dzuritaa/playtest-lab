@@ -48,7 +48,7 @@ The tutorial sample shows this text before anything is sent (quoted from [the so
 >
 > After sharing: **[Stop sharing and clear local records]** · **[Export my local record]**
 
-The Unity consent screen was **not rendered or captured** for this walkthrough. The [Unity package guide](../packages/unity/README.md) and [tutorial source](../packages/unity/Samples~/Tutorial/TutorialPlaytest.cs) show the actual explanation, “Share this playtest,” “Play without sharing,” stop-and-clear, and local export controls. Integrators must adapt the explanation to their game. Stopping the client clears its queue and local records; it does not delete data already on the server or files exported separately.
+The Unity consent screen was **not rendered or captured** for this walkthrough. The [Unity package guide](../packages/unity/README.md) and [tutorial source](../packages/unity/Samples~/Tutorial/TutorialPlaytest.cs) show the actual explanation, “Share this playtest,” “Play without sharing,” stop-and-clear, and local export controls. Integrators must adapt the explanation to their game. The sample offers a private deletion ID before declining on return and after stopping. Stopping the client clears its queue and local records; it does not delete data already on the server or files exported separately.
 
 ## 3. Read observations with their limits
 

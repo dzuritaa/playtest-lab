@@ -3,7 +3,7 @@
 [![CI](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/dzuritaa/playtest-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Status: Development (0.10.0.dev0)** — MIT-licensed telemetry and private review for indie playtests. Includes a standard configurable adapter, an initial Unity 6 desktop SDK and developer CLI. Extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg), with reference integrations in *The Awakening of Cthulhu* and *Lane Heroes*. Independent studio pilots remain to be completed.
+> **Status: Pre-release (v0.10.0-beta.1)** — MIT-licensed telemetry and private review for indie playtests. Includes a standard configurable adapter, an initial Unity 6 desktop SDK and developer CLI. Extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg), with reference integrations in *The Awakening of Cthulhu* and *Lane Heroes*. Independent studio pilots remain to be completed.
 
 **Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using C# and public JSON settings. Standard integrations need no Python code or Django templates.
 
@@ -20,6 +20,18 @@ All screenshots use **synthetic Signal Garden data**, not human playtests or an 
 Each round publishes a [data label](docs/data-label.md) players can check their export against (scheduled `standard-1` rounds). See the [synthetic label screenshot](docs/walkthrough/11-data-label.png), including its limits.
 
 The [visual walkthrough](docs/walkthrough.md) covers setup, the player consent text, cohort summary, retention status and purge audit, with reproduction commands.
+
+## Check a record without installing a server
+
+[Download the verifier](docs/standard-telemetry.md#developer-cli) or run this from the checkout with `uv`. The first run downloads a Python dependency.
+
+```sh
+uv run --script contracts/playtests/verify_export.py --label contracts/playtests/label-1/label.json contracts/playtests/label-1/export-pass.json
+```
+
+Try `export-unbound.json` or `export-undeclared-event.json` in the same folder. These synthetic files show a limited check and a mismatch. The verifier checks the supplied record offline. It cannot prove what the host deleted or what other game code sent.
+
+[Propose a change or object to a field](https://github.com/dzuritaa/playtest-lab/issues/new?template=proposal_or_objection.yml) with a fictional example. Keep player IDs, exports and deletion requests private.
 
 ## Try it in one command
 
@@ -54,9 +66,9 @@ docker compose -f docker-compose.demo.yml down -v
 
 ## Start a Unity playtest
 
-Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
+Create a game and configure checkpoints/events in the web panel, download the client settings, then connect the [Unity package and playable tutorial example](packages/unity/README.md). For human rounds, set `PLAYTESTS_OPERATOR_CONTACT` to a monitored public HTTPS or mailto URL before exporting settings. Every round starts paused; use a separate synthetic round to check the integration before collecting human playtests.
 
-The developer CLI supports versioned manifests, authenticated apply/dry-run, round controls, public configuration export and aggregate reports, with JSON output for CI and agents. See [the CLI and agent workflow](docs/agent-workflow.md). Existing `init`, `validate` and `doctor` commands remain available. The distribution workflow builds native executables with an embedded runtime; those artifacts become available after the workflow runs. Server installation uses Docker Compose. See [the complete setup, CLI and pilot guide](docs/standard-telemetry.md).
+The developer CLI supports versioned manifests, authenticated apply/dry-run, round controls, public configuration export and aggregate reports, with JSON output for CI and agents. See [the CLI and agent workflow](docs/agent-workflow.md). Existing `init`, `validate` and `doctor` commands remain available. Get the [native CLI with bundled runtime](https://github.com/dzuritaa/playtest-lab/releases) for Linux, macOS or Windows. Server installation uses Docker Compose. See [the complete setup, CLI and pilot guide](docs/standard-telemetry.md).
 
 ## Core Design Principles
 

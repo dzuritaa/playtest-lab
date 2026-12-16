@@ -61,13 +61,16 @@ def endpoint(scope, methods):
                     exc.code, 409 if exc.code.endswith("conflict") else 422, path=exc.path, message=exc.message
                 )
             except ValidationError as exc:
-                fields = getattr(exc, "message_dict", {})
-                response = failure(
-                    "configuration_invalid",
-                    422,
-                    path="/" + next(iter(fields), ""),
-                    message="Check field bounds, round dates and immutable configuration.",
-                )
+                if getattr(exc, "code", None) == "operator_contact_required":
+                    response = failure("operator_contact_required", 422, message=exc.messages[0])
+                else:
+                    fields = getattr(exc, "message_dict", {})
+                    response = failure(
+                        "configuration_invalid",
+                        422,
+                        path="/" + next(iter(fields), ""),
+                        message="Check field bounds, round dates and immutable configuration.",
+                    )
             except DatabaseError:
                 response = failure("storage_unavailable", 503)
                 response["Retry-After"] = "1"

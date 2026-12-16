@@ -6,7 +6,7 @@ This first package targets **Unity 6 desktop builds**. WebGL persistence and mob
 
 ## Install and connect
 
-1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. After a release is available, a Git dependency can point at `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#<tag>`.
+1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. For the beta, the Git dependency is `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#v0.10.0-beta.1`.
 2. In the server panel, create a game, configure a standard build and create a **synthetic test round**. Keep the default `intro`, `movement`, `finish` checkpoints for the example.
 3. Download the client configuration. Import the JSON into your Unity project's Assets directory as a TextAsset.
 4. Import the **Tutorial playtest** sample from Package Manager and open `TutorialPlaytest.unity`. Select its tutorial GameObject and assign the JSON to the client's **Configuration** field. To use the script in another scene, add `TutorialPlaytest` to a GameObject; its required `PlaytestClient` component is added automatically.
@@ -47,6 +47,12 @@ Validate an export without uploading it:
 ```sh
 playtest validate local-export.json --json
 ```
+
+## Requesting server deletion
+
+Stopping sharing clears the queue and local history. An operator handles earlier uploads. The tutorial lets players reveal the previous ID before declining, or after stopping until they dismiss it or close the sample. Send only the `tester_id` privately to the operator listed on the label. Never post it in an issue or send the full export.
+
+For a custom UI, call `client.GetDeletionId()` before `SetConsent(false)`. It returns the same ID as the export or null if unavailable. On explicit player request it can read an existing local record after restart without enabling uploads. Keep the ID hidden until requested, offer a way to dismiss it, and never log or persist a second copy. After clearing the journal, the SDK cannot recover the ID. A player can still use an earlier export.
 
 ## Tests
 

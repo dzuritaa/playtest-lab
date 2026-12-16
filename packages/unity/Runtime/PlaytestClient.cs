@@ -52,6 +52,21 @@ namespace PlaytestLab
             catch (Exception) { config = null; LastError = "Invalid Playtest Lab configuration. Validate it with the CLI."; return false; }
         }
 
+        /// <summary>Use only on player request. Pass the result privately to the operator, never to logs.</summary>
+        public string GetDeletionId()
+        {
+            if (HasConsent) return journal.tester_id;
+            // A returning player can request deletion before deciding whether to share again.
+            if (config == null || owner != this || !enabled || !File.Exists(storage)) return null;
+            try
+            {
+                AcquireLock();
+                return File.Exists(storage) ? LoadJournal().tester_id : null;
+            }
+            catch (Exception) { LastError = "Cannot read the previous deletion ID. Check local storage or a saved export."; return null; }
+            finally { ReleaseLock(); }
+        }
+
         /// <summary>False also aborts in-flight uploads and clears all local records for this round.</summary>
         public bool SetConsent(bool accepted)
         {
