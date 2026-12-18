@@ -2419,3 +2419,68 @@ msgstr "Los envíos están en pausa mientras el operador restablece la purga de 
 
 msgid "Web build origin is allowed"
 msgstr "El origen de la build web está permitido"
+
+msgid "Ask a maintainer or operator to complete this step."
+msgstr "Pide a un responsable del proyecto o a un operador que complete este paso."
+
+msgid "Ask a maintainer or operator to configure builds and rounds for this game."
+msgstr "Pide a un responsable del proyecto o a un operador que configure las builds y rondas de este juego."
+
+msgid "Ask the operator to open a round for human playtesters"
+msgstr "Pedir al operador que abra una ronda con jugadores humanos"
+
+msgid "Choose another build or configure a round for this build."
+msgstr "Elige otra build o configura una ronda para esta build."
+
+msgid "Configure a build with checkpoints"
+msgstr "Configurar una build con puntos de control"
+
+msgid "Create a synthetic test round"
+msgstr "Crear una ronda de prueba sintética"
+
+msgid "Download the configuration and connect the Unity sample"
+msgstr "Descargar la configuración y conectar el ejemplo de Unity"
+
+msgid "Download the round's JSON configuration from the connection page, import the Unity package, and assign the file to the client component."
+msgstr "Descarga la configuración JSON de la ronda desde la página de conexión, importa el paquete de Unity y asigna el archivo al componente cliente."
+
+msgid "First playtest guide"
+msgstr "Guía para tu primer playtest"
+
+#, python-format
+msgid "First playtest guide (%(done)s of %(total)s completed)"
+msgstr "Guía para tu primer playtest (%(done)s de %(total)s completados)"
+
+msgid "Follow these steps in order to test telemetry with your game before inviting players."
+msgstr "Sigue estos pasos en orden para probar la telemetría con tu juego antes de invitar a jugadores."
+
+msgid "Name the build and list the checkpoints you want to measure in your game."
+msgstr "Pon nombre a la build y lista los puntos de control que quieres medir en tu juego."
+
+msgid "Next step"
+msgstr "Siguiente paso"
+
+msgid "Open connection and configuration"
+msgstr "Abrir conexión y configuración"
+
+msgid "Open the round, play, and see the first run"
+msgstr "Abrir la ronda, jugar y ver la primera partida"
+
+msgid "Open the synthetic round on the connection page, play the Unity sample, accept collection, and confirm the first run arrives."
+msgstr "Abre la ronda sintética en la página de conexión, juega el ejemplo de Unity, acepta la captura y confirma que llegue la primera partida."
+
+msgid "Pending"
+msgstr "Pendiente"
+
+msgid "Steps for your first playtest"
+msgstr "Pasos para tu primer playtest"
+
+#, python-format
+msgid "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
+msgstr "Cuando tu prueba sintética funcione, crea una ronda con jugadores humanos. %(operator)s la revisa y la abre."
+
+msgid "Write your design question and pick a duration. New rounds default to synthetic tests so you can check the setup first."
+msgstr "Escribe tu pregunta de diseño y elige una duración. Las rondas nuevas se crean como pruebas sintéticas por defecto para verificar primero la configuración."
+
+msgid "You need a maintainer account for a project to configure a game."
+msgstr "Necesitas una cuenta de responsable del proyecto para configurar un juego."

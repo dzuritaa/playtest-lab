@@ -2,7 +2,7 @@
 
 from django.shortcuts import get_object_or_404
 
-from .models import PlaytestProject, PlaytestRound
+from .models import PlaytestProject, PlaytestRound, PlaytestRun
 
 
 def project_for(user, pk):
@@ -15,3 +15,7 @@ def project_for(user, pk):
 
 def lab_rounds(lab):
     return PlaytestRound.objects.filter(build__project=lab).select_related("build__project")
+
+
+def lab_runs(user, lab):
+    return PlaytestRun.objects.visible_to(user).filter(project=lab)

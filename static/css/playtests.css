@@ -128,3 +128,19 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .lab-label { overflow-wrap: anywhere; }
 
 .lab-label > section { margin-top: 28px; }
+
+.lab-guide { margin-bottom: 24px; }
+.lab-guide > summary { cursor: pointer; font: 600 20px/1.4 var(--head); }
+.lab-guide > h2 { margin-top: 16px; }
+section.lab-guide > h2 { margin-top: 0; }
+.lab-guide-steps { gap: 16px; margin: 20px 0 0; }
+.lab-guide-step { padding: 16px 20px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.lab-guide-step--current { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.lab-guide-step--done { background: var(--white); }
+.lab-guide-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.lab-guide-step-head h3 { margin: 0; font-size: 18px; }
+.lab-guide-step p { margin: 0 0 12px; }
+.lab-guide-step p:last-child { margin-bottom: 0; }
+.lab-guide-status { font-size: 13px; font-weight: 700; color: var(--ink-60); }
+.lab-guide-status--current { color: var(--accent); }
+.lab-guide-status--done { color: var(--ink); }

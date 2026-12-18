@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if can_configure %}<p>{% translate "Follow these steps in order to test telemetry with your game before inviting players." %}</p>{% else %}<p>{% translate "Ask a maintainer or operator to configure builds and rounds for this game." %}</p>{% endif %}
+<ol class="lab-setup-steps lab-guide-steps">
+{% for step in guide.steps %}
+<li class="lab-guide-step lab-guide-step--{{ step.status }}"{% if step.status == "current" %} aria-current="step"{% endif %}>
+  <div class="lab-guide-step-head"><h3>{{ step.title }}</h3><span class="lab-guide-status lab-guide-status--{{ step.status }}">{{ step.status_label }}</span></div>
+  <p>{{ step.description }}</p>
+  {% if step.action_url %}<a class="btn btn--primary" href="{{ step.action_url }}">{{ step.action_label }}</a>{% elif step.link_url %}<p><a href="{{ step.link_url }}">{{ step.link_label }}</a></p>{% elif step.needs_maintainer %}<p class="lab-muted">{% translate "Ask a maintainer or operator to complete this step." %}</p>{% endif %}
+</li>
+{% endfor %}
+</ol>

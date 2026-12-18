@@ -556,3 +556,148 @@ class MaintainerRoleTests(ProjectFixture):
         self.client.force_login(self.maintainer)
         self.assertEqual(self.client.post(url, self.build_data("revoked")).status_code, 404)
         self.assertFalse(PlaytestBuild.objects.filter(source_revision__in=["denied", "revoked"]).exists())
+
+
+@override_settings(
+    PLAYTESTS_COLLECTION_ENABLED=True,
+    PUBLIC_BASE_URL="https://playtests.example.invalid",
+    PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
+)
+class GuidedFirstProjectTests(ProjectFixture):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.maintainer = get_user_model().objects.create_user("guide-maintainer", "guide@example.invalid")
+        cls.lab.memberships.create(user=cls.maintainer, role="maintainer")
+
+    def project_url(self):
+        return reverse("playtests:review_project", args=[self.lab.pk])
+
+    def test_empty_project_shows_expanded_guide_with_one_primary_action_and_hides_build_filter(self):
+        self.client.force_login(self.maintainer)
+        response = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<section class="lab-card lab-guide"')
+        self.assertNotContains(response, '<details class="lab-card lab-guide"')
+        self.assertNotContains(response, 'id="lab-build"')
+        self.assertNotContains(response, "No rounds for this selection")
+        self.assertContains(response, 'aria-current="step"')
+        self.assertContains(response, reverse("playtests:new_build", args=[self.lab.pk]))
+        self.assertEqual(response.content.decode().count("btn--primary"), 1)
+        steps = response.context["guide"]["steps"]
+        self.assertEqual([step["status"] for step in steps], ["current", "pending", "pending", "pending", "pending"])
+
+        es = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="es")
+        self.assertContains(es, "Guía para tu primer playtest")
+        self.assertContains(es, "Siguiente paso")
+
+    def test_reader_and_reviewer_see_read_only_guide_without_buttons(self):
+        for user in (self.reader, self.reviewer):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "First playtest guide")
+                self.assertContains(response, "Ask a maintainer or operator")
+                self.assertNotContains(response, "btn--primary")
+                self.assertNotContains(response, reverse("playtests:new_build", args=[self.lab.pk]))
+
+        build = PlaytestBuild.objects.create(
+            project=self.lab,
+            label="Read-only check",
+            source_revision="ro-1",
+            adapter="standard-1",
+            ruleset="standard-1",
+            telemetry_definition=deepcopy(DEFAULT_DEFINITION),
+        )
+        round_ = build.rounds.create(
+            label="Synth",
+            question="Does it connect?",
+            closes_at=timezone.now() + timedelta(days=2),
+            is_test=True,
+        )
+        self.client.force_login(self.reader)
+        after_round = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_round, "Ask a maintainer or operator")
+        self.assertNotContains(after_round, reverse("playtests:connect", args=[self.lab.pk, round_.pk]))
+
+    def test_guide_marks_completed_steps_and_collapses_once_a_round_exists(self):
+        self.client.force_login(self.maintainer)
+        build = PlaytestBuild.objects.create(
+            project=self.lab,
+            label="First build",
+            source_revision="guide-1",
+            adapter="standard-1",
+            ruleset="standard-1",
+            telemetry_definition=deepcopy(DEFAULT_DEFINITION),
+        )
+        after_build = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_build, '<section class="lab-card lab-guide"')
+        self.assertContains(after_build, 'id="lab-build"')
+        self.assertContains(after_build, reverse("playtests:new_round", args=[self.lab.pk, build.pk]))
+        self.assertEqual(after_build.content.decode().count("btn--primary"), 1)
+        self.assertEqual(
+            [step["status"] for step in after_build.context["guide"]["steps"]],
+            ["done", "current", "pending", "pending", "pending"],
+        )
+
+        round_ = build.rounds.create(
+            label="Synthetic check",
+            question="Where do players pause?",
+            closes_at=timezone.now() + timedelta(days=2),
+            is_test=True,
+        )
+        after_round = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_round, '<details class="lab-card lab-guide">')
+        self.assertNotContains(after_round, '<section class="lab-card lab-guide"')
+        self.assertContains(after_round, "First playtest guide (2 of 5 completed)")
+        self.assertContains(after_round, reverse("playtests:connect", args=[self.lab.pk, round_.pk]))
+        self.assertEqual(
+            [step["status"] for step in after_round.context["guide"]["steps"]],
+            ["done", "done", "current", "pending", "pending"],
+        )
+
+        tester = PlaytestTester.objects.create(round=round_, client_id=uuid.uuid4())
+        PlaytestRun.objects.create(
+            project=self.lab,
+            round=round_,
+            tester=tester,
+            client_id=uuid.uuid4(),
+            coverage="from_start",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        after_run = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_run, '<details class="lab-card lab-guide">')
+        self.assertContains(after_run, "First playtest guide (4 of 5 completed)")
+        self.assertEqual(
+            [step["status"] for step in after_run.context["guide"]["steps"]],
+            ["done", "done", "done", "done", "current"],
+        )
+        self.assertContains(after_run, "Create a round for human playtesters")
+
+        human_round = build.rounds.create(
+            label="Human playtest",
+            question="Is the tutorial clear?",
+            closes_at=timezone.now() + timedelta(days=2),
+            is_test=False,
+        )
+        human_round.open()
+        after_human = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_human, "First playtest guide (5 of 5 completed)")
+        self.assertEqual(
+            [step["status"] for step in after_human.context["guide"]["steps"]],
+            ["done", "done", "done", "done", "done"],
+        )
+
+    def test_index_empty_state_mentions_operator_and_maintainer_account(self):
+        self.client.force_login(self.stranger)
+        en = self.client.get(reverse("playtests:index"), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(en.status_code, 200)
+        self.assertContains(en, "You have no assigned games")
+        self.assertContains(
+            en, "can grant you access to a project. Belonging to a studio does not grant access to the Lab."
+        )
+        self.assertContains(en, "You need a maintainer account for a project to configure a game.")
+
+        es = self.client.get(reverse("playtests:index"), HTTP_ACCEPT_LANGUAGE="es")
+        self.assertContains(es, "Necesitas una cuenta de responsable del proyecto para configurar un juego.")
