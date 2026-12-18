@@ -9,10 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Project `maintainer` role (migration `playtests.0012`). Maintainers review their project and create standard builds and rounds, open synthetic rounds and pause collection for that project only, so a team or student can run its own playtests on a shared server without operator rights. Opening or resuming human rounds, games, memberships, admin, diagnostics and purges remain operator-only. Panel collection changes are logged with the user ID. Before reversing `0012`, change or deactivate maintainer memberships.
+- Operator cohort provisioning command (`manage.py playtest_cohort`) reading a JSON or CSV team roster, atomically creating or reusing studios, games, non-staff accounts, and `PlaytestMembership` rows (`maintainer`/`reviewer`/`reader`), supporting `--dry-run`, and writing generated one-time passwords once to a new mode-`0600` file (never to stdout or logs).
+- Shared-instance deployment and cohort onboarding guide in `docs/operations.md` (PaaS web + maintenance layout, managed PostgreSQL, `/healthz/` vs `/readyz/`, lowered per-project limits, edge TLS/rate-limit proxy, and operator-handled player deletion requests).
 
 ### Changed
 
 - The README starts with three paths: try the demo, connect a Unity game to an existing server, or host the server. Development commands moved to CONTRIBUTING.md and release upgrade notes to docs/versioning.md.
+- `config/gunicorn.conf.py` now defaults its bind address to `0.0.0.0:$PORT` when `PORT` is set, keeping `GUNICORN_BIND` as the explicit override and `0.0.0.0:8000` as the fallback.
 - New standard rounds default to synthetic tests with free-text comment storage off in the panel and CLI. Human playtests and comment storage are separate choices. Existing rounds, imports and reference adapters keep their settings.
 - The first game can use its title as the studio name. Custom event properties and web origins are now in expandable sections that work without JavaScript.
 - The CLI explains known remote failures and suggests a next step without printing server messages. JSON diagnostics and exit codes retain their format and meaning.
