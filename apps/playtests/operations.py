@@ -69,8 +69,9 @@ def retention_problems(now=None, max_age=None):
     max_age = settings.MAINTENANCE_MAX_AGE_MINUTES if max_age is None else max_age
     if not max_age:
         return []
-    has_data = PlaytestRun.objects.exists() or PlaytestTester.objects.exists()
-    if not settings.PLAYTESTS_COLLECTION_ENABLED and not has_data:
+    if not settings.PLAYTESTS_COLLECTION_ENABLED and not (
+        PlaytestRun.objects.exists() or PlaytestTester.objects.exists()
+    ):
         return []
     cutoff = now - timedelta(minutes=max_age)
     beat = MaintenanceHeartbeat.objects.filter(name="purge_playtests").first()

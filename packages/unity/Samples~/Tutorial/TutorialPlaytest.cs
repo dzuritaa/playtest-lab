@@ -21,6 +21,7 @@ namespace PlaytestLab.Samples
             GUILayout.BeginArea(new Rect(24, 24, Mathf.Min(600, Screen.width - 48), Screen.height - 48), GUI.skin.box);
             scroll = GUILayout.BeginScrollView(scroll);
             GUILayout.Label("Tutorial playtest");
+            if (client.ConfigurationWarning != null) GUILayout.Label(client.ConfigurationWarning, wrapped);
             if (!decided)
             {
                 GUILayout.Label("Optional telemetry: this example records tutorial checkpoints and an explicit ending, with random IDs for this round. No player name, account, email or device ID is requested. You can play without sharing, stop collection and clear local records, or export your record.", wrapped);

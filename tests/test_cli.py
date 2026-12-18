@@ -83,6 +83,7 @@ class CliTests(unittest.TestCase):
 
     def test_configuration_rejects_credentials_unknown_fields_and_insecure_remote_urls(self):
         for change in (
+            {"label_status": "unknown"},
             {"token": "secret"},
             {"server_url": "http://example.invalid"},
             {"server_url": "https://user:password@example.invalid"},
@@ -91,6 +92,54 @@ class CliTests(unittest.TestCase):
             status, out, err = self.call("doctor", "--config", self.source)
             self.assertEqual(status, 1)
             self.assertNotIn("password", err)
+
+    def test_label_status_notices_for_draft_final_and_legacy_configs(self):
+        def call_human(*args):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                result = main(list(map(str, args)))
+            return result, out.getvalue(), err.getvalue()
+
+        for label_status, expected_stderr in (
+            (None, ""),
+            ("draft", "DRAFT:"),
+            ("final", "FINAL: the data label is frozen."),
+        ):
+            with self.subTest(label_status=label_status):
+                cfg = deepcopy(self.config)
+                if label_status is not None:
+                    cfg["label_status"] = label_status
+                source = self.folder / f"config-{label_status or 'legacy'}.json"
+                source.write_text(json.dumps(cfg))
+                dest = self.folder / f"out-{label_status or 'legacy'}.json"
+                status, out, err = self.call("init", "--from", source, "--output", dest, "--dry-run")
+                self.assertEqual((status, err), (0, ""))
+                payload = json.loads(out)
+                if label_status is None:
+                    self.assertNotIn("label_status", payload)
+                    self.assertNotIn("warning", payload)
+                else:
+                    self.assertEqual(payload["label_status"], label_status)
+                    self.assertEqual("warning" in payload, label_status == "draft")
+                status, _, human_err = call_human("init", "--from", source, "--output", dest, "--dry-run")
+                self.assertEqual(status, 0)
+                if expected_stderr:
+                    self.assertIn(expected_stderr, human_err)
+                else:
+                    self.assertEqual(human_err, "")
+                with patch("playtest_lab.cli.build_opener") as opener:
+                    opener.return_value.open.return_value.__enter__.return_value.read.return_value = b'{"status":"ok"}'
+                    status, out, err = self.call("doctor", "--config", source)
+                    self.assertEqual((status, err), (0, ""))
+                    doctor = json.loads(out)
+                    self.assertEqual(doctor.get("label_status"), label_status)
+                    self.assertEqual("warning" in doctor, label_status == "draft")
+                    status, _, human_err = call_human("doctor", "--config", source)
+                    self.assertEqual(status, 0)
+                    if expected_stderr:
+                        self.assertIn(expected_stderr, human_err)
+                    else:
+                        self.assertEqual(human_err, "")
 
     def test_help_and_usage_exit_codes(self):
         with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as result:

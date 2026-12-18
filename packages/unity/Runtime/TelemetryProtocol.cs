@@ -23,7 +23,7 @@ namespace PlaytestLab
     [Serializable] public sealed class TelemetryConfiguration
     {
         public int format_version;
-        public string server_url, adapter, build_id, round_id, collection_id, closes_at, label_sha256;
+        public string server_url, adapter, build_id, round_id, collection_id, closes_at, label_sha256, label_status;
         public bool is_test;
         public TelemetryDefinition definition;
     }
@@ -74,6 +74,8 @@ namespace PlaytestLab
                 throw new ArgumentException("Invalid Playtest Lab configuration.");
             if (!string.IsNullOrEmpty(config.label_sha256) && !Regex.IsMatch(config.label_sha256, @"\A[0-9a-f]{64}\z"))
                 throw new ArgumentException("Label hash must be 64 lowercase hexadecimal characters.");
+            if (!string.IsNullOrEmpty(config.label_status) && config.label_status != "draft" && config.label_status != "final")
+                throw new ArgumentException("Invalid data label status.");
             var uri = new Uri(config.server_url, UriKind.Absolute);
             bool local = uri.Host == "localhost" || uri.Host == "127.0.0.1" || uri.Host == "[::1]";
             if (uri.UserInfo != "" || uri.Query != "" || uri.Fragment != "" || uri.AbsolutePath != "/"
@@ -166,6 +168,7 @@ namespace PlaytestLab
             return "{\"format_version\":1,\"server_url\":" + Quote(config.server_url) + ",\"adapter\":\"standard-1\",\"build_id\":" + Quote(config.build_id)
                 + ",\"round_id\":" + Quote(config.round_id) + ",\"collection_id\":" + Quote(config.collection_id) + ",\"closes_at\":" + Quote(config.closes_at)
                 + (string.IsNullOrEmpty(config.label_sha256) ? "" : ",\"label_sha256\":" + Quote(config.label_sha256))
+                + (string.IsNullOrEmpty(config.label_status) ? "" : ",\"label_status\":" + Quote(config.label_status))
                 + ",\"is_test\":" + (config.is_test ? "true" : "false") + ",\"definition\":{\"version\":1,\"checkpoints\":[" + string.Join(",", checkpoints)
                 + "],\"events\":[" + string.Join(",", events) + "]}}";
         }

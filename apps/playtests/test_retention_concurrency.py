@@ -42,6 +42,8 @@ class RetentionConcurrencyTests(TransactionTestCase):
         )
         with patch("apps.playtests.ingestion.timezone.now", return_value=past):
             receipt = receive_batch(body).receipt
+        # Expired but still inside the maintenance grace window during the race.
+        PlaytestRun.objects.update(expires_at=timezone.now() - timedelta(hours=1))
         return receipt.run
 
     def race(self, functions):

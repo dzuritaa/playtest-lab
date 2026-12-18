@@ -90,6 +90,7 @@ def round_label(round_):
 def client_configuration(round_):
     label = round_label(round_)
     config = label_configuration(label)
+    config["label_status"] = round_.label_status
     config["label_sha256"] = round_.label_sha256 or label_sha256(label)
     return config
 

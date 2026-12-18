@@ -741,9 +741,10 @@ class PostgresWebTimeoutTests(TransactionTestCase):
 
         from apps.playtests.models import PlaytestProject, PlaytestRound
         from apps.playtests.test_ingestion import FIXTURES
-        from apps.playtests.tests import create_build
+        from apps.playtests.tests import create_build, healthy_purge
         from apps.registry.models import Project, Studio
 
+        healthy_purge()
         studio = Studio.objects.create(name="Timeout Studio", slug="timeout-studio")
         project = Project.objects.create(studio=studio, title="Timeout Game", slug="timeout-game")
         lab = PlaytestProject.objects.create(project=project, is_enabled=True)

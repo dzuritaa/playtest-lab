@@ -363,6 +363,10 @@ class PlaytestRound(ValidatedConfiguration):
         return "open"
 
     @property
+    def label_status(self):
+        return "final" if self.label_canonical is not None else "draft"
+
+    @property
     def upload_deadline(self):
         end = self.closed_at or self.closes_at
         return end + timedelta(days=self.LATE_UPLOAD_DAYS) if self.opened_at and end else None

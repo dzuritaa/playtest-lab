@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The CLI explains known remote failures and suggests a next step without printing server messages. JSON diagnostics and exit codes retain their format and meaning.
 - CI runs standard telemetry and public label tests without reference adapters as well as in the full test matrix.
 
+### Data safety
+
+- Batch ingestion now refuses new uploads with `503 collection_paused` and `Retry-After: 120` whenever shared retention readiness (`operations.retention_problems`, cached for 5 seconds and cleared on purge) reports a stale, failed, or overdue purge. Fresh installations with collection disabled and no stored data remain unblocked; uploads resume automatically once a purge pass succeeds. The connection page shows an accessible operator alert while retention maintenance blocks uploads.
+- Client configurations now include an optional `label_status` (`"draft"` before first opening, `"final"` once the data label is frozen) and download as `playtest-<status>-<round>.json`. The connection page and CLI (`config export`, `init --from`, `doctor`) surface DRAFT/FINAL notices, and the Unity client logs and exposes `ConfigurationWarning` (shown in the Tutorial sample) when a non-synthetic round uses a draft configuration. Older configurations without `label_status` remain valid, older SDKs ignore the new field, and wire batches are unchanged.
+
 ## [0.10.0-beta.1] - 2026-12-15
 
 ### Player controls and distribution

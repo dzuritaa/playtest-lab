@@ -95,6 +95,7 @@ def seed(folder, *, operator_password):
             event["clock"]["elapsed_ms"] = event["clock"]["simulation_ms"] = index * 1000
         return data
 
+    call_command("purge_playtests", apply=True, stdout=io.StringIO())
     client = Client(HTTP_HOST="127.0.0.1")
     first = batch("complete")
     rejected = client.post("/api/playtests/v1/batches/", json.dumps(first), content_type="application/json")
@@ -131,7 +132,6 @@ def seed(folder, *, operator_password):
     )
     response = client.post("/api/playtests/v1/batches/", json.dumps(erased), content_type="application/json")
     assert response.status_code == 410 and response.json() == {"error": "tester_erased"}, response.content
-    call_command("purge_playtests", apply=True, stdout=io.StringIO())
     assert PlaytestRun.objects.count() == 3 and PlaytestErasure.objects.count() == 1
     assert not PlaytestRound.objects.filter(is_test=False).exists()
     assert PlaytestRun.objects.filter(coverage="partial").exists()

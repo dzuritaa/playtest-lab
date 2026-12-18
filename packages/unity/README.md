@@ -8,9 +8,9 @@ This first package targets **Unity 6 desktop builds**. WebGL persistence and mob
 
 1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. For the beta, the Git dependency is `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#v0.10.0-beta.1`.
 2. In the server panel, create a game, configure a standard build and keep the default **synthetic test round** with comment storage off. The example uses the `intro`, `movement`, `finish` checkpoints.
-3. Download the client configuration. Import the JSON into your Unity project's Assets directory as a TextAsset.
+3. Download the client configuration (`playtest-draft-<round>.json` before opening, or `playtest-final-<round>.json` once opened). Import the JSON into your Unity project's Assets directory as a TextAsset.
 4. Import the **Tutorial playtest** sample from Package Manager and open `TutorialPlaytest.unity`. Select its tutorial GameObject and assign the JSON to the client's **Configuration** field. To use the script in another scene, add `TutorialPlaytest` to a GameObject; its required `PlaytestClient` component is added automatically.
-5. Open the round and enable uploads in the panel. Server-wide collection must also be enabled by the operator.
+5. Open the round and enable uploads in the panel. Server-wide collection must also be enabled by the operator. For human rounds, download the `playtest-final-<round>.json` configuration after opening and replace any earlier draft before sharing the build.
 6. Enter Play mode, choose whether to share, and complete the steps. Check the connection page for the first receipt, then open the round report.
 
 For local HTTP development, use `http://127.0.0.1:<port>` and allow HTTP in Unity's development Player settings if required. Remote servers must use HTTPS. The packaged sample works without telemetry when the player declines.
@@ -62,4 +62,10 @@ Set `PLAYTEST_LAB_TEST_OUTPUT` to a temporary directory when running Unity tests
 
 ## Data label at consent
 
-`PlaytestClient.LabelSha256` exposes the optional full label hash before consent; `LabelUrl` points to the round's public page. The tutorial displays its grouped short fingerprint and URL when present. `ExportLocal` retains the full hash in its configuration. Players can run `playtest verify-export export.json --label label.json`; see [the format and honest limits](../../docs/data-label.md). This only checks the player's own Playtest Lab record, not other game code or the host's storage and deletion.
+`PlaytestClient.LabelSha256` exposes the optional full label hash before consent; `LabelUrl` points to the round's public page. The tutorial displays its grouped short fingerprint and URL when present. `ExportLocal` retains the full hash and optional `label_status` in its configuration. Players can run `playtest verify-export export.json --label label.json`; see [the format and honest limits](../../docs/data-label.md). This only checks the player's own Playtest Lab record, not other game code or the host's storage and deletion.
+
+### Draft vs final configurations
+
+Exported configurations include an optional `label_status` (`"draft"` before the round first opens, `"final"` once the data label is frozen). Older configurations without `label_status` remain valid, and nothing about `label_status` is sent on the wire.
+
+If a non-synthetic (human) round is configured with a `"draft"` file, `PlaytestClient.Configure` logs a warning and exposes `PlaytestClient.ConfigurationWarning`, which the **Tutorial playtest** sample surfaces in its UI before consent. After opening a human round, download the `playtest-final-<round>.json` file and replace the draft in Unity before distributing the build.

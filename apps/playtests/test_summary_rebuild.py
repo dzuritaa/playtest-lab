@@ -186,15 +186,9 @@ class RebuildLifecycleTests(IncrementalTestCase):
         self.assertEqual(logs.records[0].getMessage(), "playtest_summary_rebuild_unavailable type=KeyError")
 
     def test_status_reports_failed_and_pending_as_warnings_only(self):
-        from django.utils import timezone
-
-        from apps.core.models import MaintenanceHeartbeat
-
         self.stale_run(broken=True)
         self.stale_run()
         rebuild(apply=True, limit=1)
-        now = timezone.now()
-        MaintenanceHeartbeat.objects.create(name="purge_playtests", last_run_at=now, last_success_at=now)
         data = snapshot()
         self.assertEqual((data["summaries_pending_rebuild"], data["summaries_failed_rebuild"]), (1, 1))
         self.assertEqual(data["warnings"], ["summaries_pending_rebuild", "summaries_failed_rebuild"])

@@ -27,6 +27,7 @@ from .adapters import ADAPTERS, configure_registries
 from .checks import check_stored_adapters
 from .configuration import apply_manifest, create_game
 from .models import PlaytestAccessToken, PlaytestBuild, PlaytestProject, PlaytestRound, PlaytestRun
+from .tests import healthy_purge
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,6 +59,7 @@ class RemoteFixture(UnitTestCase):
         saved = dict(ADAPTERS)
         self.addCleanup(lambda: (ADAPTERS.clear(), ADAPTERS.update(saved)))
         configure_registries([])
+        healthy_purge()
         self.project = create_game("Signal Garden", studio_name="Independent example")
         self.spec = spec(self.project.pk)
         self.secret, self.token = credential(self.project)
@@ -270,8 +272,13 @@ class IndependentCliTests(RemoteFixture, LiveServerTestCase):
             self.call("apply", path, "--token-file", token)
             self.call("apply", path, "--token-file", token)
             round_id = self.spec["round"]["id"]
-            self.call("config", "export", round_id, *common, "--output", config)
+            draft = self.call("config", "export", round_id, *common, "--output", Path(folder) / "draft.json")
+            self.assertEqual(draft["label_status"], "draft")
+            self.assertIn("FINAL", draft["warning"])
             self.call("round", "open", round_id, *common)
+            final = self.call("config", "export", round_id, *common, "--output", config)
+            self.assertEqual(final["label_status"], "final")
+            self.assertNotIn("warning", final)
             settings_ = json.loads(config.read_text())
             # Shared envelope only; every observation belongs to this independent example.
             batch = json.loads((ROOT / "contracts/playtests/standard-1/batch.json").read_text())

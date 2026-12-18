@@ -30,7 +30,7 @@ from .models import (
     PlaytestTester,
 )
 from .rates import cleanup_rate_windows, consume_rate
-from .tests import LabFixture, create_build
+from .tests import LabFixture, create_build, healthy_purge
 
 FIXTURES = Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures"
 ORIGIN = "https://build.example.invalid"
@@ -523,6 +523,7 @@ class ReceiverConcurrencyTests(TransactionTestCase):
     def setUp(self):
         from apps.registry.models import Project, Studio
 
+        healthy_purge()
         studio = Studio.objects.create(name="Synthetic", slug="synthetic")
         project = Project.objects.create(studio=studio, title="Synthetic", slug="synthetic")
         self.lab = PlaytestProject.objects.create(project=project, is_enabled=True)

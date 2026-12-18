@@ -63,11 +63,41 @@ namespace PlaytestLab.Tests
             finally { UnityEngine.Object.DestroyImmediate(game); }
         }
 
+        [TestCase("draft", false, true)]
+        [TestCase("draft", true, false)]
+        [TestCase("final", false, false)]
+        [TestCase(null, false, false)]
+        public void OnlyHumanDraftsWarnBeforeConsent(string status, bool synthetic, bool warn)
+        {
+            var config = Configuration();
+            config.label_status = status;
+            config.is_test = synthetic;
+            string json = TelemetryProtocol.ConfigurationJson(config);
+            Assert.That(TelemetryProtocol.ParseConfiguration(json).label_status, Is.EqualTo(status));
+            var game = new GameObject("Playtest draft test");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                if (warn) LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("DRAFT.*FINAL"));
+                Assert.That(client.Configure(json), Is.True);
+                Assert.That(client.ConfigurationWarning != null, Is.EqualTo(warn));
+                Assert.That(client.HasConsent, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
+        }
+
         [TestCase("short")] [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeF")]
         [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")]
         public void InvalidLabelHashIsRejected(string hash)
         {
             var config = Configuration(); config.label_sha256 = hash;
+            Assert.Throws<ArgumentException>(() => TelemetryProtocol.ParseConfiguration(TelemetryProtocol.ConfigurationJson(config)));
+        }
+
+        [TestCase("unknown")] [TestCase("DRAFT")] [TestCase("final\n")]
+        public void InvalidLabelStatusIsRejected(string status)
+        {
+            var config = Configuration(); config.label_status = status;
             Assert.Throws<ArgumentException>(() => TelemetryProtocol.ParseConfiguration(TelemetryProtocol.ConfigurationJson(config)));
         }
 

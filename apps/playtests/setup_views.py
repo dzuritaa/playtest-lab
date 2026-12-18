@@ -16,6 +16,7 @@ from playtest_lab.label import canonical_bytes, label_sha256, short_hash
 
 from .configuration import client_configuration, create_build, create_game, create_round, round_label, set_collection
 from .models import PlaytestRound, PlaytestRun
+from .operations import retention_problems
 from .permissions import can_configure, is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -156,9 +157,11 @@ def connect(request, project_id, round_id):
             "round": round_,
             "latest": latest,
             "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
+            "operator": is_operator(request.user),
             "can_configure": can_configure(request.user, lab),
             "can_open": can_configure(request.user, lab) and (round_.is_test or is_operator(request.user)),
             "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
+            "retention_blocked": settings.PLAYTESTS_COLLECTION_ENABLED and bool(retention_problems()),
             "origin_allowed": not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
             "error": error,
         },
@@ -174,7 +177,7 @@ def client_config(request, project_id, round_id):
         config = client_configuration(round_)
     except ValidationError:
         return HttpResponseBadRequest(_("Set a scheduled close before downloading client configuration."))
-    return private_json(config, attachment=f"playtest-{round_.pk}.json")
+    return private_json(config, attachment=f"playtest-{round_.label_status}-{round_.pk}.json")
 
 
 @require_safe

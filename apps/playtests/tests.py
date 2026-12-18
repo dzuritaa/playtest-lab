@@ -14,9 +14,11 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.models import MaintenanceHeartbeat
 from apps.registry.models import Project, Studio
 from playtest_lab.definitions import DEFAULT_DEFINITION
 
+from .collection import clear_retention_cache
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
 from .permissions import can_review, is_operator
 
@@ -44,11 +46,26 @@ def create_build(**kwargs):
     return build
 
 
+def healthy_purge():
+    now = timezone.now()
+    MaintenanceHeartbeat.objects.update_or_create(
+        name="purge_playtests", defaults={"last_run_at": now, "last_success_at": now, "last_failures": ""}
+    )
+    clear_retention_cache()
+
+
 class ProjectFixture(TestCase):
     client_class = StreamingClient
 
+    def _pre_setup(self):
+        clear_retention_cache()
+        super()._pre_setup()
+        self.addCleanup(clear_retention_cache)
+
     @classmethod
     def setUpTestData(cls):
+        if settings.PLAYTESTS_COLLECTION_ENABLED and settings.MAINTENANCE_MAX_AGE_MINUTES:
+            healthy_purge()
         cls.operator = User.objects.create_superuser("operator", "operator@example.invalid", "test-password")
         cls.reader = User.objects.create_user("reader", "reader@example.invalid")
         cls.reviewer = User.objects.create_user("reviewer", "reviewer@example.invalid")
@@ -204,6 +221,14 @@ class ProjectAccessTests(LabFixture):
 
 
 class LifecycleTests(LabFixture):
+    def test_legacy_build_cannot_add_a_standard_definition_or_publish_a_label(self):
+        from playtest_lab.definitions import DEFAULT_DEFINITION
+
+        self.build.telemetry_definition = DEFAULT_DEFINITION
+        with self.assertRaises(ValidationError):
+            self.build.save()
+        self.assertEqual(self.client.get(reverse("playtests:label", args=[self.round.pk])).status_code, 404)
+
     def test_database_constraints_reject_invalid_window_without_model_validation(self):
         now = timezone.now()
         for values in (
@@ -216,6 +241,7 @@ class LifecycleTests(LabFixture):
 
     @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
     def test_global_project_pause_revocation_and_deadline_gate_collection(self):
+        healthy_purge()
         self.round.closes_at = timezone.now() + timedelta(days=1)
         self.round.save()
         self.round.open()

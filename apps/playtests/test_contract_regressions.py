@@ -25,7 +25,7 @@ from .policy import ingestion_policy_check, limits
 from .replay import replay
 from .summaries import rebuild
 from .test_ingestion_incremental import STREAMS, IncrementalTestCase, chunks, load_stream, ruleset_of
-from .tests import LabFixture
+from .tests import LabFixture, healthy_purge
 
 
 class AdapterLifecycleTests(LabFixture):
@@ -61,6 +61,7 @@ class AdapterLifecycleTests(LabFixture):
 
     @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
     def test_receiver_accepts_active_and_deprecated_but_refuses_retired(self):
+        healthy_purge()
         self.round.collection_paused = False
         self.round.closes_at = timezone.now() + timedelta(days=1)
         self.round.save()
@@ -267,6 +268,7 @@ class StarterAdapterTests(LabFixture):
 
     @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
     def test_starter_ingests_and_renders_minimal_summary_with_generic_templates(self):
+        healthy_purge()
         build = PlaytestBuild.objects.create(
             project=self.lab,
             label="Starter",
