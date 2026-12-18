@@ -19,6 +19,13 @@ cp .env.example .env
 export DJANGO_ENV=development
 ```
 
+Run a local development server (bare metal only, never in Docker Compose or Gunicorn):
+
+```bash
+DJANGO_DEBUG=true uv run python manage.py migrate
+DJANGO_DEBUG=true uv run python manage.py runserver
+```
+
 Never commit `.env` or local SQLite databases.
 
 ## Verification Commands

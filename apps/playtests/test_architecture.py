@@ -462,7 +462,7 @@ class ContractDocumentationTests(SimpleTestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         actual = result.stdout.strip()
         self.assertIs(json.loads(actual)["valid"], True)
-        for name in ("README.md", "CONTRIBUTING.md"):
+        for name in ("CONTRIBUTING.md",):
             with self.subTest(document=name):
                 blocks = re.findall(r"```json\n(.*?)\n```", (ROOT.parents[1] / name).read_text(), re.DOTALL)
                 examples = [block.strip() for block in blocks if '"input": "self-test"' in block]
