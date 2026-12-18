@@ -151,7 +151,7 @@ jobs:
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync --frozen
       - run: uv run python contracts/playtests/validate.py --self-test
-      - run: uv run python manage.py test apps.playtests.test_remote --noinput
+      - run: uv run python manage.py test apps.playtests.test_remote apps.playtests.test_standard apps.playtests.test_label --noinput
 
   test-sqlite:
     name: Tests (SQLite, Python ${{ matrix.python-version }})

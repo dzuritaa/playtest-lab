@@ -18,7 +18,7 @@ from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition, va
 from .models import PlaytestBuild, PlaytestRun
 from .replay import replay
 from .summaries import rebuild_one
-from .tests import LabFixture
+from .tests import ProjectFixture
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -63,7 +63,7 @@ class DefinitionTests(SimpleTestCase):
     PUBLIC_BASE_URL="https://playtests.example.invalid",
     PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
 )
-class StandardTests(LabFixture):
+class StandardTests(ProjectFixture):
     def setUp(self):
         self.standard_build = PlaytestBuild.objects.create(
             project=self.lab,
@@ -170,13 +170,10 @@ class StandardTests(LabFixture):
         with self.assertRaises(ContractViolation):
             replay("standard-1", [(self.body["session_id"], event) for event in events], "from_start")
 
-    def test_definition_is_immutable_and_cannot_be_added_to_a_legacy_build(self):
+    def test_definition_is_immutable(self):
         self.standard_build.telemetry_definition["checkpoints"].append("new_step")
         with self.assertRaises(ValidationError):
             self.standard_build.save()
-        self.build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
-        with self.assertRaises(ValidationError):
-            self.build.save()
 
     def test_reader_download_is_public_settings_only_and_foreign_project_is_denied(self):
         self.client.force_login(self.reader)

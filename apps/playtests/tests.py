@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import timedelta
 import json
 from unittest.mock import patch
@@ -14,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.registry.models import Project, Studio
+from playtest_lab.definitions import DEFAULT_DEFINITION
 
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
 from .permissions import can_review, is_operator
@@ -42,7 +44,7 @@ def create_build(**kwargs):
     return build
 
 
-class LabFixture(TestCase):
+class ProjectFixture(TestCase):
     client_class = StreamingClient
 
     @classmethod
@@ -62,6 +64,12 @@ class LabFixture(TestCase):
         cls.third_lab = PlaytestProject.objects.create(project=cls.third_project)
         cls.membership = PlaytestMembership.objects.create(project=cls.lab, user=cls.reader)
         PlaytestMembership.objects.create(project=cls.lab, user=cls.reviewer, role="reviewer")
+
+
+class LabFixture(ProjectFixture):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
         cls.build = create_build(project=cls.lab, label="Build A", source_revision="fixture-commit-a")
         cls.other_build = create_build(project=cls.other_lab, label="Build B", source_revision="fixture-commit-b")
         cls.round = PlaytestRound.objects.create(
@@ -76,6 +84,12 @@ class LabFixture(TestCase):
 
 
 class ProjectAccessTests(LabFixture):
+    def test_legacy_build_rejects_standard_definition_and_has_no_public_label(self):
+        self.assertEqual(self.client.get(reverse("playtests:label", args=[self.round.pk])).status_code, 404)
+        self.build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
+        with self.assertRaises(ValidationError):
+            self.build.save()
+
     def test_project_rounds_are_paginated_and_preserve_build_filter(self):
         PlaytestRound.objects.bulk_create(
             [PlaytestRound(build=self.build, label=f"Round {n}", question="Question?") for n in range(50)]
