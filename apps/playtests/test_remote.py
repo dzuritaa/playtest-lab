@@ -527,8 +527,15 @@ class CohortCommandTests(TestCase):
             with self.assertRaises(CommandError):
                 self._run("--input", str(csv_path), "--output", str(first_out))
 
+            # Without --reuse-existing, an existing game or account is a conflict: nothing changes, no file remains.
+            with self.assertRaisesMessage(CommandError, "already exists. Pass --reuse-existing"):
+                self._run("--input", str(csv_path), "--output", str(second_out))
+            self.assertFalse(second_out.exists())
+            with self.assertRaisesMessage(CommandError, "already exists. Pass --reuse-existing"):
+                self._run("--input", str(csv_path), "--dry-run")
+
             # Idempotent re-run reuses games, studios, users, and memberships without resetting passwords.
-            second_summary, _, _ = self._run("--input", str(csv_path), "--output", str(second_out))
+            second_summary, _, _ = self._run("--input", str(csv_path), "--output", str(second_out), "--reuse-existing")
             self.assertEqual(
                 second_summary["counts"],
                 {
@@ -560,13 +567,32 @@ class CohortCommandTests(TestCase):
                 "Orbit Relay,Team Nova,mateo,maintainer,mateo@example.invalid\n",
                 encoding="utf-8",
             )
-            third_summary, _, _ = self._run("--input", str(csv_path), "--output", str(third_out))
+            third_summary, _, _ = self._run("--input", str(csv_path), "--output", str(third_out), "--reuse-existing")
             self.assertEqual(third_summary["counts"]["memberships_updated"], 1)
             self.assertEqual(third_summary["counts"]["memberships_unchanged"], 1)
             self.assertEqual(third_summary["credentials_written"], 0)
             membership.refresh_from_db()
             self.assertEqual(membership.role, PlaytestMembership.Role.MAINTAINER)
             self.assertTrue(membership.is_active)
+
+    def test_new_team_with_an_existing_game_title_or_username_is_refused_by_default(self):
+        User = get_user_model()
+        create_game("Proyecto final", studio_name="Cohort 2026")
+        User.objects.create_user("ana", password="kept-password")
+        with tempfile.TemporaryDirectory() as folder:
+            cohort = Path(folder) / "cohort.csv"
+            out = Path(folder) / "creds.json"
+            for rows in (
+                "title,username,role\nProyecto final,nuevo,maintainer\n",
+                "title,username,role\nOtro juego,ana,maintainer\n",
+            ):
+                cohort.write_text(rows, encoding="utf-8")
+                with self.assertRaisesMessage(CommandError, "Pass --reuse-existing"):
+                    self._run("--input", str(cohort), "--output", str(out))
+                self.assertFalse(out.exists())
+        self.assertFalse(User.objects.filter(username="nuevo").exists())
+        self.assertFalse(PlaytestMembership.objects.exists())
+        self.assertEqual(PlaytestProject.objects.count(), 1)
 
     def test_invalid_inputs_and_mid_transaction_conflict_roll_back_and_remove_output_file(self):
         User = get_user_model()

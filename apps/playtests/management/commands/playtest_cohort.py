@@ -260,7 +260,9 @@ def _collect_user_emails(teams: list[TeamSpec]) -> dict[str, str]:
     return emails
 
 
-def _provision_cohort(teams: list[TeamSpec], *, dry_run: bool) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _provision_cohort(
+    teams: list[TeamSpec], *, dry_run: bool, reuse_existing: bool = False
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     user_model = get_user_model()
     user_emails = _collect_user_emails(teams)
     created_studios: dict[str, Studio] = {}
@@ -283,6 +285,9 @@ def _provision_cohort(teams: list[TeamSpec], *, dry_run: bool) -> tuple[dict[str
 
     for team in teams:
         project = _resolve_existing_project(team)
+        if project is not None and not reuse_existing:
+            # Two cohorts can pick the same title; never grant one team access to another team's data by accident.
+            raise CohortError(f"Game {team.title!r} already exists. Pass --reuse-existing to add these members to it.")
         if project is not None:
             team_action = "reused"
             studio_action = "reused"
@@ -317,6 +322,10 @@ def _provision_cohort(teams: list[TeamSpec], *, dry_run: bool) -> tuple[dict[str
                 user_action = "created"
             else:
                 user = user_model.objects.filter(username=member.username).first()
+                if user is not None and not reuse_existing:
+                    raise CohortError(
+                        f"Account {member.username!r} already exists. Pass --reuse-existing to grant it access."
+                    )
                 if user is not None:
                     user_action = "existing"
                     if member.username not in existing_users_seen:
@@ -433,6 +442,11 @@ class Command(BaseCommand):
             help="Path to a new mode-0600 JSON file for generated one-time passwords (required unless --dry-run).",
         )
         parser.add_argument(
+            "--reuse-existing",
+            action="store_true",
+            help="Allow adding members to games and accounts that already exist (re-runs and role changes).",
+        )
+        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Validate input and print the provisioning plan without modifying the database or writing files.",
@@ -451,7 +465,7 @@ class Command(BaseCommand):
 
         if dry_run:
             try:
-                summary, _ = _provision_cohort(teams, dry_run=True)
+                summary, _ = _provision_cohort(teams, dry_run=True, reuse_existing=options["reuse_existing"])
             except (CohortError, ValidationError) as exc:
                 raise CommandError(str(exc)) from None
             self.stdout.write(json.dumps(summary, indent=2))
@@ -466,7 +480,7 @@ class Command(BaseCommand):
 
         try:
             with os.fdopen(descriptor, "w", encoding="utf-8") as stream, transaction.atomic():
-                summary, credentials = _provision_cohort(teams, dry_run=False)
+                summary, credentials = _provision_cohort(teams, dry_run=False, reuse_existing=options["reuse_existing"])
                 stream.write(json.dumps({"credentials": credentials}, indent=2) + "\n")
                 stream.flush()
                 os.fsync(stream.fileno())

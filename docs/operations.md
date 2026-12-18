@@ -197,7 +197,7 @@ python manage.py playtest_cohort --input cohort.json --dry-run
 python manage.py playtest_cohort --input cohort.json --output /tmp/cohort-credentials.json
 ```
 
-`playtest_cohort` is idempotent: re-running reuses existing games (by exact title), studios, and accounts without resetting existing passwords, creates missing accounts with random one-time passwords, and creates or updates `PlaytestMembership` rows. It never grants `is_staff`, `is_superuser`, or global permissions; on any validation or conflict error, the transaction rolls back and the output file is removed. Distribute each one-time password privately and delete the credentials file immediately after handoff.
+By default `playtest_cohort` refuses a game title or username that already exists, so a new team never gains access to another team's project because two cohorts chose the same name. Pass `--reuse-existing` for deliberate re-runs and role changes: it reuses existing games (by exact title), studios, and accounts without resetting existing passwords, creates missing accounts with random one-time passwords, and creates or updates `PlaytestMembership` rows. It never grants `is_staff`, `is_superuser`, or global permissions; on any validation or conflict error, the transaction rolls back and the output file is removed. Distribute each one-time password privately and delete the credentials file immediately after handoff.
 
 Assign team leads the `maintainer` role and teammates `reviewer` or `reader`:
 
