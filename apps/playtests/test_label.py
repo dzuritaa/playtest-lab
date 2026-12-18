@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 from types import SimpleNamespace
+import uuid
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
@@ -22,7 +23,7 @@ from playtest_lab.label import canonical_bytes, label_sha256, verify_export
 
 from .configuration import client_configuration, round_label, set_collection
 from .models import PlaytestBuild, PlaytestRound
-from .tests import LabFixture
+from .tests import ProjectFixture
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
     PLAYTESTS_OPERATOR_NAME="Example School playtests",
     PLAYTESTS_OPERATOR_CONTACT=None,
 )
-class PublishedLabelTests(LabFixture):
+class PublishedLabelTests(ProjectFixture):
     def setUp(self):
         self.configuration = json.loads((ROOT / "contracts/playtests/standard-1/unity-configuration.json").read_text())
         self.standard_build = PlaytestBuild.objects.create(
@@ -94,8 +95,8 @@ class PublishedLabelTests(LabFixture):
         self.assertEqual(self.client.head(self.json_url).status_code, 200)
         self.assertEqual(self.client.post(self.json_url).status_code, 405)
 
-    def test_legacy_unscheduled_and_unknown_rounds_are_not_published(self):
-        self.assertEqual(self.client.get(reverse("playtests:label", args=[self.round.pk])).status_code, 404)
+    def test_unscheduled_and_unknown_rounds_are_not_published(self):
+        self.assertEqual(self.client.get(reverse("playtests:label", args=[uuid.uuid4()])).status_code, 404)
         self.standard_round.closes_at = None
         self.standard_round.save()
         self.assertEqual(self.client.get(self.page).status_code, 404)

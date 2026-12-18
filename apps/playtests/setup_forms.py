@@ -6,17 +6,29 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.registry.models import Studio
+from apps.registry.validators import prohibit_controls
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition
 
 
 class GameForm(forms.Form):
+    title = forms.CharField(max_length=160, validators=[prohibit_controls], label=_("Game title"))
     studio = forms.ModelChoiceField(Studio.objects.all(), required=False, label=_("Existing studio"))
-    studio_name = forms.CharField(max_length=160, required=False, label=_("Or create a studio"))
-    title = forms.CharField(max_length=160, label=_("Game title"))
+    studio_name = forms.CharField(
+        max_length=160, required=False, validators=[prohibit_controls], label=_("Or create a studio")
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not Studio.objects.exists():
+            del self.fields["studio"]
+            self.fields["studio_name"].label = _("Studio name (optional)")
+            self.fields["studio_name"].help_text = _("Leave blank to use the game title as the studio name.")
 
     def clean(self):
         data = super().clean()
-        if bool(data.get("studio")) == bool(data.get("studio_name")):
+        if "studio" not in self.fields:
+            data["studio_name"] = data.get("studio_name") or data.get("title")
+        elif bool(data.get("studio")) == bool(data.get("studio_name")):
             raise forms.ValidationError(_("Choose a studio or enter a new studio name."))
         return data
 
@@ -96,10 +108,13 @@ class StandardRoundForm(forms.Form):
     question = forms.CharField(max_length=2000, label=_("Design question"), widget=forms.Textarea(attrs={"rows": 2}))
     days = forms.IntegerField(min_value=1, max_value=30, initial=7, label=_("Days until scheduled close"))
     browser_origin = forms.URLField(required=False, label=_("HTTPS origin for Web builds (optional)"))
-    is_test = forms.BooleanField(
+    human_playtest = forms.BooleanField(
         required=False,
-        label=_("Synthetic test round"),
-        help_text=_(
-            "Use a separate test round for examples and connection checks. Its results are not human playtests."
-        ),
+        label=_("Create a round for human playtesters"),
+        help_text=_("Leave unchecked for a synthetic test round. You cannot change the round type later."),
+    )
+    comments_enabled = forms.BooleanField(
+        required=False,
+        label=_("Store free-text comments"),
+        help_text=_("Comments may contain personal details. This setting freezes when the round opens."),
     )

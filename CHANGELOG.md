@@ -4,6 +4,15 @@ All notable changes to Playtest Lab are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (pre-1.0 beta).
 
+## [Unreleased]
+
+### Changed
+
+- New standard rounds default to synthetic tests with free-text comment storage off in the panel and CLI. Human playtests and comment storage are separate choices. Existing rounds, imports and reference adapters keep their settings.
+- The first game can use its title as the studio name. Custom event properties and web origins are now in expandable sections that work without JavaScript.
+- The CLI explains known remote failures and suggests a next step without printing server messages. JSON diagnostics and exit codes retain their format and meaning.
+- CI runs standard telemetry and public label tests without reference adapters as well as in the full test matrix.
+
 ## [0.10.0-beta.1] - 2026-12-15
 
 ### Player controls and distribution
@@ -133,5 +142,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Durable batch ingestion (`POST /api/playtests/v1/batches/`), private project-scoped review UI, design decision logs, bounded 6-month retention purge, and operational management commands.
 - Historical synthetic validation evidence from phases E1–E6 (`contracts/playtests/evidence/`).
 
-[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.9.0-beta...HEAD
+[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.10.0-beta.1...HEAD
+[0.10.0-beta.1]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.1
 [0.9.0-beta]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.9.0-beta

@@ -7,20 +7,41 @@ from pathlib import Path
 from typing import Any
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import Client, SimpleTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.registry.models import Studio
 from playtest_lab.client_config import validate_config
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition, validate_events
 
 from .models import PlaytestBuild, PlaytestRun
 from .replay import replay
 from .summaries import rebuild_one
-from .tests import LabFixture
+from .tests import ProjectFixture
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class FirstGameTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("operator"))
+        self.url = reverse("playtests:new_game")
+
+    def test_first_game_defaults_to_its_title_then_requires_a_studio_choice(self):
+        self.assertNotContains(self.client.get(self.url), "Existing studio")
+        self.assertEqual(self.client.post(self.url, {"title": "Garden"}).status_code, 302)
+        studio = Studio.objects.get()
+        self.assertEqual(studio.name, "Garden")
+        self.assertContains(self.client.post(self.url, {"title": "Lake"}), "Choose a studio")
+        self.assertEqual(self.client.post(self.url, {"title": "Lake", "studio": studio.pk}).status_code, 302)
+        self.assertEqual(Studio.objects.count(), 1)
+
+    def test_first_studio_name_can_be_overridden(self):
+        self.assertEqual(self.client.post(self.url, {"title": "Garden", "studio_name": "North"}).status_code, 302)
+        self.assertEqual(Studio.objects.get().name, "North")
 
 
 class DefinitionTests(SimpleTestCase):
@@ -63,7 +84,7 @@ class DefinitionTests(SimpleTestCase):
     PUBLIC_BASE_URL="https://playtests.example.invalid",
     PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
 )
-class StandardTests(LabFixture):
+class StandardTests(ProjectFixture):
     def setUp(self):
         self.standard_build = PlaytestBuild.objects.create(
             project=self.lab,
@@ -170,13 +191,10 @@ class StandardTests(LabFixture):
         with self.assertRaises(ContractViolation):
             replay("standard-1", [(self.body["session_id"], event) for event in events], "from_start")
 
-    def test_definition_is_immutable_and_cannot_be_added_to_a_legacy_build(self):
+    def test_definition_is_immutable(self):
         self.standard_build.telemetry_definition["checkpoints"].append("new_step")
         with self.assertRaises(ValidationError):
             self.standard_build.save()
-        self.build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
-        with self.assertRaises(ValidationError):
-            self.build.save()
 
     def test_reader_download_is_public_settings_only_and_foreign_project_is_denied(self):
         self.client.force_login(self.reader)
@@ -224,6 +242,37 @@ class StandardTests(LabFixture):
         self.standard_round.refresh_from_db()
         self.assertTrue(self.standard_round.collection_paused)
 
+    def test_optional_settings_reopen_on_validation_and_added_rows(self):
+        self.client.force_login(self.operator)
+        build_url = reverse("playtests:new_build", args=[self.lab.pk])
+        self.assertContains(self.client.get(build_url), "<details>")
+        data = {"events-TOTAL_FORMS": 1, "events-INITIAL_FORMS": 0, "events-0-field": "height"}
+        self.assertContains(self.client.post(build_url, data), "<details open>")
+        extra = self.client.post(build_url, {**data, "more_fields": 1})
+        self.assertContains(extra, "<details open>")
+        self.assertContains(extra, "events-1-field")
+        url = reverse("playtests:new_round", args=[self.lab.pk, self.standard_build.pk])
+        self.assertContains(self.client.get(url), "<details>")
+        invalid = {"label": "Web", "days": 1, "question": "Ready?", "browser_origin": "https://game.example/path"}
+        self.assertContains(self.client.post(url, invalid), "<details open>")
+
+    def test_human_round_and_comment_storage_require_separate_choices(self):
+        self.client.force_login(self.operator)
+        url = reverse("playtests:new_round", args=[self.lab.pk, self.standard_build.pk])
+        data = {"label": "Human", "question": "Ready?", "days": 2, "human_playtest": "on"}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        human = self.standard_build.rounds.get(label="Human")
+        self.assertFalse(human.is_test)
+        self.assertFalse(human.comments_enabled)
+        human.is_test = True
+        with self.assertRaises(ValidationError):
+            human.save()
+        data.update(label="Feedback", comments_enabled="on")
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        feedback = self.standard_build.rounds.get(label="Feedback")
+        feedback.open()
+        self.assertTrue(json.loads(bytes(feedback.label_canonical))["comments"]["stored"])
+
     def test_operator_can_configure_build_and_open_separate_synthetic_round_with_csrf(self):
         url = reverse("playtests:new_build", args=[self.lab.pk])
         self.client.force_login(self.reviewer)
@@ -245,12 +294,11 @@ class StandardTests(LabFixture):
         self.assertEqual(response.status_code, 302)
         build = PlaytestBuild.objects.get(source_revision="v2")
         self.assertEqual(build.telemetry_definition["events"][0]["name"], "jump")
-        response = self.client.post(
-            response.url, {"label": "Connection check", "question": "Synthetic?", "days": 2, "is_test": "on"}
-        )
+        response = self.client.post(response.url, {"label": "Connection check", "question": "Synthetic?", "days": 2})
         self.assertEqual(response.status_code, 302)
         round_ = build.rounds.get()
         self.assertTrue(round_.is_test)
+        self.assertFalse(round_.comments_enabled)
         self.assertTrue(round_.collection_paused)
         self.assertContains(self.client.get(response.url), "Synthetic test round")
         csrf = Client(enforce_csrf_checks=True)

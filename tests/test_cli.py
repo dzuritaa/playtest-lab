@@ -138,6 +138,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output)["$id"], "urn:playtest-lab:manifest:1")
         document = json.loads(destination.read_text())
+        self.assertIs(document["round"]["is_test"], True)
+        self.assertIs(document["round"]["comments_enabled"], False)
         document["round"]["is_test"] = "false"
         destination.write_text(json.dumps(document))
         status, _, err = self.call("validate", destination)
@@ -165,3 +167,52 @@ class CliTests(unittest.TestCase):
         token.write_text("bad\nheader")
         with self.assertRaisesRegex(RemoteError, "token_file_invalid"):
             request(manifest, "report/", token_file=token)
+
+    def test_remote_hints_cover_contract_and_preserve_json_without_echoing_server_text(self):
+        from email.message import Message
+        from urllib.error import HTTPError
+
+        from playtest_lab.manifest import new_manifest
+        from playtest_lab.remote_client import HINTS
+
+        codes = json.loads((ROOT / "contracts/playtests/v1/errors.json").read_text())
+        self.assertLessEqual(codes.keys(), HINTS.keys())
+        manifest = self.folder / "playtest.spec.json"
+        manifest.write_text(json.dumps(new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")))
+        token = self.folder / "agent.token"
+        secret = "ptl_" + "a" * 43
+        token.write_text(secret)
+        args = ["apply", str(manifest), "--token-file", str(token)]
+
+        def failure(status, error):
+            body = io.BytesIO(json.dumps({"error": error}).encode())
+            return HTTPError("https://example.invalid", status, secret, Message(), body)
+
+        with patch("playtest_lab.remote_client.build_opener") as opener:
+            opener.return_value.open.side_effect = [
+                failure(422, {"code": "operator_contact_required", "path": "/" + secret, "message": secret}),
+                failure(410, "tester_erased"),
+                failure(409, {"code": "round_conflict", "path": "/round", "message": secret}),
+                failure(503, {"code": [secret]}),
+            ]
+            for hint in ("PLAYTESTS_OPERATOR_CONTACT", "Stop retries"):
+                with redirect_stderr(io.StringIO()) as diagnostic:
+                    self.assertEqual(main(args), 1)
+                self.assertIn(hint, diagnostic.getvalue())
+                self.assertEqual(len(diagnostic.getvalue().splitlines()), 1)
+                self.assertNotIn(secret, diagnostic.getvalue())
+            status, out, err = self.call(*args)
+            self.assertEqual((status, out), (1, ""))
+            self.assertEqual(
+                json.loads(err)["error"],
+                {
+                    "code": "round_conflict",
+                    "path": "/round",
+                    "retryable": False,
+                    "message": "Check API access, configuration and server status.",
+                },
+            )
+            status, _, err = self.call(*args)
+            self.assertEqual(status, 3)
+            self.assertNotIn(secret, err)
+            self.assertEqual(json.loads(err)["error"]["code"], "remote_request_failed")

@@ -37,6 +37,8 @@ playtest validate playtest.spec.json --json
 
 `init --manifest` writes a new `playtest.spec.json` with generated build/round UUIDs and a closing date seven days ahead. It makes no network requests and never overwrites an existing file. Edit its build revision, design question, checkpoints, events and fields. The existing `init --from configuration.json` command still initializes the public client settings.
 
+New manifests start with `round.is_test` set to `true` and `round.comments_enabled` set to `false`. For a human playtest, create a separate round with `is_test` set to `false`. To store free-text comments, set `comments_enabled` to `true` before creating the round. Older manifests can omit that field. On this server, omission disables comment storage for new rounds and preserves the setting on retries. Older servers with a closed schema may reject the new field. Upgrade the server before relying on the new default.
+
 The schema is closed and versioned (`manifest_version: 1`). It embeds the existing telemetry definition schema: up to 32 checkpoints, 24 events, eight properties per event and 96 properties per build. Field types are boolean, bounded integer/number, or a predefined enum. Arbitrary code and undeclared properties are rejected. New rounds must close within the next 30 days. Credentials never belong in the manifest or public Unity configuration.
 
 ```sh

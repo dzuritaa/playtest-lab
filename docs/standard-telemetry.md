@@ -7,13 +7,13 @@ The normal integration path is **Unity C# + public JSON configuration + a self-h
 After installing the server with Docker Compose and creating its first operator:
 
 1. Sign in at `/playtests/` as an operator and select **Create a game**.
-2. Select or create a studio, then enter the game's title.
-3. Configure a build with a source revision and checkpoints. Keep `intro`, `movement`, `finish` for the Unity tutorial. Custom events are optional.
-4. Create a synthetic test round with a design question and a closing window of 1–30 days. Rounds begin paused.
+2. Enter the game title. If there are no studios yet, leave the studio name blank to use the title or enter another name. Otherwise, select or create a studio. Both names appear on the public label.
+3. Configure a build with a source revision and checkpoints. Keep `intro`, `movement`, `finish` for the Unity tutorial. Expand **Custom events** only if you need to define events or properties.
+4. Enter a design question and a closing window of 1–30 days. Leave both boxes unchecked for a synthetic test with comment storage off. For a web build, enter its HTTPS origin under **Web build settings**. Rounds begin paused.
 5. Download the public configuration. It binds the collection, round, build and definition; it contains no review or admin credential.
 6. Read the [public data label](data-label.md) linked from the connection page; the label freezes at first opening. After changing draft declarations, download configuration again. Players keep the code shown before consent and check their local export with `playtest verify-export export.json --label label.json --expect-sha256 "CODE_SHOWN_IN_GAME"`.
 7. Follow [the Unity package guide](../packages/unity/README.md), open the round, and enable uploads. The connection page identifies a disabled server-wide switch or missing browser origin allowlist entry.
-8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. Use a separate non-synthetic round for human playtests. Set `PLAYTESTS_OPERATOR_CONTACT` before downloading that round’s settings and verify the published contact works.
+8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. For a separate round with people, select **Create a round for human playtesters**. Select **Store free-text comments** only if you need written feedback. That choice freezes at first opening. Set `PLAYTESTS_OPERATOR_CONTACT` before downloading that round’s settings and verify the published contact works.
 
 Operators configure collection. Assigned readers and reviewers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
 

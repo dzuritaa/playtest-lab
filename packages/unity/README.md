@@ -7,7 +7,7 @@ This first package targets **Unity 6 desktop builds**. WebGL persistence and mob
 ## Install and connect
 
 1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. For the beta, the Git dependency is `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#v0.10.0-beta.1`.
-2. In the server panel, create a game, configure a standard build and create a **synthetic test round**. Keep the default `intro`, `movement`, `finish` checkpoints for the example.
+2. In the server panel, create a game, configure a standard build and keep the default **synthetic test round** with comment storage off. The example uses the `intro`, `movement`, `finish` checkpoints.
 3. Download the client configuration. Import the JSON into your Unity project's Assets directory as a TextAsset.
 4. Import the **Tutorial playtest** sample from Package Manager and open `TutorialPlaytest.unity`. Select its tutorial GameObject and assign the JSON to the client's **Configuration** field. To use the script in another scene, add `TutorialPlaytest` to a GameObject; its required `PlaytestClient` component is added automatically.
 5. Open the round and enable uploads in the panel. Server-wide collection must also be enabled by the operator.

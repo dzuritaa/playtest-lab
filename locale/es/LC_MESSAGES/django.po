@@ -2079,12 +2079,17 @@ msgstr "Acción de captura desconocida."
 msgid "Uploads enabled"
 msgstr "Envíos habilitados"
 
-msgid ""
-"Use a separate test round for examples and connection checks. Its results "
-"are not human playtests."
-msgstr ""
-"Usa una ronda de prueba separada para ejemplos y comprobaciones de conexión."
-" Sus resultados no son playtests humanos."
+msgid "Create a round for human playtesters"
+msgstr "Crear una ronda con personas"
+
+msgid "Leave unchecked for a synthetic test round. You cannot change the round type later."
+msgstr "Deja la casilla sin marcar para una prueba sintética. Después no podrás cambiar el tipo de ronda."
+
+msgid "Store free-text comments"
+msgstr "Guardar comentarios de texto libre"
+
+msgid "Comments may contain personal details. This setting freezes when the round opens."
+msgstr "Los comentarios pueden contener datos personales. Esta opción queda fija al abrir la ronda."
 
 msgid "Verify first receipt"
 msgstr "Verificar el primer envío"
@@ -2381,3 +2386,12 @@ msgstr "PASS indica que los datos revisados coinciden con la etiqueta. LIMITED P
 
 msgid "Set PLAYTESTS_OPERATOR_CONTACT to a public HTTPS or mailto URL for deletion requests before opening this round. Then download the updated client configuration."
 msgstr "Antes de abrir esta ronda, configura PLAYTESTS_OPERATOR_CONTACT con una dirección pública HTTPS o mailto para las solicitudes de eliminación. Luego descarga la configuración actualizada del cliente."
+
+msgid "Studio name (optional)"
+msgstr "Nombre del estudio (opcional)"
+
+msgid "Leave blank to use the game title as the studio name."
+msgstr "Deja el campo en blanco para usar el título del juego como nombre del estudio."
+
+msgid "Web build settings"
+msgstr "Configuración de la build web"

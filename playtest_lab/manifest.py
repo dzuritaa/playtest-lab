@@ -41,7 +41,9 @@ MANIFEST_SCHEMA = {
                     "closes_at": text(64),
                     "is_test": {"type": "boolean"},
                     "browser_origin": {"type": "string", "maxLength": 200},
-                }
+                    "comments_enabled": {"type": "boolean", "default": False},
+                },
+                required=["id", "label", "question", "closes_at", "is_test", "browser_origin"],
             ),
         }
     ),
@@ -98,6 +100,7 @@ def new_manifest(server_url, project_id):
                 "question": "Which checkpoints are reached?",
                 "closes_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
                 "is_test": True,
+                "comments_enabled": False,
                 "browser_origin": "",
             },
         }
