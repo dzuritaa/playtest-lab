@@ -14,9 +14,9 @@ from django.views.decorators.http import require_http_methods, require_safe
 from playtest_lab.definitions import DEFAULT_DEFINITION
 from playtest_lab.label import canonical_bytes, label_sha256, short_hash
 
+from .collection import retention_blocked
 from .configuration import client_configuration, create_build, create_game, create_round, round_label, set_collection
 from .models import PlaytestRound, PlaytestRun
-from .operations import retention_problems
 from .permissions import can_configure, is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -127,6 +127,65 @@ def new_round(request, project_id, build_id):
     )
 
 
+def connection_checks(round_, *, latest, operator, can_open):
+    """Ordered first-run checklist; the same conditions as ingestion admission, with one next step each."""
+    lab = round_.build.project
+    server_on = settings.PLAYTESTS_COLLECTION_ENABLED
+    retention_ok = not (server_on and retention_blocked())
+    if not server_on:
+        server_hint = _(
+            "Server collection is disabled. The operator must enable PLAYTESTS_COLLECTION_ENABLED in the server environment."
+        )
+    elif not retention_ok:
+        server_hint = (
+            _(
+                "Uploads are paused because retention maintenance failed or is overdue. Check playtest_status --check "
+                "and restore the maintenance service. Uploads resume automatically after recovery."
+            )
+            if operator
+            else _("Uploads are paused while the operator restores retention maintenance. They resume automatically.")
+        )
+    else:
+        server_hint = ""
+    if round_.collection_revoked_at or round_.status == "closed":
+        round_ok, round_hint = False, _("This round is closed. Create another round to collect again.")
+    elif round_.opened_at and not round_.collection_paused:
+        round_ok, round_hint = True, ""
+    elif can_open:
+        round_ok, round_hint = False, _("Select Open round and enable uploads below.")
+    else:
+        round_ok, round_hint = False, _("An operator opens rounds for human playtesters. Ask them to open this one.")
+    checks = [
+        # alert: a server-wide problem is announced once on page load, never on each silent poll.
+        {"label": _("Server accepts uploads"), "ok": server_on and retention_ok, "hint": server_hint, "alert": True},
+        {
+            "label": _("Project is enabled"),
+            "ok": lab.is_enabled and not lab.is_archived,
+            "hint": _("The operator has disabled or archived this project."),
+        },
+        {"label": _("Round is open"), "ok": round_ok, "hint": round_hint},
+    ]
+    if round_.browser_origin:
+        checks.append(
+            {
+                "label": _("Web build origin is allowed"),
+                "ok": round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
+                "hint": _("Ask the operator to add %(origin)s to PLAYTESTS_ALLOWED_ORIGINS.")
+                % {"origin": round_.browser_origin},
+            }
+        )
+    checks.append(
+        {
+            "label": _("First upload received"),
+            "ok": latest is not None,
+            "hint": _(
+                "Start the Unity example, accept sharing and complete the tutorial. This list updates by itself."
+            ),
+        }
+    )
+    return checks
+
+
 @private
 @require_http_methods(["GET", "POST"])
 def connect(request, project_id, round_id):
@@ -149,6 +208,9 @@ def connect(request, project_id, round_id):
             logger.info("playtest_collection_changed action=%s round=%s user=%s", action, round_.pk, request.user.pk)
             return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
     latest = PlaytestRun.objects.visible_to(request.user).filter(round=round_).order_by("-last_received_at").first()
+    operator = is_operator(request.user)
+    can_open = can_configure(request.user, lab) and (round_.is_test or operator)
+    checks = connection_checks(round_, latest=latest, operator=operator, can_open=can_open)
     return draw(
         request,
         "playtests/setup/connect.html",
@@ -157,12 +219,11 @@ def connect(request, project_id, round_id):
             "round": round_,
             "latest": latest,
             "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
-            "operator": is_operator(request.user),
             "can_configure": can_configure(request.user, lab),
-            "can_open": can_configure(request.user, lab) and (round_.is_test or is_operator(request.user)),
-            "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
-            "retention_blocked": settings.PLAYTESTS_COLLECTION_ENABLED and bool(retention_problems()),
-            "origin_allowed": not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
+            "can_open": can_open,
+            "checks": checks,
+            "ready": all(check["ok"] for check in checks),
+            "polled": request.headers.get("HX-Request") == "true",
             "error": error,
         },
     )

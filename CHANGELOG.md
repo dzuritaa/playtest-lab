@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The round connection page shows one checklist (server, project, round, web origin, first upload) with the next step for each missing item. It refreshes every 5 seconds until the first upload arrives, and announces a server-wide pause once instead of on each refresh.
 - The README starts with three paths: try the demo, connect a Unity game to an existing server, or host the server. Development commands moved to CONTRIBUTING.md and release upgrade notes to docs/versioning.md.
 - `config/gunicorn.conf.py` now defaults its bind address to `0.0.0.0:$PORT` when `PORT` is set, keeping `GUNICORN_BIND` as the explicit override and `0.0.0.0:8000` as the fallback.
 - New standard rounds default to synthetic tests with free-text comment storage off in the panel and CLI. Human playtests and comment storage are separate choices. Existing rounds, imports and reference adapters keep their settings.

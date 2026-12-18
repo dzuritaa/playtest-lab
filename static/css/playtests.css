@@ -22,6 +22,10 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .lab-setup-form input, .lab-setup-form textarea, .lab-setup-form select { box-sizing: border-box; }
 .lab-event-field { margin: 24px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 20px; }
 .lab-setup-steps { padding-left: 24px; display: grid; gap: 24px; }
+.lab-checklist { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
+.lab-check { border-left: 4px solid var(--accent); padding: 8px 16px; }
+.lab-check--todo { border-left-color: var(--danger-text); }
+.lab-check p { margin: 4px 0 0; }
 .lab-setup-form .helptext { font-weight: 400; }
 .lab-setup-form .errorlist { color: var(--danger-text); }
 .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }

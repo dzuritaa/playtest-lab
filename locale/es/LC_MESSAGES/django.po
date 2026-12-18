@@ -1840,9 +1840,6 @@ msgstr "Booleano"
 msgid "Build label"
 msgstr "Nombre de la build"
 
-msgid "Check collection"
-msgstr "Comprobar la captura"
-
 msgid "Check event definitions: %(error)s"
 msgstr "Revisa las definiciones de eventos: %(error)s"
 
@@ -1964,9 +1961,6 @@ msgstr "Cantidad de campos no válida."
 msgid "Invalid telemetry definition: %(error)s"
 msgstr "Definición de telemetría no válida: %(error)s"
 
-msgid "Last accepted upload"
-msgstr "Último envío aceptado"
-
 msgid "Maximum"
 msgstr "Máximo"
 
@@ -1978,14 +1972,6 @@ msgstr "No se recibieron puntos de control."
 
 msgid "No custom observations received."
 msgstr "No se recibieron observaciones personalizadas."
-
-msgid ""
-"No uploads received yet. Start the Unity example, accept collection, and "
-"complete the tutorial. Refresh this page to check receipt."
-msgstr ""
-"Todavía no se recibieron envíos. Inicia el ejemplo de Unity, acepta la "
-"captura y completa el tutorial. Actualiza esta página para comprobar la "
-"recepción."
 
 msgid "Number"
 msgstr "Número"
@@ -2027,9 +2013,6 @@ msgstr "O crear un estudio"
 msgid "Pause uploads"
 msgstr "Pausar envíos"
 
-msgid "Paused"
-msgstr "En pausa"
-
 msgid "Predefined options"
 msgstr "Opciones predefinidas"
 
@@ -2041,9 +2024,6 @@ msgstr "Tipo de propiedad"
 
 msgid "Round label"
 msgstr "Nombre de la ronda"
-
-msgid "Round status"
-msgstr "Estado de la ronda"
 
 msgid "Save build and create round"
 msgstr "Guardar build y crear ronda"
@@ -2069,18 +2049,8 @@ msgstr ""
 "Ronda de prueba sintética. Estas observaciones no corresponden a playtests "
 "humanos."
 
-msgid ""
-"The Web build origin is missing from PLAYTESTS_ALLOWED_ORIGINS. Native Unity"
-" builds do not need a browser origin."
-msgstr ""
-"Falta el origen de la build web en PLAYTESTS_ALLOWED_ORIGINS. Las builds "
-"nativas de Unity no necesitan un origen de navegador."
-
 msgid "Unknown collection action."
 msgstr "Acción de captura desconocida."
-
-msgid "Uploads enabled"
-msgstr "Envíos habilitados"
 
 msgid "Create a round for human playtesters"
 msgstr "Crear una ronda con personas"
@@ -2093,9 +2063,6 @@ msgstr "Guardar comentarios de texto libre"
 
 msgid "Comments may contain personal details. This setting freezes when the round opens."
 msgstr "Los comentarios pueden contener datos personales. Esta opción queda fija al abrir la ronda."
-
-msgid "Verify first receipt"
-msgstr "Verificar el primer envío"
 
 msgid "synthetic test round"
 msgstr "ronda de prueba sintética"
@@ -2401,5 +2368,54 @@ msgstr "Configuración de la build web"
 msgid "An operator opens or resumes rounds for human playtesters."
 msgstr "Un operador abre o reanuda las rondas con jugadores humanos."
 
-msgid "An operator opens or resumes rounds for human playtesters. You can pause uploads at any time."
-msgstr "Un operador abre o reanuda las rondas con jugadores humanos. Puedes pausar los envíos en cualquier momento."
+msgid "All set. Uploads from this configuration are accepted."
+msgstr "Todo listo. Se aceptan los envíos de esta configuración."
+
+msgid "An operator opens rounds for human playtesters. Ask them to open this one."
+msgstr "Un operador abre las rondas con playtesters humanos. Pídele que abra esta."
+
+#, python-format
+msgid "Ask the operator to add %(origin)s to PLAYTESTS_ALLOWED_ORIGINS."
+msgstr "Pide al operador que agregue %(origin)s a PLAYTESTS_ALLOWED_ORIGINS."
+
+msgid "Check the connection"
+msgstr "Revisa la conexión"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "First upload received"
+msgstr "Primer envío recibido"
+
+msgid "Not ready yet. Fix the first item marked To do."
+msgstr "Todavía no está listo. Resuelve el primer punto marcado como Pendiente."
+
+msgid "Project is enabled"
+msgstr "El proyecto está habilitado"
+
+msgid "Round is open"
+msgstr "La ronda está abierta"
+
+msgid "Select Open round and enable uploads below."
+msgstr "Selecciona Abrir ronda y habilitar envíos, más abajo."
+
+msgid "Server accepts uploads"
+msgstr "El servidor acepta envíos"
+
+msgid "Start the Unity example, accept sharing and complete the tutorial. This list updates by itself."
+msgstr "Inicia el ejemplo de Unity, acepta compartir datos y completa el tutorial. Esta lista se actualiza sola."
+
+msgid "The operator has disabled or archived this project."
+msgstr "El operador desactivó o archivó este proyecto."
+
+msgid "This round is closed. Create another round to collect again."
+msgstr "Esta ronda está cerrada. Crea otra ronda para volver a recopilar datos."
+
+msgid "To do"
+msgstr "Pendiente"
+
+msgid "Uploads are paused while the operator restores retention maintenance. They resume automatically."
+msgstr "Los envíos están en pausa mientras el operador restablece la purga de datos. Se reanudarán automáticamente."
+
+msgid "Web build origin is allowed"
+msgstr "El origen de la build web está permitido"
