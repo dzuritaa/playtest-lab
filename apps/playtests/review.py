@@ -22,11 +22,11 @@ from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
 from .cohorts import cohort, decorate
 from .forms import DecisionForm, RoundFilterForm
-from .models import PlaytestDecision, PlaytestProject, PlaytestRun
+from .models import PlaytestDecision, PlaytestProject
 from .permissions import can_configure, can_review, is_operator
 from .policy import limits
 from .privacy import private
-from .queries import lab_rounds, project_for
+from .queries import lab_rounds, lab_runs, project_for
 from .summaries import available_runs, observed_summary
 
 logger = logging.getLogger(__name__)
@@ -46,6 +46,10 @@ def page_link(request, parameter, value):
     return "?" + query.urlencode()
 
 
+def _operator_name():
+    return getattr(settings, "PLAYTESTS_OPERATOR_NAME", "Playtest Lab operator")
+
+
 def draw(request, template, context, *, status=200):
     return render(
         request,
@@ -53,7 +57,7 @@ def draw(request, template, context, *, status=200):
         {
             **context,
             "nav_active": "playtests",
-            "operator_name": getattr(settings, "PLAYTESTS_OPERATOR_NAME", "Playtest Lab operator"),
+            "operator_name": _operator_name(),
         },
         status=status,
     )
@@ -64,9 +68,7 @@ def round_for(lab, round_id):
 
 
 def runs_for(user, lab, round_):
-    return (
-        PlaytestRun.objects.visible_to(user).filter(project=lab, round=round_).select_related("tester", "round__build")
-    )
+    return lab_runs(user, lab).filter(round=round_).select_related("tester", "round__build")
 
 
 COHORT_CACHE_SECONDS = 30
@@ -124,12 +126,116 @@ def index(request):
     )
 
 
+def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, operator_name):
+    standard_build = next((build for build in builds if build.adapter == "standard-1"), None)
+    standard_rounds = lab_rounds(lab).filter(build__adapter="standard-1")
+    latest_round = standard_rounds.order_by("-created_at", "-pk").first()
+    if has_any_rounds and standard_build is None and latest_round is None:
+        return None
+    has_build = standard_build is not None
+    has_round = latest_round is not None
+    has_run = has_round and lab_runs(user, lab).filter(round__build__adapter="standard-1").exists()
+    has_open_human = has_run and standard_rounds.filter(is_test=False, opened_at__isnull=False).exists()
+    status_labels = {
+        "done": _("Done"),
+        "current": _("Next step"),
+        "pending": _("Pending"),
+    }
+
+    def step(
+        title,
+        description,
+        *,
+        done,
+        current,
+        action_url=None,
+        action_label=None,
+        link_url=None,
+        link_label=None,
+    ):
+        status = "done" if done else ("current" if current else "pending")
+        return {
+            "title": title,
+            "description": description,
+            "status": status,
+            "status_label": status_labels[status],
+            "action_url": action_url if (configurable and status == "current") else None,
+            "action_label": action_label if (configurable and status == "current") else None,
+            "link_url": link_url if (configurable and status == "done") else None,
+            "link_label": link_label if (configurable and status == "done") else None,
+            "needs_maintainer": (not configurable) and status == "current",
+        }
+
+    connect_url = reverse("playtests:connect", args=[lab.pk, latest_round.pk]) if latest_round else None
+    steps = [
+        step(
+            _("Configure a build with checkpoints"),
+            _("Name the build and list the checkpoints you want to measure in your game."),
+            done=has_build,
+            current=not has_build,
+            action_url=reverse("playtests:new_build", args=[lab.pk]),
+            action_label=_("Configure a new build"),
+        ),
+        step(
+            _("Create a synthetic test round"),
+            _(
+                "Write your design question and pick a duration. New rounds default to synthetic tests so you can check the setup first."
+            ),
+            done=has_round,
+            current=has_build and not has_round,
+            action_url=reverse("playtests:new_round", args=[lab.pk, standard_build.pk]) if standard_build else None,
+            action_label=_("Create a synthetic test round"),
+        ),
+        step(
+            _("Download the configuration and connect the Unity sample"),
+            _(
+                "Download the round's JSON configuration from the connection page, import the Unity package, and assign the file to the client component."
+            ),
+            done=has_run,
+            current=has_round and not has_run,
+            action_url=connect_url,
+            action_label=_("Open connection and configuration"),
+            link_url=connect_url,
+            link_label=_("Connection and configuration"),
+        ),
+        step(
+            _("Open the round, play, and see the first run"),
+            _(
+                "Open the synthetic round on the connection page, play the Unity sample, accept collection, and confirm the first run arrives."
+            ),
+            done=has_run,
+            current=False,
+        ),
+        step(
+            _("Ask the operator to open a round for human playtesters"),
+            _(
+                "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
+            )
+            % {"operator": operator_name},
+            done=has_open_human,
+            current=has_run and not has_open_human,
+            action_url=reverse("playtests:new_round", args=[lab.pk, standard_build.pk]) if standard_build else None,
+            action_label=_("Create a round for human playtesters"),
+        ),
+    ]
+    return {
+        "collapsed": has_round or has_any_rounds,
+        "has_build": has_build,
+        "has_round": has_round,
+        "has_run": has_run,
+        "completed": sum(1 for item in steps if item["status"] == "done"),
+        "total": len(steps),
+        "steps": steps,
+    }
+
+
 @private
 @require_safe
 def project(request, project_id):
     lab = project_for(request.user, project_id)
     selected = request.GET.get("build", "")
-    rounds = lab_rounds(lab)
+    all_rounds = lab_rounds(lab)
+    rounds = all_rounds
     if selected:
         build = get_object_or_404(lab.builds.all(), pk=selected) if _uuid(selected) else None
         if build is None:
@@ -141,18 +247,30 @@ def project(request, project_id):
             return HttpResponseBadRequest(_("Invalid round."))
         round_ = get_object_or_404(rounds, pk=destination)
         return redirect("playtests:review_round", project_id=lab.pk, round_id=round_.pk)
+    builds = list(lab.builds.all())
     page = page_of(rounds.order_by("-created_at", "-pk"), request.GET.get("page"))
+    configurable = can_configure(request.user, lab)
+    has_any_rounds = all_rounds.exists() if selected else page.paginator.count > 0
+    guide = _first_playtest_guide(
+        request.user,
+        lab,
+        builds,
+        has_any_rounds=has_any_rounds,
+        configurable=configurable,
+        operator_name=_operator_name(),
+    )
     return draw(
         request,
         "playtests/project.html",
         {
             "lab": lab,
-            "builds": lab.builds.all(),
+            "builds": builds,
             "selected_build": selected,
             "rounds": page,
             "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
             "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
-            "can_configure": can_configure(request.user, lab),
+            "can_configure": configurable,
+            "guide": guide,
         },
     )
 
@@ -360,10 +478,7 @@ def run_export(request, project_id, round_id, run_id):
 @require_safe
 def operations(request):
     if not is_operator(request.user):
-        return HttpResponseForbidden(
-            _("Only %(operator)s can view this diagnostic.")
-            % {"operator": getattr(settings, "PLAYTESTS_OPERATOR_NAME", "Playtest Lab operator")}
-        )
+        return HttpResponseForbidden(_("Only %(operator)s can view this diagnostic.") % {"operator": _operator_name()})
     try:
         return JsonResponse(operations_lib.snapshot())
     except Exception as exc:
