@@ -86,7 +86,7 @@ The developer CLI supports versioned manifests, authenticated apply/dry-run, rou
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Standard Telemetry, Unity 6 SDK & CLI** | `playtest_lab/`, `packages/unity/`, `apps/playtests/setup_views.py` | Configurable `standard-1` adapter with immutable per-build definitions, operator setup & public config downloads, Unity 6 desktop SDK with consent/queue/export and tutorial sample, and portable `playtest` CLI (`init`, `validate`, `doctor`). |
 | **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. The core ships `standard-1` (`playtest_lab/`); optional reference packages provide *The Awakening of Cthulhu* (`awakening-1`..`7`) and *Lane Heroes* (`laneheroes-1`) in `adapters_builtin`. |
-| **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
+| **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/maintainer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
 | **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
 
 ## Quickstart
@@ -168,7 +168,7 @@ Reverse Proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
 Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
   ├─ Shared v1 Envelope + Adapter Registry (adapters_builtin/registry.json + external registries)
   ├─ Transactional Ingestion (idempotent receipts, comment redaction, 409 conflicts)
-  ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / operator, EN/ES)
+  ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / maintainer / operator, EN/ES)
   └─ Scheduled Retention Purge (6-month expiry + /readyz/ heartbeat check)
 ```
 

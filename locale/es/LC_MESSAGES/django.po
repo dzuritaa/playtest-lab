@@ -1485,6 +1485,9 @@ msgstr "Lector"
 msgid "Reviewer"
 msgstr "Revisor"
 
+msgid "Maintainer"
+msgstr "Responsable del proyecto"
+
 msgid "Round %(pk)s references a missing build."
 msgstr "La ronda %(pk)s hace referencia a una build que no existe."
 
@@ -2000,8 +2003,8 @@ msgstr ""
 "Un identificador por línea, en el orden previsto. Usa letras minúsculas, "
 "números y guiones bajos; empieza con una letra."
 
-msgid "Only an operator can configure collection."
-msgstr "Solo un operador puede configurar la captura."
+msgid "Only a project maintainer or an operator can configure collection."
+msgstr "Solo quien mantiene el proyecto o un operador puede configurar la captura."
 
 msgid "Open round and enable uploads"
 msgstr "Abrir ronda y habilitar envíos"
@@ -2395,3 +2398,9 @@ msgstr "Deja el campo en blanco para usar el título del juego como nombre del e
 
 msgid "Web build settings"
 msgstr "Configuración de la build web"
+
+msgid "An operator opens or resumes rounds for human playtesters."
+msgstr "Un operador abre o reanuda las rondas con jugadores humanos."
+
+msgid "An operator opens or resumes rounds for human playtesters. You can pause uploads at any time."
+msgstr "Un operador abre o reanuda las rondas con jugadores humanos. Puedes pausar los envíos en cualquier momento."

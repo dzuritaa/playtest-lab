@@ -1,6 +1,7 @@
 """Operator setup and project-scoped configuration downloads for standard telemetry."""
 
 from datetime import timedelta
+import logging
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -15,16 +16,18 @@ from playtest_lab.label import canonical_bytes, label_sha256, short_hash
 
 from .configuration import client_configuration, create_build, create_game, create_round, round_label, set_collection
 from .models import PlaytestRound, PlaytestRun
-from .permissions import is_operator
+from .permissions import can_configure, is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
 from .review import draw
 from .setup_forms import EventFieldFormSet, GameForm, StandardBuildForm, StandardRoundForm, definition_from_forms
 from .views import private_json
 
+logger = logging.getLogger(__name__)
+
 
 def denied():
-    return HttpResponseForbidden(_("Only an operator can configure collection."))
+    return HttpResponseForbidden(_("Only a project maintainer or an operator can configure collection."))
 
 
 @private
@@ -51,7 +54,7 @@ def new_game(request):
 @require_http_methods(["GET", "POST"])
 def new_build(request, project_id):
     lab = project_for(request.user, project_id)
-    if not is_operator(request.user):
+    if not can_configure(request.user, lab):
         return denied()
     previous = lab.builds.filter(adapter="standard-1").order_by("-created_at").first()
     definition = previous.telemetry_definition if previous else DEFAULT_DEFINITION
@@ -97,7 +100,7 @@ def new_build(request, project_id):
 @require_http_methods(["GET", "POST"])
 def new_round(request, project_id, build_id):
     lab = project_for(request.user, project_id)
-    if not is_operator(request.user):
+    if not can_configure(request.user, lab):
         return denied()
     build = get_object_or_404(lab.builds, pk=build_id, adapter="standard-1")
     form = StandardRoundForm(request.POST if request.method == "POST" else None)
@@ -130,13 +133,19 @@ def connect(request, project_id, round_id):
     round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
     error = None
     if request.method == "POST":
-        if not is_operator(request.user):
+        action = request.POST.get("action")
+        if not can_configure(request.user, lab):
             return denied()
+        if action == "open" and not round_.is_test and not is_operator(request.user):
+            # Real players see the operator on the frozen label: the operator opens human rounds.
+            return HttpResponseForbidden(_("An operator opens or resumes rounds for human playtesters."))
         try:
-            set_collection(round_, request.POST.get("action"))
+            set_collection(round_, action)
         except ValidationError as exc:
             error = exc
         else:
+            # Who changed collection on a shared server; identifiers only, no player data.
+            logger.info("playtest_collection_changed action=%s round=%s user=%s", action, round_.pk, request.user.pk)
             return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
     latest = PlaytestRun.objects.visible_to(request.user).filter(round=round_).order_by("-last_received_at").first()
     return draw(
@@ -147,7 +156,8 @@ def connect(request, project_id, round_id):
             "round": round_,
             "latest": latest,
             "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
-            "operator": is_operator(request.user),
+            "can_configure": can_configure(request.user, lab),
+            "can_open": can_configure(request.user, lab) and (round_.is_test or is_operator(request.user)),
             "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
             "origin_allowed": not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
             "error": error,

@@ -137,6 +137,7 @@ class PlaytestMembership(TimeStampedModel):
     class Role(models.TextChoices):
         READER = "reader", _("Reader")
         REVIEWER = "reviewer", _("Reviewer")
+        MAINTAINER = "maintainer", _("Maintainer")
 
     project = models.ForeignKey(
         PlaytestProject, on_delete=models.CASCADE, related_name="memberships", verbose_name=_("project")
@@ -155,7 +156,9 @@ class PlaytestMembership(TimeStampedModel):
         verbose_name_plural = _("Playtest Lab memberships")
         constraints = [
             models.UniqueConstraint(fields=["project", "user"], name="playtest_one_assignment_per_user"),
-            models.CheckConstraint(condition=Q(role__in=["reader", "reviewer"]), name="playtest_valid_membership_role"),
+            models.CheckConstraint(
+                condition=Q(role__in=["reader", "reviewer", "maintainer"]), name="playtest_valid_membership_role"
+            ),
         ]
 
     def __str__(self):

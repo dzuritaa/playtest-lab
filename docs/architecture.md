@@ -130,7 +130,7 @@ See [docs/adding-an-adapter.md](adding-an-adapter.md) and [docs/versioning.md](v
 
 ```text
 registry.Studio ──< registry.Project ──1:1 (PROTECT)── PlaytestProject
-                                                         ├──< PlaytestMembership (user, reader|reviewer, is_active)
+                                                         ├──< PlaytestMembership (user, reader|reviewer|maintainer, is_active)
                                                          ├──1:1 PlaytestBudget (daily_* and retained_* counters)
                                                          ├──< PlaytestOperatorPurge (read-only early-purge audit; no player IDs)
                                                          └──< PlaytestBuild (immutable adapter/ruleset/revision)
@@ -176,6 +176,7 @@ For the full threat model—including why `collection_id` is a public write key 
 
 - **Roles:**
   - **Operator:** active user with `is_staff=True` and `playtests.manage_playtests`. Manages Playtest Lab projects, memberships, builds, and rounds in `/admin/` and reads `/playtests/operations/`. Standard Django model permissions or studio membership alone never grant Lab administration. Creating `registry.Studio` and `registry.Project` catalog rows in `/admin/` uses standard Django `registry` model permissions (or superuser access).
+  - **Maintainer:** active user with an active `PlaytestMembership(role="maintainer")` on a specific `PlaytestProject`. Has reviewer access to that project and can create its standard builds and rounds, open or resume synthetic rounds and pause any round in `/playtests/setup/`. Only operators open or resume rounds for human playtesters, because the frozen data label names the operator as the contact for players. Collection changes from the panel are logged as `playtest_collection_changed` with the user ID. Cannot create games, manage memberships, use `/admin/`, read `/playtests/operations/` or purge data. Use it to let a team or student run its own playtests on a shared server.
   - **Reviewer:** active user with an active `PlaytestMembership(role="reviewer")` on a specific `PlaytestProject`. Can view/export that project's rounds and runs and record `PlaytestDecision` notes (POST with CSRF).
   - **Reader:** active user with an active `PlaytestMembership(role="reader")`. Read-only access to review pages and exports for that project.
 - **Public write-only collection address (`collection_id`):** `collection_id` routes ingestion to one round and never grants read access. Because it is embedded in shipped game builds, it is **not** a secret; see [Threat Model & Data Integrity](threat-model.md).

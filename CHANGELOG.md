@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Project `maintainer` role (migration `playtests.0012`). Maintainers review their project and create standard builds and rounds, open synthetic rounds and pause collection for that project only, so a team or student can run its own playtests on a shared server without operator rights. Opening or resuming human rounds, games, memberships, admin, diagnostics and purges remain operator-only. Panel collection changes are logged with the user ID. Before reversing `0012`, change or deactivate maintainer memberships.
+
 ### Changed
 
 - New standard rounds default to synthetic tests with free-text comment storage off in the panel and CLI. Human playtests and comment storage are separate choices. Existing rounds, imports and reference adapters keep their settings.
