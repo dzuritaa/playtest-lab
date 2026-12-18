@@ -1,8 +1,18 @@
 """Gunicorn configuration for Playtest Lab."""
 
+from collections.abc import Mapping
 import os
 
-bind = os.environ.get("GUNICORN_BIND", "0.0.0.0:8000")
+
+def resolve_bind(env: Mapping[str, str] = os.environ) -> str:
+    explicit = (env.get("GUNICORN_BIND") or "").strip()
+    if explicit:
+        return explicit
+    port = (env.get("PORT") or "").strip()
+    return f"0.0.0.0:{port or '8000'}"
+
+
+bind = resolve_bind()
 workers = int(os.environ.get("GUNICORN_WORKERS", "2"))
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "30"))
 graceful_timeout = int(os.environ.get("GUNICORN_GRACEFUL_TIMEOUT", "30"))
