@@ -120,3 +120,13 @@ development database, or restore its published-release backup before upgrading.
 For operational rollback, stop the new workers and restore the complete backup
 with its matching previous release. Do not run old code against the upgraded
 schema or depend on reversing migrations to recover newly collected data.
+
+## Upgrade notes by release
+
+### Upgrading from a reference-enabled installation
+
+The default distribution now contains standard telemetry only. Install the optional reference packages required by existing builds before replacing a server. Follow [reference packages and the read-only upgrade preflight](reference-adapters.md); missing stored adapters stop startup with `playtests.E012`. Migration `0010` adds hash-only, revocable project API credentials.
+
+### Upgrading from v0.9.0-beta
+
+Back up the published installation, retain `apps.alumni` as a migrations-only installed app, run the forward migrations, and rebuild derived summaries. Migration `playtests.0008` backfills/indexes round-scoped tester erasure digests and adds optional project rate/budget overrides editable in admin. Migration `playtests.0009` adds immutable `PlaytestBuild.telemetry_definition` (empty `{}` for existing builds) and `PlaytestRound.is_test` (`False` for existing rounds) without changing existing adapter contracts; do not reverse `0009` after creating `standard-1` builds, as that discards their definitions. Wire ceilings remain fixed; operational policy may be raised or lowered within validated bounds (see [ingestion policy](ingestion.md#operator-policy)). The migrations redact comments stored by v0.9.0-beta and drop the unused `Studio.owner` / `Studio.members` fields. Follow [Upgrading a published standalone installation](#upgrading-a-published-standalone-installation), including the warning for unpublished databases with rewritten initial migrations.

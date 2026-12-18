@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The README starts with three paths: try the demo, connect a Unity game to an existing server, or host the server. Development commands moved to CONTRIBUTING.md and release upgrade notes to docs/versioning.md.
 - New standard rounds default to synthetic tests with free-text comment storage off in the panel and CLI. Human playtests and comment storage are separate choices. Existing rounds, imports and reference adapters keep their settings.
 - The first game can use its title as the studio name. Custom event properties and web origins are now in expandable sections that work without JavaScript.
 - The CLI explains known remote failures and suggests a next step without printing server messages. JSON diagnostics and exit codes retain their format and meaning.
