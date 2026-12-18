@@ -112,6 +112,18 @@ class LabelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_export(self.label, self.export, fingerprint[:15])
 
+    def test_verify_export_accepts_legacy_draft_and_final_label_status(self):
+        self.assertNotIn("label_status", self.export["configuration"])
+        self.assertTrue(verify_export(self.label, self.export)["ok"])
+        for status in ("draft", "final"):
+            export = deepcopy(self.export)
+            export["configuration"]["label_status"] = status
+            self.assertTrue(verify_export(self.label, export)["ok"])
+        invalid = deepcopy(self.export)
+        invalid["configuration"]["label_status"] = "unknown"
+        with self.assertRaises(ValueError):
+            verify_export(self.label, invalid)
+
     def test_empty_and_gapped_exports_do_not_claim_complete_history(self):
         self.assertTrue(verify_export(self.label, self.export)["complete_record"])
         for mode in ("empty", "gap", "omitted"):

@@ -15,6 +15,9 @@ namespace PlaytestLab
         public TextAsset configuration;
         public string LabelSha256 => string.IsNullOrEmpty(config?.label_sha256) ? null : config.label_sha256;
         public string LabelUrl => config == null ? null : config.server_url.TrimEnd('/') + "/playtests/labels/" + config.round_id + "/";
+        public string ConfigurationWarning => config?.label_status == "draft" && !config.is_test
+            ? "DRAFT: the data label may change. Download the FINAL configuration after opening the round before collecting player data."
+            : null;
         public bool HasConsent { get; private set; }
         public string LastError { get; private set; }
         public int PendingEvents => journal == null ? 0 : CountPending();
@@ -45,6 +48,7 @@ namespace PlaytestLab
             try
             {
                 config = TelemetryProtocol.ParseConfiguration(json);
+                if (ConfigurationWarning != null) Debug.LogWarning(ConfigurationWarning);
                 storage = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json");
                 LastError = null;
                 return true;

@@ -41,6 +41,16 @@ def config_file(path):
     )
 
 
+def label_notice(config):
+    status = config.get("label_status")
+    if not status:
+        return {}
+    notice = {"label_status": status}
+    if status == "draft":
+        notice["warning"] = "DRAFT: the data label can change. Export the FINAL configuration after opening the round."
+    return notice
+
+
 def validate_record(raw, config_path):
     document = json.loads(raw, object_pairs_hook=unique_keys, parse_constant=reject_constant)
     if isinstance(document, dict) and "manifest_version" in document:
@@ -216,7 +226,7 @@ def main(argv=None):
                     with Path(args.output).open("x", encoding="utf-8") as stream:
                         json.dump(configuration, stream, indent=2, allow_nan=False)
                         stream.write("\n")
-                    result = {"ok": True, "command": "config", "output": args.output}
+                    result = {"ok": True, "command": "config", "output": args.output, **label_notice(configuration)}
         elif args.command == "init":
             if args.manifest:
                 if not args.server_url or not args.project_id:
@@ -232,6 +242,8 @@ def main(argv=None):
                     json.dump(config, stream, indent=2, allow_nan=False)
                     stream.write("\n")
             result = {"ok": True, "command": "init", "output": str(destination), "dry_run": args.dry_run}
+            if not args.manifest:
+                result.update(label_notice(config))
         elif args.command == "validate":
             result = validate_record(read_file(args.batch), args.config)
         else:
@@ -247,6 +259,7 @@ def main(argv=None):
             result = {
                 "ok": True,
                 "command": "doctor",
+                **label_notice(config),
                 "scope": "configuration_and_public_readiness",
                 "message": "Configuration valid; server ready. Check round permissions, pause state and first receipt in the panel.",
             }
@@ -273,6 +286,8 @@ def main(argv=None):
             error = "FAIL  Invalid input: " + safe_text(error)
         print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
         return 1
+    if not args.json and "label_status" in result:
+        print(result.get("warning", "FINAL: the data label is frozen."), file=sys.stderr)
     print(json.dumps(result) if args.json else result.get("message", json.dumps(result)))
     return 0
 

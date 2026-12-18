@@ -17,6 +17,7 @@ CONFIG_SCHEMA = closed(
         "closes_at": {"type": "string", "maxLength": 64},
         "is_test": {"type": "boolean"},
         "definition": {"type": "object"},
+        "label_status": {"enum": ["draft", "final"]},
         "label_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
     },
     required=[

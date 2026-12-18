@@ -177,7 +177,7 @@ def client_config(request, project_id, round_id):
         config = client_configuration(round_)
     except ValidationError:
         return HttpResponseBadRequest(_("Set a scheduled close before downloading client configuration."))
-    return private_json(config, attachment=f"playtest-{round_.pk}.json")
+    return private_json(config, attachment=f"playtest-{round_.label_status}-{round_.pk}.json")
 
 
 @require_safe

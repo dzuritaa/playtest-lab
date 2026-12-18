@@ -102,6 +102,34 @@ class PublishedLabelTests(ProjectFixture):
         self.assertEqual(self.client.get(self.page).status_code, 404)
         self.assertEqual(self.client.get(self.json_url).status_code, 404)
 
+    def test_human_download_changes_from_draft_to_final_when_contact_is_frozen(self):
+        round_ = self.standard_build.rounds.create(
+            label="Human", question="Ready?", closes_at=self.standard_round.closes_at, is_test=False
+        )
+        self.client.force_login(self.operator)
+        args = [self.lab.pk, round_.pk]
+        connect = reverse("playtests:connect", args=args)
+        url = reverse("playtests:client_config", args=args)
+        draft = self.client.get(url)
+        self.assertEqual(draft.json()["label_status"], "draft")
+        self.assertIn("playtest-draft-", draft["Content-Disposition"])
+        self.assertContains(self.client.get(connect), "DRAFT —")
+        with translation.override("es"):
+            self.assertContains(self.client.get(connect, HTTP_ACCEPT_LANGUAGE="es"), "BORRADOR —")
+        with override_settings(PLAYTESTS_OPERATOR_CONTACT="mailto:help@example.org"):
+            opened = set_collection(round_, "open")
+        set_collection(opened, "pause")
+        final = self.client.get(url)
+        self.assertEqual(final.json()["label_status"], "final")
+        self.assertEqual(final.json()["label_sha256"], opened.label_sha256)
+        self.assertNotEqual(final.json()["label_sha256"], draft.json()["label_sha256"])
+        self.assertIn("playtest-final-", final["Content-Disposition"])
+        self.assertContains(self.client.get(connect), "FINAL —")
+        with translation.override("es"):
+            self.assertContains(
+                self.client.get(connect, HTTP_ACCEPT_LANGUAGE="es"), "FINAL — La etiqueta de datos ya está fija."
+            )
+
     def test_comments_change_hash_before_open_and_freeze_after_open(self):
         original = label_sha256(round_label(self.standard_round))
         self.standard_round.comments_enabled = True

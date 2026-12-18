@@ -272,8 +272,13 @@ class IndependentCliTests(RemoteFixture, LiveServerTestCase):
             self.call("apply", path, "--token-file", token)
             self.call("apply", path, "--token-file", token)
             round_id = self.spec["round"]["id"]
-            self.call("config", "export", round_id, *common, "--output", config)
+            draft = self.call("config", "export", round_id, *common, "--output", Path(folder) / "draft.json")
+            self.assertEqual(draft["label_status"], "draft")
+            self.assertIn("FINAL", draft["warning"])
             self.call("round", "open", round_id, *common)
+            final = self.call("config", "export", round_id, *common, "--output", config)
+            self.assertEqual(final["label_status"], "final")
+            self.assertNotIn("warning", final)
             settings_ = json.loads(config.read_text())
             # Shared envelope only; every observation belongs to this independent example.
             batch = json.loads((ROOT / "contracts/playtests/standard-1/batch.json").read_text())
