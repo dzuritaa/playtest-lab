@@ -1,0 +1,7 @@
+{% load i18n %}<div id="lab-checklist"{% if not latest %} hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#lab-checklist" hx-swap="outerHTML"{% endif %}>
+<p class="lab-muted">{% if ready %}{% translate "All set. Uploads from this configuration are accepted." %}{% else %}{% translate "Not ready yet. Fix the first item marked To do." %}{% endif %}</p>
+<ol class="lab-checklist" aria-labelledby="lab-checklist-heading">
+{% for check in checks %}<li class="lab-check {% if check.ok %}lab-check--ok{% else %}lab-check--todo{% endif %}"><strong>{% if check.ok %}{% translate "Done" %}{% else %}{% translate "To do" %}{% endif %}</strong> · {{ check.label }}{% if not check.ok and check.hint %}<p{% if check.alert and not polled %} role="alert"{% endif %}>{{ check.hint }}</p>{% endif %}</li>
+{% endfor %}</ol>
+{% if latest %}<p><a href="{% url 'playtests:run' lab.pk round.pk latest.pk %}">{% translate "Open reference run" %}</a></p>{% endif %}
+</div>

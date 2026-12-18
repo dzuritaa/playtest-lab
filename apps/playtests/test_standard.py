@@ -176,8 +176,9 @@ class StandardTests(ProjectFixture):
         self.assertEqual(self.client.get("/readyz/").status_code, 200)
         self.assertEqual(self.post(self.body).status_code, 201)
         recovered_page = self.client.get(connect)
-        self.assertContains(recovered_page, "Uploads enabled")
+        self.assertContains(recovered_page, "Done</strong> · Server accepts uploads")
         self.assertNotContains(recovered_page, "retention maintenance failed or is overdue")
+        self.assertNotContains(recovered_page, 'role="alert"')
 
     @override_settings(MAINTENANCE_MAX_AGE_MINUTES=15)
     def test_fresh_install_retention_gate_matches_collection_state(self):
@@ -203,6 +204,35 @@ class StandardTests(ProjectFixture):
         self.assertEqual(blocked["Retry-After"], "120")
         self.assertTrue(purge(apply=True)["complete"])
         self.assertEqual(self.post(self.body).status_code, 201)
+
+    @override_settings(PLAYTESTS_ALLOWED_ORIGINS=[])
+    def test_connection_checklist_polls_until_the_first_upload_and_names_the_next_step(self):
+        self.client.force_login(self.operator)
+        connect = reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk])
+        # The origin is frozen with the label; a direct update stands in for a round created with it.
+        rounds = type(self.standard_round).objects.filter(pk=self.standard_round.pk)
+        rounds.update(browser_origin="https://game.example.invalid")
+        waiting = self.client.get(connect)
+        self.assertContains(waiting, 'hx-trigger="every 5s"')
+        self.assertContains(waiting, "Done</strong> · Round is open")
+        self.assertContains(
+            waiting, "Ask the operator to add https://game.example.invalid to PLAYTESTS_ALLOWED_ORIGINS."
+        )
+        self.assertContains(waiting, "To do</strong> · First upload received")
+        self.assertNotContains(waiting, "Open reference run")
+        # A server-wide problem is announced once on load; the silent poll repeats the text without the alert.
+        with override_settings(PLAYTESTS_COLLECTION_ENABLED=False):
+            self.assertContains(self.client.get(connect), 'role="alert"')
+            polled = self.client.get(connect, HTTP_HX_REQUEST="true")
+            self.assertContains(polled, "Server collection is disabled.")
+            self.assertNotContains(polled, 'role="alert"')
+        rounds.update(browser_origin="")
+        self.assertEqual(self.post(self.body).status_code, 201)
+        received = self.client.get(connect)
+        self.assertNotContains(received, "hx-trigger")
+        self.assertContains(received, "Done</strong> · First upload received")
+        self.assertContains(received, "All set.")
+        self.assertContains(received, "Open reference run")
 
     def test_ingestion_retry_rebuild_and_private_report_agree(self):
         first = self.post(self.body)
@@ -440,7 +470,9 @@ class MaintainerRoleTests(ProjectFixture):
         project_page = self.client.get(reverse("playtests:review_project", args=[self.lab.pk]))
         self.assertContains(project_page, reverse("playtests:new_build", args=[self.lab.pk]))
         round_, url = self.configure("student-1")
-        self.assertContains(self.client.get(url), 'value="open"')
+        page = self.client.get(url)
+        self.assertContains(page, 'value="open"')
+        self.assertContains(page, "Select Open round and enable uploads below.")
         with self.assertLogs("apps.playtests.setup_views", "INFO") as logs:
             self.assertEqual(self.client.post(url, {"action": "open"}).status_code, 302)
         self.assertIn(f"action=open round={round_.pk} user={self.maintainer.pk}", logs.output[0])
@@ -452,7 +484,9 @@ class MaintainerRoleTests(ProjectFixture):
 
     def test_only_an_operator_opens_or_resumes_a_human_round(self):
         round_, url = self.configure("student-human", human_playtest="on")
-        self.assertNotContains(self.client.get(url), 'value="open"')
+        page = self.client.get(url)
+        self.assertNotContains(page, 'value="open"')
+        self.assertContains(page, "An operator opens rounds for human playtesters. Ask them to open this one.")
         self.assertEqual(self.client.post(url, {"action": "open"}).status_code, 403)
         round_.refresh_from_db()
         self.assertIsNone(round_.opened_at)
