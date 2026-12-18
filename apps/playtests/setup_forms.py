@@ -6,17 +6,29 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.registry.models import Studio
+from apps.registry.validators import prohibit_controls
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition
 
 
 class GameForm(forms.Form):
+    title = forms.CharField(max_length=160, validators=[prohibit_controls], label=_("Game title"))
     studio = forms.ModelChoiceField(Studio.objects.all(), required=False, label=_("Existing studio"))
-    studio_name = forms.CharField(max_length=160, required=False, label=_("Or create a studio"))
-    title = forms.CharField(max_length=160, label=_("Game title"))
+    studio_name = forms.CharField(
+        max_length=160, required=False, validators=[prohibit_controls], label=_("Or create a studio")
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not Studio.objects.exists():
+            del self.fields["studio"]
+            self.fields["studio_name"].label = _("Studio name (optional)")
+            self.fields["studio_name"].help_text = _("Leave blank to use the game title as the studio name.")
 
     def clean(self):
         data = super().clean()
-        if bool(data.get("studio")) == bool(data.get("studio_name")):
+        if "studio" not in self.fields:
+            data["studio_name"] = data.get("studio_name") or data.get("title")
+        elif bool(data.get("studio")) == bool(data.get("studio_name")):
             raise forms.ValidationError(_("Choose a studio or enter a new studio name."))
         return data
 

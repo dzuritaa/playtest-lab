@@ -2386,3 +2386,12 @@ msgstr "PASS indica que los datos revisados coinciden con la etiqueta. LIMITED P
 
 msgid "Set PLAYTESTS_OPERATOR_CONTACT to a public HTTPS or mailto URL for deletion requests before opening this round. Then download the updated client configuration."
 msgstr "Antes de abrir esta ronda, configura PLAYTESTS_OPERATOR_CONTACT con una dirección pública HTTPS o mailto para las solicitudes de eliminación. Luego descarga la configuración actualizada del cliente."
+
+msgid "Studio name (optional)"
+msgstr "Nombre del estudio (opcional)"
+
+msgid "Leave blank to use the game title as the studio name."
+msgstr "Deja el campo en blanco para usar el título del juego como nombre del estudio."
+
+msgid "Web build settings"
+msgstr "Configuración de la build web"

@@ -35,7 +35,9 @@ def new_game(request):
     form = GameForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         lab = create_game(
-            form.cleaned_data["title"], studio=form.cleaned_data["studio"], studio_name=form.cleaned_data["studio_name"]
+            form.cleaned_data["title"],
+            studio=form.cleaned_data.get("studio"),
+            studio_name=form.cleaned_data["studio_name"],
         )
         return redirect("playtests:new_build", project_id=lab.pk)
     return draw(
