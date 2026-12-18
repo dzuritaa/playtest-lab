@@ -111,6 +111,7 @@ class IngestionLockTests(TransactionTestCase):
         old.update(collection_id=str(expired_round.collection_id), round_id=str(expired_round.pk))
         with patch("apps.playtests.ingestion.timezone.now", return_value=past):
             receive_batch(old)
+        PlaytestRun.objects.update(expires_at=timezone.now() - timedelta(hours=1))
         inside, release = Event(), Event()
         with ThreadPoolExecutor(max_workers=2) as pool:
             held = pool.submit(self.paused_ingestion, tester_body(self.body), inside, release)

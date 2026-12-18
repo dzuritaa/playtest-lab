@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.models import MaintenanceHeartbeat
 
+from .collection import clear_retention_cache
 from .contract_limits import six_months_after as retention_expiry
 from .erasure_keys import tester_erasure_hash
 from .models import (
@@ -404,6 +405,7 @@ def purge(*, apply=False, limit=25, batch_size=1, time_budget=15, now=None):
                 "last_failures": ",".join(failure_codes)[:300],
             }
         MaintenanceHeartbeat.objects.update_or_create(name=HEARTBEAT, defaults=values)
+        clear_retention_cache()
     return result
 
 

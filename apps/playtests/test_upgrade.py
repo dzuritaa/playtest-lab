@@ -16,6 +16,7 @@ from .comments import redact as live_redact
 from .contract import ROOT, compact
 from .contract_limits import LIMITS
 from .ingestion import canonical, digest
+from .tests import healthy_purge
 
 
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
@@ -207,6 +208,7 @@ class PublishedUpgradeTests(TransactionTestCase):
         self.assert_legacy_comments_converted(current, run, project, plain, contact, legacy_batch["comment"])
         self.assertFalse(any(table.startswith("alumni_") for table in connection.introspection.table_names()))
         # A live legacy client extends its old run: two events deduplicate, three arrive.
+        healthy_purge()
         response = self.post(batch)
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["accepted_events"], 3)

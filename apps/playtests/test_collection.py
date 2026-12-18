@@ -7,7 +7,9 @@ from unittest.mock import patch
 from django.test import override_settings
 from django.utils import timezone
 
-from .collection import collection_error
+from apps.core.models import MaintenanceHeartbeat
+
+from .collection import clear_retention_cache, collection_error
 from .errors import IngestionError
 from .ingestion import check_collection, receive_batch
 from .models import PlaytestEvent, PlaytestRound, PlaytestRun
@@ -94,5 +96,33 @@ class CollectionPolicyTests(LabFixture):
             )
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error"], "collection_paused")
+        self.assertEqual(PlaytestRun.objects.count(), 0)
+        self.assertEqual(PlaytestEvent.objects.count(), 0)
+
+    def test_retention_failure_after_initial_admission_is_rechecked_under_lock(self):
+        self.addCleanup(clear_retention_cache)
+        self.round.closes_at = timezone.now() + timedelta(days=1)
+        self.round.collection_paused = False
+        self.round.save()
+        self.round.open()
+        payload = json.loads(
+            (Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures/new-run.json").read_text()
+        )
+        payload.update(
+            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
+        )
+
+        def fail_retention_after_admission(*args):
+            check_collection(*args)
+            MaintenanceHeartbeat.objects.filter(name="purge_playtests").update(last_failures="purge_batch_failed")
+            clear_retention_cache()
+
+        with patch("apps.playtests.receiver.check_collection", side_effect=fail_retention_after_admission):
+            response = self.client.post(
+                "/api/playtests/v1/batches/", json.dumps(payload), content_type="application/json"
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"], "collection_paused")
+        self.assertEqual(response["Retry-After"], "120")
         self.assertEqual(PlaytestRun.objects.count(), 0)
         self.assertEqual(PlaytestEvent.objects.count(), 0)

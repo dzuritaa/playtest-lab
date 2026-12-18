@@ -2360,6 +2360,9 @@ msgstr ""
 "comentarios pueden cambiarla; descarga la configuración de nuevo después de "
 "hacer cambios."
 
+msgid "Uploads are paused because retention maintenance failed or is overdue. Check playtest_status --check and restore the maintenance service. Uploads resume automatically after recovery."
+msgstr "Los envíos están en pausa porque la purga de datos falló o está atrasada. Ejecuta playtest_status --check y restablece el servicio de mantenimiento. Los envíos se reanudarán automáticamente cuando se resuelva el problema."
+
 msgid "Before you share"
 msgstr "Antes de compartir"
 

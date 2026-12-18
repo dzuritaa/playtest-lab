@@ -30,6 +30,7 @@ from .models import (
 )
 from .replay import canonical, digest, event_hash, normalized, replay, stored_items
 from .retention import charges
+from .tests import healthy_purge
 
 EXPORT = Path(__file__).resolve().parent / "testdata/gtc_web_export.json"
 FIXTURES = Path(__file__).resolve().parents[2] / "contracts/playtests/awakening-6/fixtures"
@@ -64,6 +65,7 @@ class ImportPlaytestConfigTests(TestCase):
         clock = patch("django.utils.timezone.now", return_value=ANCHOR)
         clock.start()
         self.addCleanup(clock.stop)
+        healthy_purge()
 
     def run_import(self, *args, path=EXPORT):
         output = StringIO()

@@ -8,17 +8,22 @@ from typing import Any
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
+from apps.core.models import MaintenanceHeartbeat
 from apps.registry.models import Studio
 from playtest_lab.client_config import validate_config
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition, validate_events
 
-from .models import PlaytestBuild, PlaytestRun
+from .collection import clear_retention_cache, collection_error
+from .models import PlaytestBudget, PlaytestBuild, PlaytestRateWindow, PlaytestRun, PlaytestTester
+from .operations import retention_problems
 from .replay import replay
+from .retention import purge
 from .summaries import rebuild_one
 from .tests import ProjectFixture
 
@@ -110,6 +115,94 @@ class StandardTests(ProjectFixture):
 
     def post(self, body):
         return self.client.post("/api/playtests/v1/batches/", json.dumps(body), content_type="application/json")
+
+    @override_settings(MAINTENANCE_MAX_AGE_MINUTES=15)
+    def test_retention_pauses_uploads_before_writes_and_recovers(self):
+        self.addCleanup(cache.clear)
+        self.client.force_login(self.operator)
+        connect = reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk])
+        old = timezone.now() - timedelta(minutes=16)
+
+        def assert_blocked(problem):
+            clear_retention_cache()
+            self.assertEqual(self.client.get("/readyz/").json()["problems"], [problem])
+            response = self.post(self.body)
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.json(), {"error": "collection_paused"})
+            self.assertEqual(response["Retry-After"], "120")
+            self.assertFalse(PlaytestRateWindow.objects.exists())
+            self.assertFalse(PlaytestRun.objects.filter(round=self.standard_round).exists())
+            with self.assertNumQueries(0):
+                self.assertEqual(collection_error(self.standard_round, project=self.lab).status, 503)
+
+        beats = MaintenanceHeartbeat.objects.all()
+        beats.update(last_success_at=old)
+        assert_blocked("playtest_purge_stale")
+        page = self.client.get(connect)
+        self.assertContains(page, 'role="alert"')
+        self.assertContains(page, "retention maintenance failed or is overdue")
+        self.assertNotContains(page, "Uploads enabled")
+        with translation.override("es"):
+            es_page = self.client.get(connect, HTTP_ACCEPT_LANGUAGE="es")
+            self.assertContains(es_page, 'role="alert"')
+            self.assertContains(es_page, "la purga de datos falló o está atrasada")
+        self.client.force_login(self.reader)
+        reader_page = self.client.get(connect)
+        self.assertNotContains(reader_page, "playtest_status --check")
+        self.assertNotContains(reader_page, "Uploads enabled")
+        self.client.force_login(self.operator)
+
+        beats.update(last_success_at=timezone.now(), last_failures="blocked_runs")
+        assert_blocked("playtest_purge_failed")
+        beats.update(last_failures="")
+        closed_past = timezone.now() - timedelta(days=20)
+        other = self.standard_build.rounds.create(
+            label="Older round",
+            question="Ready?",
+            opened_at=closed_past - timedelta(days=5),
+            closes_at=closed_past,
+            closed_at=closed_past,
+        )
+        PlaytestBudget.objects.get_or_create(project=self.lab)
+        tester = PlaytestTester.objects.create(round=other, client_id=uuid.uuid4())
+        PlaytestRun.objects.create(
+            project=self.lab, round=other, tester=tester, client_id=uuid.uuid4(), coverage="partial", expires_at=old
+        )
+        assert_blocked("playtest_retention_backlog")
+        # A real successful purge pass deletes the overdue run, refreshes the heartbeat, and clears the cache.
+        purged = purge(apply=True)
+        self.assertTrue(purged["complete"])
+        self.assertEqual(purged["deleted_runs"], 1)
+        self.assertEqual(self.client.get("/readyz/").status_code, 200)
+        self.assertEqual(self.post(self.body).status_code, 201)
+        recovered_page = self.client.get(connect)
+        self.assertContains(recovered_page, "Uploads enabled")
+        self.assertNotContains(recovered_page, "retention maintenance failed or is overdue")
+
+    @override_settings(MAINTENANCE_MAX_AGE_MINUTES=15)
+    def test_fresh_install_retention_gate_matches_collection_state(self):
+        self.addCleanup(cache.clear)
+        MaintenanceHeartbeat.objects.all().delete()
+        clear_retention_cache()
+        self.client.force_login(self.operator)
+        connect = reverse("playtests:connect", args=[self.lab.pk, self.standard_round.pk])
+
+        # Fresh install with collection disabled and no stored data is not blocked by retention.
+        with override_settings(PLAYTESTS_COLLECTION_ENABLED=False):
+            self.assertEqual(retention_problems(), [])
+            self.assertEqual(self.client.get("/readyz/").status_code, 200)
+            page = self.client.get(connect)
+            self.assertContains(page, "Server collection is disabled.")
+            self.assertNotContains(page, "retention maintenance failed or is overdue")
+
+        # Enabling collection without a purge heartbeat blocks uploads until the first purge pass succeeds.
+        clear_retention_cache()
+        blocked = self.post(self.body)
+        self.assertEqual(blocked.status_code, 503)
+        self.assertEqual(blocked.json(), {"error": "collection_paused"})
+        self.assertEqual(blocked["Retry-After"], "120")
+        self.assertTrue(purge(apply=True)["complete"])
+        self.assertEqual(self.post(self.body).status_code, 201)
 
     def test_ingestion_retry_rebuild_and_private_report_agree(self):
         first = self.post(self.body)

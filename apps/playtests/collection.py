@@ -1,9 +1,28 @@
 """One collection admission rule for configuration readers and ingestion."""
 
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 
 from .errors import IngestionError
+from .operations import retention_problems
+
+RETENTION_CACHE_SECONDS = 5
+
+
+def _retention_cache_key():
+    return f"playtests:retention:{settings.MAINTENANCE_MAX_AGE_MINUTES}"
+
+
+def clear_retention_cache():
+    cache.delete(_retention_cache_key())
+
+
+def retention_blocked():
+    if not settings.MAINTENANCE_MAX_AGE_MINUTES:
+        return False
+    # Share the result across requests and the locked ingestion recheck.
+    return bool(cache.get_or_set(_retention_cache_key(), retention_problems, timeout=RETENTION_CACHE_SECONDS))
 
 
 def collection_error(round_, *, project=None, now=None):
@@ -22,6 +41,7 @@ def collection_error(round_, *, project=None, now=None):
         or not round_.opened_at
         or now < round_.opened_at
         or not deadline
+        or retention_blocked()
     ):
         return IngestionError("collection_paused", 503, 120)
     return None

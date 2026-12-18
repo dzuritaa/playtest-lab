@@ -24,7 +24,7 @@ from .test_ingestion import FIXTURES
 from .tests import LabFixture
 
 
-@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=0)
 class RetentionTests(LabFixture):
     def setUp(self):
         self.first = datetime(2024, 8, 31, 12, tzinfo=UTC)
@@ -335,7 +335,7 @@ class RetentionTests(LabFixture):
         self.assertEqual(PlaytestReceipt.objects.get(pk=receipt_id).metadata_bytes, 256)
 
 
-@override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
+@override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=0)
 class PurgeIsolationTests(LabFixture):
     """A failing or blocked project never holds back purge of the others; readiness still fails."""
 

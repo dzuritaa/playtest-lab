@@ -34,7 +34,7 @@ from .models import (
 )
 from .retention import PurgeRefused, apply_erasures, export_erasures, operator_purge, purge, tester_erasure_hash
 from .test_ingestion import FIXTURES
-from .tests import LabFixture, create_build
+from .tests import LabFixture, create_build, healthy_purge
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
 
@@ -94,6 +94,7 @@ class OperatorPurgeTests(LabFixture):
         self.assertTrue(PlaytestRun.objects.filter(pk=self.run.pk).exists())
 
     def test_run_purge_releases_quota_keeps_decision_and_writes_an_audit_without_player_data(self):
+        heartbeat = MaintenanceHeartbeat.objects.values().get()
         budget = PlaytestBudget.objects.get(project=self.lab)
         daily = (budget.daily_events, budget.daily_bytes)
         retained = (budget.retained_events, budget.retained_bytes)
@@ -121,7 +122,7 @@ class OperatorPurgeTests(LabFixture):
         for identifier in (self.body["tester_id"], self.body["run_id"], self.body["session_id"]):
             self.assertNotIn(identifier, stored)
         # Scheduled purge state is untouched.
-        self.assertFalse(MaintenanceHeartbeat.objects.exists())
+        self.assertEqual(MaintenanceHeartbeat.objects.values().get(), heartbeat)
 
     @override_settings(PLAYTESTS_INGESTION_LIMITS={"max_project_retained_events": 5})
     def test_released_quota_lets_genuine_players_upload_again(self):
@@ -299,6 +300,7 @@ class OperatorPurgeAtomicityTests(TransactionTestCase):
     """Verify per-group atomicity between deletion, budget release, erasure ledger, and audit update."""
 
     def setUp(self):
+        healthy_purge()
         user_model = get_user_model()
         self.operator = user_model.objects.create_user(username="op-atomic", password="x", is_staff=True)
         self.operator.user_permissions.add(Permission.objects.get(codename="manage_playtests"))

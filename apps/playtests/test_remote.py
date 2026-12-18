@@ -27,6 +27,7 @@ from .adapters import ADAPTERS, configure_registries
 from .checks import check_stored_adapters
 from .configuration import apply_manifest, create_game
 from .models import PlaytestAccessToken, PlaytestBuild, PlaytestProject, PlaytestRound, PlaytestRun
+from .tests import healthy_purge
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,6 +59,7 @@ class RemoteFixture(UnitTestCase):
         saved = dict(ADAPTERS)
         self.addCleanup(lambda: (ADAPTERS.clear(), ADAPTERS.update(saved)))
         configure_registries([])
+        healthy_purge()
         self.project = create_game("Signal Garden", studio_name="Independent example")
         self.spec = spec(self.project.pk)
         self.secret, self.token = credential(self.project)
