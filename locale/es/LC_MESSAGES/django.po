@@ -2398,3 +2398,9 @@ msgstr "Deja el campo en blanco para usar el título del juego como nombre del e
 
 msgid "Web build settings"
 msgstr "Configuración de la build web"
+
+msgid "An operator opens or resumes rounds for human playtesters."
+msgstr "Un operador abre o reanuda las rondas con jugadores humanos."
+
+msgid "An operator opens or resumes rounds for human playtesters. You can pause uploads at any time."
+msgstr "Un operador abre o reanuda las rondas con jugadores humanos. Puedes pausar los envíos en cualquier momento."

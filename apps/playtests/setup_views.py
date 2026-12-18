@@ -1,6 +1,7 @@
 """Operator setup and project-scoped configuration downloads for standard telemetry."""
 
 from datetime import timedelta
+import logging
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -21,6 +22,8 @@ from .queries import lab_rounds, project_for
 from .review import draw
 from .setup_forms import EventFieldFormSet, GameForm, StandardBuildForm, StandardRoundForm, definition_from_forms
 from .views import private_json
+
+logger = logging.getLogger(__name__)
 
 
 def denied():
@@ -130,13 +133,19 @@ def connect(request, project_id, round_id):
     round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
     error = None
     if request.method == "POST":
+        action = request.POST.get("action")
         if not can_configure(request.user, lab):
             return denied()
+        if action == "open" and not round_.is_test and not is_operator(request.user):
+            # Real players see the operator on the frozen label: the operator opens human rounds.
+            return HttpResponseForbidden(_("An operator opens or resumes rounds for human playtesters."))
         try:
-            set_collection(round_, request.POST.get("action"))
+            set_collection(round_, action)
         except ValidationError as exc:
             error = exc
         else:
+            # Who changed collection on a shared server; identifiers only, no player data.
+            logger.info("playtest_collection_changed action=%s round=%s user=%s", action, round_.pk, request.user.pk)
             return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
     latest = PlaytestRun.objects.visible_to(request.user).filter(round=round_).order_by("-last_received_at").first()
     return draw(
@@ -148,6 +157,7 @@ def connect(request, project_id, round_id):
             "latest": latest,
             "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
             "can_configure": can_configure(request.user, lab),
+            "can_open": can_configure(request.user, lab) and (round_.is_test or is_operator(request.user)),
             "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
             "origin_allowed": not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS,
             "error": error,
