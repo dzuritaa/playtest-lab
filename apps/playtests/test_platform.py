@@ -316,6 +316,23 @@ class PlatformSettingsTests(SimpleTestCase):
         # Restore Django's configured LOGGING after verifying Gunicorn's dictConfig.
         logging.config.dictConfig(settings.LOGGING)
 
+    def test_gunicorn_bind_prefers_explicit_then_port_then_default(self):
+        def load_bind(**env):
+            spec = importlib.util.spec_from_file_location(
+                "gunicorn_conf_bind", REPO_ROOT / "config" / "gunicorn.conf.py"
+            )
+            assert spec is not None and spec.loader is not None
+            module = importlib.util.module_from_spec(spec)
+            with patch.dict(os.environ, env, clear=True):
+                spec.loader.exec_module(module)
+            return module.bind
+
+        self.assertEqual(load_bind(), "0.0.0.0:8000")
+        self.assertEqual(load_bind(PORT=""), "0.0.0.0:8000")
+        self.assertEqual(load_bind(PORT="8080"), "0.0.0.0:8080")
+        self.assertEqual(load_bind(GUNICORN_BIND="", PORT="8080"), "0.0.0.0:8080")
+        self.assertEqual(load_bind(GUNICORN_BIND="127.0.0.1:9000", PORT="8080"), "127.0.0.1:9000")
+
     def test_core_app_never_imports_playtests(self):
         core_dir = REPO_ROOT / "apps" / "core"
         for path in core_dir.rglob("*.py"):

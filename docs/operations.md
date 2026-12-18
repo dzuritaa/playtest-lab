@@ -45,7 +45,8 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 | `BIND_ADDRESS` | `127.0.0.1` | Host interface bound by Compose `web` service (keep loopback behind a reverse proxy). |
 | `PLAYTEST_LAB_IMAGE_TAG` | `local` | Compose image tag shared by migrate, web and maintenance; set a release-specific tag for deployment. |
 | `WEB_PORT` | `8000` | Host port bound by Compose `web` service. |
-| `GUNICORN_BIND` | `0.0.0.0:8000` | Bind address inside the container/process. |
+| `PORT` | Unset (`8000` fallback) | Standard container platform port. Used as `0.0.0.0:$PORT` by `config/gunicorn.conf.py` when `GUNICORN_BIND` is unset or empty. |
+| `GUNICORN_BIND` | `0.0.0.0:$PORT` or `0.0.0.0:8000` | Explicit bind address inside the container/process; overrides `PORT`. |
 | `GUNICORN_WORKERS` | `2` | Gunicorn worker count. |
 | `GUNICORN_TIMEOUT` | `30` | Gunicorn worker timeout in seconds. |
 | `GUNICORN_GRACEFUL_TIMEOUT` | `30` | Gunicorn graceful shutdown timeout in seconds. |
@@ -138,6 +139,74 @@ export GUNICORN_BIND="127.0.0.1:8000"
 Configure the hourly cron job documented in [deploy/README.md](../deploy/README.md#2-scheduled-retention-purge-6-month-expiry) so expired runs are physically purged and `/readyz/` stays green.
 
 The default 30-second cohort cache uses Django’s per-process `LocMemCache`. With multiple workers, each process keeps its own cached cohort results. Operators who need shared caching can configure a shared Django cache backend through `CACHES`; no shared cache service is required by default.
+
+## Run a shared instance for teams
+
+One Playtest Lab instance can host multiple independent teams (for example, a course cohort or multi-team jam) without granting operator or admin access to any team.
+
+### Managed container platform (PaaS) layout
+
+Deploy from the tracked Git repository (a tagged release or CI-built image from the root `Dockerfile`)—**never deploy directly from a local workstation**, so local `.env` files, scratch artifacts, or uncommitted edits never reach production.
+
+Run three managed components sharing the same database and environment:
+
+1. **Web service** — runs the `Dockerfile` default Gunicorn command. `config/gunicorn.conf.py` binds `0.0.0.0:$PORT` automatically when the platform sets `PORT` (falling back to `0.0.0.0:8000`, with `GUNICORN_BIND` as override). Configure `python manage.py migrate --noinput` as the pre-deploy command so schema migrations complete before new workers receive traffic.
+2. **Maintenance worker service** — runs `python manage.py playtest_maintenance --loop` using the same image and environment variables, with no public HTTP port. This keeps 6-month retention purges, erasure re-application, and summary rebuilds running continuously.
+3. **Managed PostgreSQL** — PostgreSQL 16+ with encrypted automated backups aligned with the 6-month retention window.
+
+Point the platform's container healthcheck at `/healthz/` (liveness only, no database query) so a transient retention delay does not cause restart loops. Keep `/readyz/` wired to external monitoring and alerting so operators are notified immediately if the database or retention heartbeat degrades (which also pauses ingestion automatically).
+
+### Required environment and edge protection
+
+Set at least these variables on both the web and maintenance services:
+
+- `DJANGO_SECRET_KEY` — 48+ character random secret.
+- `DATABASE_URL` — managed PostgreSQL connection URL.
+- `PUBLIC_BASE_URL` — canonical `https://...` URL (also sets the default `CSRF_TRUSTED_ORIGINS`).
+- `DJANGO_ALLOWED_HOSTS` — comma-separated public hostname(s).
+- `PLAYTESTS_OPERATOR_NAME` and `PLAYTESTS_OPERATOR_CONTACT` — display name and monitored `https://` or `mailto:` contact required before opening any human `standard-1` round.
+- `PLAYTESTS_COLLECTION_ENABLED` — keep `false` during initial setup; flip to `true` only after TLS, edge rate limits, and the maintenance worker are verified healthy.
+- `PLAYTESTS_INGESTION_LIMITS` — lower per-project rates and quotas so a single noisy or misconfigured build cannot crowd out other teams, for example:
+  `{"requests_per_project_per_minute": 30, "max_project_events_per_day": 10000, "max_project_retained_events": 100000, "max_project_retained_payload_bytes": 134217728}`.
+
+Place an edge proxy or CDN in front of the web service to replace [deploy/nginx.conf](../deploy/nginx.conf): terminate TLS, enforce per-IP rate limits on `/api/playtests/` (ingestion) and `/accounts/login/` (panel sign-in), cap ingestion request body size at `64k`, preserve `Referrer-Policy: no-referrer`, and omit query strings, `Referer`, and private routes from access logs. Verify that only the trusted proxy can set `X-Forwarded-Proto` (`DJANGO_SECURE_PROXY_SSL_HEADER`) and restrict `GUNICORN_FORWARDED_ALLOW_IPS` to the platform proxy boundary where supported.
+
+### Onboard a cohort (`playtest_cohort` and `maintainer` role)
+
+Use `manage.py playtest_cohort` to provision teams in one atomic transaction from a small `.json` or `.csv` file (game `title`, optional `studio` defaulting to `title`, and member `username`, `role` in `maintainer|reviewer|reader`, and optional `email`—omit `email` to store usernames only):
+
+```json
+{
+  "teams": [
+    {
+      "title": "Signal Garden",
+      "studio": "Team Alpha",
+      "members": [
+        {"username": "ana", "role": "maintainer"},
+        {"username": "luis", "role": "reviewer"}
+      ]
+    }
+  ]
+}
+```
+
+CSV uses columns `title,studio,username,role,email` (`studio` and `email` are optional) with one member per row. Validate first with `--dry-run`, then apply and write one-time passwords to a new mode-`0600` file (never printed to stdout or logs):
+
+```bash
+python manage.py playtest_cohort --input cohort.json --dry-run
+python manage.py playtest_cohort --input cohort.json --output /tmp/cohort-credentials.json
+```
+
+By default `playtest_cohort` refuses a game title or username that already exists, so a new team never gains access to another team's project because two cohorts chose the same name. Pass `--reuse-existing` for deliberate re-runs and role changes: it reuses existing games (by exact title), studios, and accounts without resetting existing passwords, creates missing accounts with random one-time passwords, and creates or updates `PlaytestMembership` rows. It never grants `is_staff`, `is_superuser`, or global permissions; on any validation or conflict error, the transaction rolls back and the output file is removed. Distribute each one-time password privately and delete the credentials file immediately after handoff.
+
+Assign team leads the `maintainer` role and teammates `reviewer` or `reader`:
+
+- **`maintainer`** can review their own project, create standard builds and rounds, open synthetic test rounds, and pause collection for that project.
+- **Operator-only** actions remain restricted to active staff users with `playtests.manage_playtests`: opening or resuming human rounds, creating/archiving games, managing memberships, `/admin/`, `/playtests/operations/`, and telemetry purges.
+
+### Player deletion requests
+
+All player deletion requests go to the shared instance's `PLAYTESTS_OPERATOR_CONTACT`, not to individual teams. The operator verifies each request and executes the audited, restore-durable tester purge (`manage.py purge_playtest_telemetry --tester <TESTER_UUID> --reason player_request --operator <USERNAME> --apply`).
 
 ## Scheduled retention purge and management commands
 

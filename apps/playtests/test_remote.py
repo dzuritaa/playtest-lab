@@ -21,12 +21,14 @@ from django.db import OperationalError, connection
 from django.test import Client, LiveServerTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from apps.registry.models import Project, Studio
 from playtest_lab.cli import main
 
 from .adapters import ADAPTERS, configure_registries
 from .checks import check_stored_adapters
 from .configuration import apply_manifest, create_game
-from .models import PlaytestAccessToken, PlaytestBuild, PlaytestProject, PlaytestRound, PlaytestRun
+from .models import PlaytestAccessToken, PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound, PlaytestRun
+from .permissions import can_configure, can_review, is_operator
 from .tests import healthy_purge
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -348,3 +350,378 @@ class ConfigurationConcurrencyTests(TransactionTestCase):
         self.assertEqual(PlaytestBuild.objects.count(), 1)
         self.assertEqual(PlaytestRound.objects.count(), 1)
         self.assertEqual({result["build"]["action"] for result in results}, {"create", "unchanged"})
+
+
+@override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[])
+class CohortCommandTests(TestCase):
+    def _run(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        call_command("playtest_cohort", *args, stdout=out, stderr=err)
+        return json.loads(out.getvalue()), out.getvalue(), err.getvalue()
+
+    def test_dry_run_validates_and_plans_without_writing_db_or_output_file(self):
+        User = get_user_model()
+        with tempfile.TemporaryDirectory() as folder:
+            cohort_path = Path(folder) / "cohort.json"
+            output_path = Path(folder) / "credentials.json"
+            cohort_path.write_text(
+                json.dumps(
+                    {
+                        "teams": [
+                            {
+                                "title": "Signal Garden",
+                                "studio": "Team Alpha",
+                                "members": [
+                                    {"username": "ana", "role": "maintainer"},
+                                    {"username": "luis", "role": "reviewer"},
+                                ],
+                            },
+                            {
+                                "title": "Moon Foundry",
+                                "members": [
+                                    {"username": "carla", "role": "maintainer"},
+                                    {"username": "luis", "role": "reader"},
+                                ],
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            summary, _, _ = self._run("--input", str(cohort_path), "--output", str(output_path), "--dry-run")
+            self.assertTrue(summary["ok"])
+            self.assertTrue(summary["dry_run"])
+            self.assertEqual(summary["credentials_written"], 0)
+            self.assertEqual(
+                summary["counts"],
+                {
+                    "teams_created": 2,
+                    "teams_reused": 0,
+                    "users_created": 3,
+                    "users_existing": 0,
+                    "memberships_created": 4,
+                    "memberships_updated": 0,
+                    "memberships_unchanged": 0,
+                },
+            )
+            self.assertEqual(summary["teams"][1]["studio"], "Moon Foundry")
+            self.assertIsNone(summary["teams"][0]["project_id"])
+            self.assertFalse(output_path.exists())
+            self.assertFalse(PlaytestProject.objects.exists())
+            self.assertFalse(Studio.objects.exists())
+            self.assertFalse(User.objects.exists())
+            self.assertFalse(PlaytestMembership.objects.exists())
+
+            # Dry-run also works without --output.
+            summary_no_out, _, _ = self._run("--input", str(cohort_path), "--dry-run")
+            self.assertEqual(summary_no_out["counts"]["teams_created"], 2)
+
+    def test_json_provisioning_writes_mode_0600_credentials_only_to_file_and_grants_no_staff_flags(self):
+        User = get_user_model()
+        with tempfile.TemporaryDirectory() as folder:
+            cohort_path = Path(folder) / "cohort.json"
+            output_path = Path(folder) / "credentials.json"
+            cohort_path.write_text(
+                json.dumps(
+                    {
+                        "teams": [
+                            {
+                                "title": "Signal Garden",
+                                "studio": "Shared Studio",
+                                "members": [
+                                    {"username": "ana", "role": "maintainer"},
+                                    {"username": "luis", "role": "reviewer", "email": "luis@example.invalid"},
+                                    {"username": "diego", "role": "reader"},
+                                ],
+                            },
+                            {
+                                "title": "Star Harbor",
+                                "studio": "Shared Studio",
+                                "members": [
+                                    {"username": "luis", "role": "maintainer"},
+                                ],
+                            },
+                            {
+                                "title": "Moon Foundry",
+                                "members": [
+                                    {"username": "carla", "role": "maintainer"},
+                                ],
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            summary, raw_stdout, raw_stderr = self._run("--input", str(cohort_path), "--output", str(output_path))
+            self.assertTrue(summary["ok"])
+            self.assertFalse(summary["dry_run"])
+            self.assertEqual(summary["credentials_written"], 4)
+            self.assertEqual(summary["counts"]["teams_created"], 3)
+            self.assertEqual(summary["counts"]["users_created"], 4)
+            self.assertEqual(summary["counts"]["memberships_created"], 5)
+
+            # Shared Studio is created once and reused by the second game.
+            self.assertEqual(Studio.objects.count(), 2)
+            self.assertEqual(summary["teams"][0]["studio_action"], "created")
+            self.assertEqual(summary["teams"][1]["studio_action"], "reused")
+            self.assertEqual(summary["teams"][2]["studio"], "Moon Foundry")
+
+            # Credentials file has mode 0600 and secrets never appear on stdout/stderr.
+            self.assertEqual(output_path.stat().st_mode & 0o777, 0o600)
+            creds_doc = json.loads(output_path.read_text(encoding="utf-8"))
+            creds_by_user = {item["username"]: item for item in creds_doc["credentials"]}
+            self.assertEqual(set(creds_by_user), {"ana", "luis", "diego", "carla"})
+            self.assertEqual(len(creds_by_user["luis"]["teams"]), 2)
+            for username, entry in creds_by_user.items():
+                password = entry["password"]
+                self.assertGreaterEqual(len(password), 16)
+                self.assertNotIn(password, raw_stdout)
+                self.assertNotIn(password, raw_stderr)
+                user = User.objects.get(username=username)
+                self.assertTrue(user.check_password(password))
+                self.assertTrue(user.is_active)
+                self.assertFalse(user.is_staff)
+                self.assertFalse(user.is_superuser)
+                self.assertFalse(is_operator(user))
+                self.assertEqual(user.user_permissions.count(), 0)
+                self.assertEqual(user.groups.count(), 0)
+
+            # Emails are only stored when explicitly given.
+            self.assertEqual(User.objects.get(username="ana").email, "")
+            self.assertEqual(User.objects.get(username="luis").email, "luis@example.invalid")
+
+            # Project-scoped roles work as expected.
+            signal = PlaytestProject.objects.get(project__title="Signal Garden")
+            ana = User.objects.get(username="ana")
+            luis = User.objects.get(username="luis")
+            diego = User.objects.get(username="diego")
+            self.assertTrue(can_configure(ana, signal))
+            self.assertTrue(can_review(ana, signal))
+            self.assertFalse(can_configure(luis, signal))
+            self.assertTrue(can_review(luis, signal))
+            self.assertFalse(can_configure(diego, signal))
+            self.assertFalse(can_review(diego, signal))
+
+    def test_csv_input_and_idempotent_rerun_with_role_update(self):
+        User = get_user_model()
+        with tempfile.TemporaryDirectory() as folder:
+            csv_path = Path(folder) / "cohort.csv"
+            first_out = Path(folder) / "creds-1.json"
+            second_out = Path(folder) / "creds-2.json"
+            third_out = Path(folder) / "creds-3.json"
+            csv_path.write_text(
+                "\ufefftitle,studio,username,role,email\n"
+                "Orbit Relay,Team Nova,sofia,maintainer,\n"
+                "\n"
+                "Orbit Relay,Team Nova,mateo,reader,mateo@example.invalid\n"
+                "Dust Runner,,elena,maintainer,\n",
+                encoding="utf-8",
+            )
+            first_summary, _, _ = self._run("--input", str(csv_path), "--output", str(first_out))
+            self.assertEqual(first_summary["counts"]["teams_created"], 2)
+            self.assertEqual(first_summary["counts"]["users_created"], 3)
+            self.assertEqual(first_summary["counts"]["memberships_created"], 3)
+            original_hash = User.objects.get(username="sofia").password
+
+            # Refuses to overwrite an existing credentials file.
+            with self.assertRaises(CommandError):
+                self._run("--input", str(csv_path), "--output", str(first_out))
+
+            # Without --reuse-existing, an existing game or account is a conflict: nothing changes, no file remains.
+            with self.assertRaisesMessage(CommandError, "already exists. Pass --reuse-existing"):
+                self._run("--input", str(csv_path), "--output", str(second_out))
+            self.assertFalse(second_out.exists())
+            with self.assertRaisesMessage(CommandError, "already exists. Pass --reuse-existing"):
+                self._run("--input", str(csv_path), "--dry-run")
+
+            # Idempotent re-run reuses games, studios, users, and memberships without resetting passwords.
+            second_summary, _, _ = self._run("--input", str(csv_path), "--output", str(second_out), "--reuse-existing")
+            self.assertEqual(
+                second_summary["counts"],
+                {
+                    "teams_created": 0,
+                    "teams_reused": 2,
+                    "users_created": 0,
+                    "users_existing": 3,
+                    "memberships_created": 0,
+                    "memberships_updated": 0,
+                    "memberships_unchanged": 3,
+                },
+            )
+            self.assertEqual(second_summary["credentials_written"], 0)
+            self.assertEqual(second_out.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(second_out.read_text(encoding="utf-8")), {"credentials": []})
+            self.assertEqual(User.objects.get(username="sofia").password, original_hash)
+            self.assertEqual(PlaytestProject.objects.count(), 2)
+            self.assertEqual(Studio.objects.count(), 2)
+
+            # Role change and reactivation update membership without resetting password or emitting credentials.
+            mateo = User.objects.get(username="mateo")
+            orbit = PlaytestProject.objects.get(project__title="Orbit Relay")
+            membership = PlaytestMembership.objects.get(project=orbit, user=mateo)
+            membership.is_active = False
+            membership.save(update_fields=["is_active"])
+            csv_path.write_text(
+                "title,studio,username,role,email\n"
+                "Orbit Relay,Team Nova,sofia,maintainer,\n"
+                "Orbit Relay,Team Nova,mateo,maintainer,mateo@example.invalid\n",
+                encoding="utf-8",
+            )
+            third_summary, _, _ = self._run("--input", str(csv_path), "--output", str(third_out), "--reuse-existing")
+            self.assertEqual(third_summary["counts"]["memberships_updated"], 1)
+            self.assertEqual(third_summary["counts"]["memberships_unchanged"], 1)
+            self.assertEqual(third_summary["credentials_written"], 0)
+            membership.refresh_from_db()
+            self.assertEqual(membership.role, PlaytestMembership.Role.MAINTAINER)
+            self.assertTrue(membership.is_active)
+
+    def test_new_team_with_an_existing_game_title_or_username_is_refused_by_default(self):
+        User = get_user_model()
+        create_game("Proyecto final", studio_name="Cohort 2026")
+        User.objects.create_user("ana", password="kept-password")
+        with tempfile.TemporaryDirectory() as folder:
+            cohort = Path(folder) / "cohort.csv"
+            out = Path(folder) / "creds.json"
+            for rows in (
+                "title,username,role\nProyecto final,nuevo,maintainer\n",
+                "title,username,role\nOtro juego,ana,maintainer\n",
+            ):
+                cohort.write_text(rows, encoding="utf-8")
+                with self.assertRaisesMessage(CommandError, "Pass --reuse-existing"):
+                    self._run("--input", str(cohort), "--output", str(out))
+                self.assertFalse(out.exists())
+        self.assertFalse(User.objects.filter(username="nuevo").exists())
+        self.assertFalse(PlaytestMembership.objects.exists())
+        self.assertEqual(PlaytestProject.objects.count(), 1)
+
+    def test_invalid_inputs_and_mid_transaction_conflict_roll_back_and_remove_output_file(self):
+        User = get_user_model()
+        create_game("Existing Game", studio_name="Original Studio")
+        with tempfile.TemporaryDirectory() as folder:
+            out_path = Path(folder) / "creds.json"
+            bad_cases = [
+                ("bad.txt", "title,username,role\n"),
+                ("bad_json.json", "{not valid json"),
+                (
+                    "bad_role.json",
+                    json.dumps({"teams": [{"title": "A", "members": [{"username": "u1", "role": "operator"}]}]}),
+                ),
+                (
+                    "staff_key.json",
+                    json.dumps(
+                        {"teams": [{"title": "A", "members": [{"username": "u1", "role": "reader", "is_staff": True}]}]}
+                    ),
+                ),
+                (
+                    "bad_user.json",
+                    json.dumps({"teams": [{"title": "A", "members": [{"username": "bad user", "role": "reader"}]}]}),
+                ),
+                (
+                    "bad_email.json",
+                    json.dumps(
+                        {"teams": [{"title": "A", "members": [{"username": "u1", "role": "reader", "email": "nope"}]}]}
+                    ),
+                ),
+                ("missing_col.csv", "title,username\nA,u1\n"),
+                ("unknown_col.csv", "title,username,role,is_staff\nA,u1,reader,true\n"),
+                ("dup_member.csv", "title,username,role\nA,u1,reader\nA,u1,reviewer\n"),
+                ("inconsistent_studio.csv", "title,studio,username,role\nA,S1,u1,reader\nA,S2,u2,reviewer\n"),
+                ("empty.csv", "title,username,role\n"),
+                ("extra_col.csv", "title,username,role\nA,u1,reader,extra\n"),
+                (
+                    "ctrl_title.json",
+                    json.dumps(
+                        {"teams": [{"title": "Bad\x00Title", "members": [{"username": "u1", "role": "reader"}]}]}
+                    ),
+                ),
+                (
+                    "dup_team.json",
+                    json.dumps(
+                        {
+                            "teams": [
+                                {"title": "A", "members": [{"username": "u1", "role": "reader"}]},
+                                {"title": "A", "members": [{"username": "u2", "role": "reader"}]},
+                            ]
+                        }
+                    ),
+                ),
+                (
+                    "conflict_email.json",
+                    json.dumps(
+                        {
+                            "teams": [
+                                {
+                                    "title": "A",
+                                    "members": [{"username": "u1", "role": "reader", "email": "a@example.invalid"}],
+                                },
+                                {
+                                    "title": "B",
+                                    "members": [{"username": "u1", "role": "reader", "email": "b@example.invalid"}],
+                                },
+                            ]
+                        }
+                    ),
+                ),
+            ]
+            for filename, content in bad_cases:
+                with self.subTest(case=filename):
+                    path = Path(folder) / filename
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaises(CommandError):
+                        self._run("--input", str(path), "--output", str(out_path))
+                    self.assertFalse(out_path.exists())
+
+            # Missing input file fails cleanly.
+            with self.assertRaises(CommandError):
+                self._run("--input", str(Path(folder) / "missing.json"), "--dry-run")
+
+            # Without --output and without --dry-run is rejected.
+            valid_json = Path(folder) / "valid.json"
+            valid_json.write_text(
+                json.dumps({"teams": [{"title": "Fresh Game", "members": [{"username": "fresh", "role": "reader"}]}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(CommandError):
+                self._run("--input", str(valid_json))
+
+            # Mid-transaction error: Team 1 would be created, Team 2 conflicts with Existing Game's studio.
+            conflict_path = Path(folder) / "conflict.json"
+            conflict_path.write_text(
+                json.dumps(
+                    {
+                        "teams": [
+                            {
+                                "title": "Rolled Back Game",
+                                "studio": "Rolled Back Studio",
+                                "members": [{"username": "tempuser", "role": "maintainer"}],
+                            },
+                            {
+                                "title": "Existing Game",
+                                "studio": "Wrong Studio",
+                                "members": [{"username": "otheruser", "role": "reader"}],
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(CommandError):
+                self._run("--input", str(conflict_path), "--dry-run")
+            with self.assertRaises(CommandError):
+                self._run("--input", str(conflict_path), "--output", str(out_path))
+            self.assertFalse(out_path.exists())
+            self.assertFalse(Project.objects.filter(title="Rolled Back Game").exists())
+            self.assertFalse(Studio.objects.filter(name="Rolled Back Studio").exists())
+            self.assertFalse(User.objects.filter(username="tempuser").exists())
+            self.assertFalse(PlaytestMembership.objects.exists())
+
+            # Unexpected runtime failure also rolls back and removes the credentials file without leaking details.
+            with (
+                patch(
+                    "apps.playtests.management.commands.playtest_cohort.create_game", side_effect=RuntimeError("boom")
+                ),
+                self.assertRaisesRegex(CommandError, "cohort_provisioning_failed: RuntimeError"),
+            ):
+                self._run("--input", str(valid_json), "--output", str(out_path))
+            self.assertFalse(out_path.exists())
+            self.assertFalse(User.objects.filter(username="fresh").exists())
