@@ -94,10 +94,22 @@ class RemoteTests(RemoteFixture, TestCase):
         self.assertEqual(second["round"]["action"], "unchanged")
         self.assertEqual(PlaytestRound.objects.count(), 1)
         self.assertTrue(PlaytestRound.objects.get().collection_paused)
+        self.assertFalse(PlaytestRound.objects.get().comments_enabled)
         self.spec["build"]["definition"]["checkpoints"].append("new_observation")
         rejected = self.apply()
         self.assertEqual(rejected.status_code, 409)
         self.assertEqual(rejected.json()["error"]["code"], "build_conflict")
+
+    def test_comment_opt_in_survives_legacy_retries_and_conflicting_manifests(self):
+        self.spec["round"]["comments_enabled"] = "true"
+        self.assertEqual(self.apply().status_code, 422)
+        self.spec["round"]["comments_enabled"] = True
+        self.assertEqual(self.apply().status_code, 200)
+        del self.spec["round"]["comments_enabled"]
+        self.assertEqual(self.apply().json()["round"]["action"], "unchanged")
+        self.spec["round"]["comments_enabled"] = False
+        self.assertEqual(self.apply().json()["error"]["code"], "round_conflict")
+        self.assertTrue(PlaytestRound.objects.get().comments_enabled)
 
     def test_invalid_round_rolls_back_build_and_unknown_properties_have_paths(self):
         self.spec["round"]["browser_origin"] = "http://bad.invalid/path"

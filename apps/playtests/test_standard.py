@@ -221,6 +221,23 @@ class StandardTests(ProjectFixture):
         self.standard_round.refresh_from_db()
         self.assertTrue(self.standard_round.collection_paused)
 
+    def test_human_round_and_comment_storage_require_separate_choices(self):
+        self.client.force_login(self.operator)
+        url = reverse("playtests:new_round", args=[self.lab.pk, self.standard_build.pk])
+        data = {"label": "Human", "question": "Ready?", "days": 2, "human_playtest": "on"}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        human = self.standard_build.rounds.get(label="Human")
+        self.assertFalse(human.is_test)
+        self.assertFalse(human.comments_enabled)
+        human.is_test = True
+        with self.assertRaises(ValidationError):
+            human.save()
+        data.update(label="Feedback", comments_enabled="on")
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        feedback = self.standard_build.rounds.get(label="Feedback")
+        feedback.open()
+        self.assertTrue(json.loads(bytes(feedback.label_canonical))["comments"]["stored"])
+
     def test_operator_can_configure_build_and_open_separate_synthetic_round_with_csrf(self):
         url = reverse("playtests:new_build", args=[self.lab.pk])
         self.client.force_login(self.reviewer)
@@ -242,12 +259,11 @@ class StandardTests(ProjectFixture):
         self.assertEqual(response.status_code, 302)
         build = PlaytestBuild.objects.get(source_revision="v2")
         self.assertEqual(build.telemetry_definition["events"][0]["name"], "jump")
-        response = self.client.post(
-            response.url, {"label": "Connection check", "question": "Synthetic?", "days": 2, "is_test": "on"}
-        )
+        response = self.client.post(response.url, {"label": "Connection check", "question": "Synthetic?", "days": 2})
         self.assertEqual(response.status_code, 302)
         round_ = build.rounds.get()
         self.assertTrue(round_.is_test)
+        self.assertFalse(round_.comments_enabled)
         self.assertTrue(round_.collection_paused)
         self.assertContains(self.client.get(response.url), "Synthetic test round")
         csrf = Client(enforce_csrf_checks=True)

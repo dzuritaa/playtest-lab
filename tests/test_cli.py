@@ -138,6 +138,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(output)["$id"], "urn:playtest-lab:manifest:1")
         document = json.loads(destination.read_text())
+        self.assertIs(document["round"]["is_test"], True)
+        self.assertIs(document["round"]["comments_enabled"], False)
         document["round"]["is_test"] = "false"
         destination.write_text(json.dumps(document))
         status, _, err = self.call("validate", destination)

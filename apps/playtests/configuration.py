@@ -36,8 +36,8 @@ def create_build(project, definition, **values):
     )
 
 
-def create_round(build, **values):
-    return PlaytestRound.objects.create(build=build, **values)
+def create_round(build, *, is_test=True, comments_enabled=False, **values):
+    return PlaytestRound.objects.create(build=build, is_test=is_test, comments_enabled=comments_enabled, **values)
 
 
 @transaction.atomic
@@ -134,6 +134,9 @@ def apply_manifest(project, manifest, *, dry_run=False):
     }
     round_ = PlaytestRound.objects.filter(pk=round_spec["id"]).first()
     new_round = round_ is None
+    # Older manifests omit this choice. Reapplying them must preserve existing rounds.
+    if new_round or "comments_enabled" in round_spec:
+        round_values["comments_enabled"] = round_spec.get("comments_enabled", False)
     if round_ is None:
         if (
             not timezone.now()

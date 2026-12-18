@@ -96,10 +96,13 @@ class StandardRoundForm(forms.Form):
     question = forms.CharField(max_length=2000, label=_("Design question"), widget=forms.Textarea(attrs={"rows": 2}))
     days = forms.IntegerField(min_value=1, max_value=30, initial=7, label=_("Days until scheduled close"))
     browser_origin = forms.URLField(required=False, label=_("HTTPS origin for Web builds (optional)"))
-    is_test = forms.BooleanField(
+    human_playtest = forms.BooleanField(
         required=False,
-        label=_("Synthetic test round"),
-        help_text=_(
-            "Use a separate test round for examples and connection checks. Its results are not human playtests."
-        ),
+        label=_("Create a round for human playtesters"),
+        help_text=_("Leave unchecked for a synthetic test round. You cannot change the round type later."),
+    )
+    comments_enabled = forms.BooleanField(
+        required=False,
+        label=_("Store free-text comments"),
+        help_text=_("Comments may contain personal details. This setting freezes when the round opens."),
     )

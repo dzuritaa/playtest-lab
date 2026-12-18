@@ -107,7 +107,8 @@ def new_round(request, project_id, build_id):
                 question=form.cleaned_data["question"],
                 closes_at=timezone.now() + timedelta(days=form.cleaned_data["days"]),
                 browser_origin=form.cleaned_data["browser_origin"],
-                is_test=form.cleaned_data["is_test"],
+                is_test=not form.cleaned_data["human_playtest"],
+                comments_enabled=form.cleaned_data["comments_enabled"],
             )
         except ValidationError as exc:
             form.add_error(None, exc)

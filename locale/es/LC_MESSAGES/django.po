@@ -2079,12 +2079,17 @@ msgstr "Acción de captura desconocida."
 msgid "Uploads enabled"
 msgstr "Envíos habilitados"
 
-msgid ""
-"Use a separate test round for examples and connection checks. Its results "
-"are not human playtests."
-msgstr ""
-"Usa una ronda de prueba separada para ejemplos y comprobaciones de conexión."
-" Sus resultados no son playtests humanos."
+msgid "Create a round for human playtesters"
+msgstr "Crear una ronda con personas"
+
+msgid "Leave unchecked for a synthetic test round. You cannot change the round type later."
+msgstr "Deja la casilla sin marcar para una prueba sintética. Después no podrás cambiar el tipo de ronda."
+
+msgid "Store free-text comments"
+msgstr "Guardar comentarios de texto libre"
+
+msgid "Comments may contain personal details. This setting freezes when the round opens."
+msgstr "Los comentarios pueden contener datos personales. Esta opción queda fija al abrir la ronda."
 
 msgid "Verify first receipt"
 msgstr "Verificar el primer envío"
