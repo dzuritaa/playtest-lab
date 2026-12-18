@@ -23,7 +23,7 @@ from .adapters import LEGACY_DEFAULT, descriptor
 from .cohorts import cohort, decorate
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestProject, PlaytestRun
-from .permissions import can_review, is_operator
+from .permissions import can_configure, can_review, is_operator
 from .policy import limits
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -152,7 +152,7 @@ def project(request, project_id):
             "rounds": page,
             "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
             "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
-            "operator": is_operator(request.user),
+            "can_configure": can_configure(request.user, lab),
         },
     )
 

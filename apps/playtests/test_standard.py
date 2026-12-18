@@ -307,3 +307,73 @@ class StandardTests(ProjectFixture):
         self.assertEqual(self.client.post(response.url, {"action": "open"}).status_code, 302)
         round_.refresh_from_db()
         self.assertTrue(round_.accepts_collection)
+
+
+@override_settings(
+    PLAYTESTS_COLLECTION_ENABLED=True,
+    PUBLIC_BASE_URL="https://playtests.example.invalid",
+    PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
+)
+class MaintainerRoleTests(ProjectFixture):
+    """A project maintainer runs its own playtests without server-wide operator rights."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.maintainer = get_user_model().objects.create_user("maintainer", "maintainer@example.invalid")
+        cls.lab.memberships.create(user=cls.maintainer, role="maintainer")
+
+    def setUp(self):
+        self.client.force_login(self.maintainer)
+
+    def build_data(self, revision):
+        return {
+            "label": "Student build",
+            "source_revision": revision,
+            "checkpoints": "intro\nfinish",
+            "events-TOTAL_FORMS": "0",
+            "events-INITIAL_FORMS": "0",
+        }
+
+    def test_maintainer_configures_and_opens_rounds_of_its_project(self):
+        project_page = self.client.get(reverse("playtests:review_project", args=[self.lab.pk]))
+        self.assertContains(project_page, reverse("playtests:new_build", args=[self.lab.pk]))
+        response = self.client.post(reverse("playtests:new_build", args=[self.lab.pk]), self.build_data("student-1"))
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(response.url, {"label": "Check", "question": "Do players start?", "days": 2})
+        self.assertEqual(response.status_code, 302)
+        round_ = PlaytestBuild.objects.get(source_revision="student-1").rounds.get()
+        self.assertContains(self.client.get(response.url), 'value="open"')
+        self.assertEqual(self.client.post(response.url, {"action": "open"}).status_code, 302)
+        round_.refresh_from_db()
+        self.assertTrue(round_.accepts_collection)
+        self.assertEqual(self.client.post(response.url, {"action": "pause"}).status_code, 302)
+        round_.refresh_from_db()
+        self.assertTrue(round_.collection_paused)
+
+    def test_maintainer_can_record_decisions_but_not_cross_projects_or_operate_the_server(self):
+        from .permissions import can_configure, can_review, is_operator
+
+        self.assertTrue(can_review(self.maintainer, self.lab))
+        self.assertTrue(can_configure(self.maintainer, self.lab))
+        self.assertFalse(can_configure(self.maintainer, self.other_lab))
+        self.assertFalse(is_operator(self.maintainer))
+        self.assertEqual(
+            self.client.post(
+                reverse("playtests:new_build", args=[self.other_lab.pk]), self.build_data("x")
+            ).status_code,
+            404,
+        )
+        self.assertEqual(self.client.post(reverse("playtests:new_game"), {"title": "Other"}).status_code, 403)
+        self.assertEqual(self.client.get(reverse("playtests:operations")).status_code, 403)
+        self.assertNotEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_revoked_maintainer_and_other_roles_cannot_configure(self):
+        url = reverse("playtests:new_build", args=[self.lab.pk])
+        for user in (self.reader, self.reviewer):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post(url, self.build_data("denied")).status_code, 403)
+        self.lab.memberships.filter(user=self.maintainer).update(is_active=False)
+        self.client.force_login(self.maintainer)
+        self.assertEqual(self.client.post(url, self.build_data("revoked")).status_code, 404)
+        self.assertFalse(PlaytestBuild.objects.filter(source_revision__in=["denied", "revoked"]).exists())

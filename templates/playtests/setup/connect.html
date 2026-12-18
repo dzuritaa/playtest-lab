@@ -11,10 +11,10 @@
 <p>{% translate "Round status" %}: {{ round.status|round_state }} · {% if round.collection_paused %}{% translate "Paused" %}{% else %}{% translate "Uploads enabled" %}{% endif %}</p>
 {% if not collection_enabled %}<p class="lab-callout">{% translate "Server collection is disabled. The operator must enable PLAYTESTS_COLLECTION_ENABLED in the server environment." %}</p>{% endif %}
 {% if not origin_allowed %}<p class="lab-callout">{% translate "The Web build origin is missing from PLAYTESTS_ALLOWED_ORIGINS. Native Unity builds do not need a browser origin." %}</p>{% endif %}
-{% if operator %}<form method="post" action="{{ request.path }}">{% csrf_token %}<button type="submit" name="action" value="open" class="btn btn--primary">{% translate "Open round and enable uploads" %}</button> <button type="submit" name="action" value="pause" class="btn btn--secondary">{% translate "Pause uploads" %}</button></form>{% endif %}
+{% if can_configure %}<form method="post" action="{{ request.path }}">{% csrf_token %}<button type="submit" name="action" value="open" class="btn btn--primary">{% translate "Open round and enable uploads" %}</button> <button type="submit" name="action" value="pause" class="btn btn--secondary">{% translate "Pause uploads" %}</button></form>{% endif %}
 </li><li class="lab-card"><h2>{% translate "Verify first receipt" %}</h2>
 {% if latest %}<p>{% translate "Last accepted upload" %}: {{ latest.last_received_at }}</p><a href="{% url 'playtests:run' lab.pk round.pk latest.pk %}">{% translate "Open reference run" %}</a>{% else %}<p>{% translate "No uploads received yet. Start the Unity example, accept collection, and complete the tutorial. Refresh this page to check receipt." %}</p>{% endif %}
 <p><a href="{% url 'playtests:review_round' lab.pk round.pk %}">{% translate "Review this round" %}</a></p></li>
 </ol>
-{% if operator %}<p><a href="{% url 'playtests:new_round' lab.pk round.build_id %}">{% translate "Create another round for this build" %}</a></p>{% endif %}
+{% if can_configure %}<p><a href="{% url 'playtests:new_round' lab.pk round.build_id %}">{% translate "Create another round for this build" %}</a></p>{% endif %}
 {% endblock %}

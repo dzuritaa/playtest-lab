@@ -15,7 +15,7 @@ After installing the server with Docker Compose and creating its first operator:
 7. Follow [the Unity package guide](../packages/unity/README.md), open the round, and enable uploads. The connection page identifies a disabled server-wide switch or missing browser origin allowlist entry.
 8. Complete the sample after opting in. Refresh the connection page, open its latest run, and review the round. For a separate round with people, select **Create a round for human playtesters**. Select **Store free-text comments** only if you need written feedback. That choice freezes at first opening. Set `PLAYTESTS_OPERATOR_CONTACT` before downloading that round’s settings and verify the published contact works.
 
-Operators configure collection. Assigned readers and reviewers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
+Operators configure collection for every project. A project member with the `maintainer` role (assigned by an operator in admin) can create builds and rounds and open or pause collection for that project only; creating games, memberships and purges stay with operators. Assigned readers, reviewers and maintainers may download the configuration of their projects; existing project-scoped permissions, retention and no-store responses still apply. The synthetic flag is immutable and exported with reports. Cohort reports stay within one round; there is no cross-round aggregate mixing synthetic and human observations.
 
 ## Definitions and compatibility
 

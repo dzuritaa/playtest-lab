@@ -20,6 +20,7 @@ Playtest Lab is designed to be self-hosted or operated on behalf of independent 
 - **Untrusted third party (script / browser attacker):** Anyone on the internet who can download or inspect a shipped game build, read its embedded configuration, and send HTTP requests directly to `/api/playtests/v1/batches/`.
 - **Reader (`PlaytestMembership(role="reader")`):** Authenticated user allowed to view and export runs for explicitly assigned projects only.
 - **Reviewer (`PlaytestMembership(role="reviewer")`):** Authenticated reader who can also record `PlaytestDecision` notes for assigned projects.
+- **Maintainer (`PlaytestMembership(role="maintainer")`):** Reviewer who can also create standard builds and rounds and open or pause collection for assigned projects only. No access to other projects, memberships, `/admin/`, server diagnostics or purges.
 - **Operator (`is_staff=True` + `playtests.manage_playtests`):** Manages projects, memberships, builds, and rounds in `/admin/` and views aggregate diagnostics on `/playtests/operations/`.
 - **Host / infrastructure administrator:** Controls PostgreSQL, TLS certificates, the reverse proxy (`deploy/nginx.conf`), environment secrets, backups, and scheduled purge jobs.
 
