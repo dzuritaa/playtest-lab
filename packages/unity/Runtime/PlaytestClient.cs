@@ -53,6 +53,7 @@ namespace PlaytestLab
                 LastError = null;
                 return true;
             }
+            catch (ArgumentException exc) { config = null; LastError = exc.Message + " Validate it with the CLI."; return false; }
             catch (Exception) { config = null; LastError = "Invalid Playtest Lab configuration. Validate it with the CLI."; return false; }
         }
 
@@ -109,7 +110,10 @@ namespace PlaytestLab
 
         public bool BeginRun()
         {
-            if (!HasConsent || blocked || runId != null || DateTimeOffset.UtcNow >= TelemetryProtocol.Closing(config)) return false;
+            if (!HasConsent || blocked) { LastError = "Collection is not active."; return false; }
+            if (runId != null) { LastError = "A run is already active."; return false; }
+            if (DateTimeOffset.UtcNow >= TelemetryProtocol.Closing(config))
+            { LastError = "Round closing time has passed according to the local clock."; return false; }
             runId = Guid.NewGuid().ToString("D"); sessionId = Guid.NewGuid().ToString("D");
             sequence = missing = 0;
             activeSeconds = backgroundSeconds = excludedSeconds = 0;
@@ -130,7 +134,7 @@ namespace PlaytestLab
         {
             if (config == null) return false;
             try { return Emit("custom_event", TelemetryProtocol.CustomData(config.definition, name, properties)); }
-            catch (ArgumentException) { LastError = "Event properties do not match the build definition."; return false; }
+            catch (ArgumentException exc) { LastError = exc.Message; return false; }
         }
 
         public bool FinishRun(string outcome = "completed")
@@ -327,9 +331,21 @@ namespace PlaytestLab
                     }
                     else if (status == 410)
                     {
+                        string errorCode = null;
+                        if (upload.downloadHandler.data != null && upload.downloadHandler.data.Length <= 16384)
+                            errorCode = TelemetryProtocol.ParseErrorCode(upload.downloadHandler.text);
                         HasConsent = false; runId = null;
-                        ClearLocalData(); ReleaseLock();
-                        LastError = "Collection expired, closed, or erased. Uploads stopped and local data cleared where storage permits.";
+                        if (errorCode == "tester_erased")
+                        {
+                            ClearLocalData(); ReleaseLock();
+                            LastError = "Tester data was erased. Uploads stopped and local data cleared where storage permits.";
+                        }
+                        else
+                        {
+                            // Keep local history and deletion ID on collection_closed/run_expired so players can still export or request deletion.
+                            blocked = true; ReleaseLock();
+                            LastError = "Collection closed or expired. Uploads stopped; local records were kept for export or deletion requests.";
+                        }
                         yield break;
                     }
                     else if (status == 0 || status == 408 || status == 429 || status >= 500)
