@@ -15,6 +15,7 @@ from unittest.mock import patch
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import OperationalError, connection
@@ -26,7 +27,7 @@ from playtest_lab.cli import main
 
 from .adapters import ADAPTERS, configure_registries
 from .checks import check_stored_adapters
-from .configuration import apply_manifest, create_game
+from .configuration import apply_manifest, create_game, set_collection
 from .models import PlaytestAccessToken, PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound, PlaytestRun
 from .permissions import can_configure, can_review, is_operator
 from .tests import healthy_purge
@@ -163,23 +164,42 @@ class RemoteTests(RemoteFixture, TestCase):
         self.assertEqual(self.client.get(foreign_round, **self.headers).status_code, 404)
 
     @override_settings(PLAYTESTS_OPERATOR_CONTACT=None)
-    def test_human_round_needs_a_deletion_contact_before_first_open(self):
+    def test_configure_token_cannot_open_human_or_nonstandard_rounds_and_operator_still_needs_contact(self):
         self.spec["round"]["is_test"] = False
         self.assertEqual(self.apply().status_code, 200)
-        url = self.endpoint("open/collection")
-        denied = self.client.post(url, **self.headers)
-        self.assertEqual(denied.status_code, 422)
-        self.assertEqual(denied.json()["error"]["code"], "operator_contact_required")
-        self.assertIn("PLAYTESTS_OPERATOR_CONTACT", denied.json()["error"]["message"])
+        open_url = self.endpoint("open/collection")
+        pause_url = self.endpoint("pause/collection")
+        for contact in (None, "mailto:help@example.org"):
+            with override_settings(PLAYTESTS_OPERATOR_CONTACT=contact):
+                denied = self.client.post(open_url, **self.headers)
+            self.assertEqual(denied.status_code, 403)
+            self.assertEqual(denied.json()["error"]["code"], "operator_required")
         draft = PlaytestRound.objects.get()
         self.assertTrue(draft.collection_paused)
         self.assertIsNone(draft.opened_at)
         self.assertIsNone(draft.label_canonical)
+        # Operator-side opening still requires PLAYTESTS_OPERATOR_CONTACT.
+        with self.assertRaises(ValidationError) as exc:
+            set_collection(draft, "open")
+        self.assertEqual(exc.exception.code, "operator_contact_required")
         with override_settings(PLAYTESTS_OPERATOR_CONTACT="mailto:help@example.org"):
-            self.assertEqual(self.client.post(url, **self.headers).status_code, 200)
-        draft.refresh_from_db()
-        self.assertEqual(json.loads(bytes(draft.label_canonical))["operator"]["contact"], "mailto:help@example.org")
-        self.assertFalse(draft.collection_paused)
+            opened = set_collection(draft, "open")
+        self.assertEqual(json.loads(bytes(opened.label_canonical))["operator"]["contact"], "mailto:help@example.org")
+        self.assertFalse(opened.collection_paused)
+        # A project token may still pause an open human round, but cannot resume it.
+        paused = self.client.post(pause_url, **self.headers)
+        self.assertEqual(paused.status_code, 200)
+        self.assertTrue(paused.json()["paused"])
+        with override_settings(PLAYTESTS_OPERATOR_CONTACT="mailto:help@example.org"):
+            resumed = self.client.post(open_url, **self.headers)
+        self.assertEqual(resumed.status_code, 403)
+        self.assertEqual(resumed.json()["error"]["code"], "operator_required")
+        # Non-standard rounds cannot be controlled through the standard-1 CLI endpoint.
+        PlaytestBuild.objects.filter(pk=opened.build_id).update(adapter="awakening-6", telemetry_definition={})
+        for url in (open_url, pause_url):
+            response = self.client.post(url, **self.headers)
+            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.json()["error"]["code"], "round_unavailable")
 
     def test_collection_controls_and_public_configuration(self):
         self.apply()

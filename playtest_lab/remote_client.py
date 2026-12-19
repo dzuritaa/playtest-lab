@@ -12,6 +12,7 @@ from .manifest import ManifestError
 # Human diagnostics are local. Never display a server-provided message or token.
 HINTS = {
     "operator_contact_required": "Human rounds need a deletion contact. Set PLAYTESTS_OPERATOR_CONTACT to an HTTPS or mailto URL before opening.",
+    "operator_required": "An operator must open or resume rounds for human playtesters in the panel or admin.",
     "round_conflict": "This round ID has different settings. Check the saved round and use a new ID for a different round.",
     "build_conflict": "This build ID has different settings. Check the saved build and use a new ID for a changed build.",
     "round_window_invalid": "The closing time is outside the allowed window. Set closes_at within the next 30 days.",

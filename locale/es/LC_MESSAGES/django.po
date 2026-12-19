@@ -2484,3 +2484,27 @@ msgstr "Escribe tu pregunta de diseño y elige una duración. Las rondas nuevas 
 
 msgid "You need a maintainer account for a project to configure a game."
 msgstr "Necesitas una cuenta de responsable del proyecto para configurar un juego."
+
+msgid "Account"
+msgstr "Cuenta"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Change password"
+msgstr "Cambiar contraseña"
+
+msgid "Edit decision"
+msgstr "Editar decisión"
+
+msgid "Password changed"
+msgstr "Contraseña cambiada"
+
+msgid "Return to games"
+msgstr "Volver a los juegos"
+
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+msgid "Your password has been updated."
+msgstr "Tu contraseña se ha actualizado."

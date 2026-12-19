@@ -347,3 +347,83 @@ class DecisionTests(ReviewFixture):
         PlaytestMembership.objects.filter(project=self.lab, user=self.reviewer).update(is_active=False)
         self.assertEqual(self.client.post(self.route(), self.note_data()).status_code, 404)
         self.assertFalse(PlaytestDecision.objects.exists())
+
+    def test_reviewer_can_edit_decision_to_attach_follow_up_and_preserves_author(self):
+        self.client.force_login(self.reviewer)
+        initial = self.note_data(follow_up_build="", follow_up_round="")
+        self.assertEqual(self.client.post(self.route(), initial).status_code, 302)
+        note = PlaytestDecision.objects.get()
+        edit_url = reverse("playtests:edit_decision", args=[self.lab.pk, self.round.pk, note.pk])
+        self.assertContains(self.client.get(self.route()), edit_url)
+        # Anonymous, stranger, cross-round, and reader cannot edit.
+        self.client.logout()
+        self.assertEqual(self.client.get(edit_url).status_code, 302)
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(edit_url).status_code, 404)
+        self.client.force_login(self.reader)
+        self.assertNotContains(self.client.get(self.route()), edit_url)
+        self.assertEqual(self.client.get(edit_url).status_code, 403)
+        self.assertEqual(self.client.post(edit_url, self.note_data()).status_code, 403)
+        # Reviewer can update text and attach a follow-up round; author stays original when operator edits later.
+        self.client.force_login(self.reviewer)
+        wrong_round = reverse("playtests:edit_decision", args=[self.lab.pk, self.follow_round.pk, note.pk])
+        self.assertEqual(self.client.get(wrong_round).status_code, 404)
+        bad = self.client.post(edit_url, self.note_data(evidence_summary="tester@example.invalid"))
+        self.assertEqual(bad.status_code, 400)
+        self.client.force_login(self.operator)
+        page = self.client.get(edit_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page["Cache-Control"], "private, no-store")
+        self.assertEqual(page["X-Robots-Tag"], "noindex, nofollow")
+        updated = self.note_data(decision="Revisar el ritmo tras la prueba.", follow_up_build="")
+        saved = self.client.post(edit_url, updated)
+        self.assertRedirects(saved, f"{self.route()}#decision-{note.pk}")
+        note.refresh_from_db()
+        self.assertEqual(note.created_by, self.reviewer)
+        self.assertEqual(note.decision, "Revisar el ritmo tras la prueba.")
+        self.assertEqual(note.follow_up_round, self.follow_round)
+        self.assertEqual(note.follow_up_build, self.follow_build)
+        self.assertEqual(note.evidence_run, self.base_run)
+
+    def test_editing_decision_after_evidence_expires_hides_expired_id_and_preserves_flag(self):
+        self.client.force_login(self.reviewer)
+        self.assertEqual(
+            self.client.post(self.route(), self.note_data(follow_up_build="", follow_up_round="")).status_code, 302
+        )
+        note = PlaytestDecision.objects.get()
+        PlaytestRun.objects.filter(pk=self.base_run.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        edit_url = reverse("playtests:edit_decision", args=[self.lab.pk, self.round.pk, note.pk])
+        page = self.client.get(edit_url)
+        self.assertEqual(page.status_code, 200)
+        self.assertIsNone(page.context["form"].initial.get("evidence_run"))
+        self.assertNotRegex(page.content.decode(), r'name="evidence_run"[^>]*value=')
+        saved = self.client.post(edit_url, self.note_data(evidence_run="", follow_up_build=""))
+        self.assertRedirects(saved, f"{self.route()}#decision-{note.pk}")
+        note.refresh_from_db()
+        self.assertIsNone(note.evidence_run_id)
+        self.assertTrue(note.evidence_attached)
+        self.assertEqual(note.follow_up_round, self.follow_round)
+
+    def test_account_navigation_password_change_and_sign_out(self):
+        self.reader.set_password("OldPass-98765!")
+        self.reader.save()
+        self.client.force_login(self.reader)
+        index = self.client.get(reverse("playtests:index"))
+        self.assertContains(index, reverse("password_change"))
+        self.assertContains(index, reverse("logout"))
+        self.assertContains(index, "Sign out")
+        form_page = self.client.get(reverse("password_change"))
+        self.assertEqual(form_page.status_code, 200)
+        self.assertNotContains(form_page, "Django administration")
+        changed = self.client.post(
+            reverse("password_change"),
+            {
+                "old_password": "OldPass-98765!",
+                "new_password1": "NewPass-54321!",
+                "new_password2": "NewPass-54321!",
+            },
+        )
+        self.assertRedirects(changed, reverse("password_change_done"))
+        self.assertContains(self.client.get(reverse("password_change_done")), "Your password has been updated.")
+        signed_out = self.client.post(reverse("logout"))
+        self.assertRedirects(signed_out, reverse("login"))

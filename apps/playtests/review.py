@@ -371,6 +371,33 @@ def round_detail(request, project_id, round_id):
 
 
 @private
+@require_http_methods(["GET", "HEAD", "POST"])
+def edit_decision(request, project_id, round_id, decision_id):
+    lab = project_for(request.user, project_id)
+    round_ = round_for(lab, round_id)
+    if not can_review(request.user, lab):
+        return HttpResponseForbidden(_("You do not have permission to record decisions for this game."))
+    note = get_object_or_404(PlaytestDecision.objects.filter(round=round_), pk=decision_id)
+    form = DecisionForm(
+        request.POST if request.method == "POST" else None, instance=note, round_=round_, user=request.user
+    )
+    if request.method == "POST" and form.is_valid():
+        decision = form.save(commit=False)
+        try:
+            decision.save()
+        except ValidationError:
+            form.add_error(None, _("The evidence or follow-up is no longer available. Check your selection."))
+        else:
+            return redirect(reverse("playtests:review_round", args=[lab.pk, round_.pk]) + f"#decision-{decision.pk}")
+    return draw(
+        request,
+        "playtests/decision_form.html",
+        {"lab": lab, "round": round_, "note": note, "form": form},
+        status=400 if request.method == "POST" else 200,
+    )
+
+
+@private
 @require_safe
 def run_detail(request, project_id, round_id, run_id):
     lab = project_for(request.user, project_id)

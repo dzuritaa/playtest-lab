@@ -311,6 +311,7 @@ WHITENOISE_USE_FINDERS = DEBUG or _IS_TEST_COMMAND
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/playtests/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
 
 # Security defaults: hardened whenever DEBUG is False (outside manage.py test).
 _HARDENED = not DEBUG and not _IS_TEST_COMMAND

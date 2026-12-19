@@ -93,6 +93,72 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class _DoctorUnavailable(Exception):
+    pass
+
+
+def _fetch_json(url, maximum):
+    request = Request(url, headers={"Accept": "application/json"})
+    with build_opener(NoRedirect()).open(request, timeout=5) as response:
+        raw = response.read(maximum + 1)
+    if len(raw) > maximum:
+        raise ValueError("unexpected_readiness_response")
+    try:
+        return json.loads(raw, object_pairs_hook=unique_keys, parse_constant=reject_constant)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ValueError("unexpected_readiness_response") from exc
+
+
+def _run_doctor(config):
+    base = config["server_url"].rstrip("/")
+    try:
+        health = _fetch_json(base + "/readyz/", 16384)
+    except HTTPError as exc:
+        code = exc.code
+        if exc.fp is not None:
+            exc.close()
+        if code not in (403, 404):
+            raise
+        # Hardened proxies (such as deploy/nginx.conf) restrict /readyz/ to loopback/monitoring.
+        # Fall back to the round's public data label without claiming readiness was verified.
+        try:
+            label = validate_label(_fetch_json(f"{base}/playtests/labels/{config['round_id']}/label.json", 65536))
+        except HTTPError as label_exc:
+            if label_exc.fp is not None:
+                label_exc.close()
+            if code == 403:
+                raise _DoctorUnavailable(
+                    "readiness_restricted: /readyz/ is restricted and the round's data label was unavailable; "
+                    "check the round in the panel or run playtest status"
+                ) from None
+            raise
+        except ValueError as err:
+            raise ValueError("unexpected_readiness_response") from err
+        round_info = label["round"]
+        if any(round_info.get(key) != config[key] for key in ("round_id", "build_id", "collection_id")):
+            raise ValueError("unexpected_readiness_response")
+        return {
+            "ok": True,
+            "command": "doctor",
+            **label_notice(config),
+            "scope": "configuration_and_public_label",
+            "readiness": "restricted",
+            "message": (
+                "Configuration valid; server reached via the public data label (/readyz/ is restricted). "
+                "Check readiness, collection state and first receipt in the panel or with playtest status."
+            ),
+        }
+    if not isinstance(health, dict) or health.get("status") != "ok":
+        raise ValueError("unexpected_readiness_response")
+    return {
+        "ok": True,
+        "command": "doctor",
+        **label_notice(config),
+        "scope": "configuration_and_public_readiness",
+        "message": "Configuration valid; server ready. Check round permissions, pause state and first receipt in the panel.",
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="playtest", description="Configure and diagnose a Unity playtest without a Python or Django project."
@@ -117,7 +183,10 @@ def main(argv=None):
         "--config",
         help="Public settings JSON; defaults to playtest.json for a batch, or settings embedded in a local export.",
     )
-    doctor = sub.add_parser("doctor", help="Check configuration and public server readiness; no telemetry is uploaded.")
+    doctor = sub.add_parser(
+        "doctor",
+        help="Check configuration and server reachability (/readyz/, or the public data label when restricted); no telemetry is uploaded.",
+    )
     doctor.add_argument("--config", default="playtest.json")
     label = sub.add_parser("label", help="Validate and render a data label offline.")
     label.add_argument("file")
@@ -247,22 +316,7 @@ def main(argv=None):
         elif args.command == "validate":
             result = validate_record(read_file(args.batch), args.config)
         else:
-            config = config_file(args.config)
-            request = Request(config["server_url"].rstrip("/") + "/readyz/", headers={"Accept": "application/json"})
-            with build_opener(NoRedirect()).open(request, timeout=5) as response:
-                body = response.read(16385)
-                if len(body) > 16384:
-                    raise ValueError("unexpected_readiness_response")
-                health = json.loads(body)
-                if not isinstance(health, dict) or health.get("status") != "ok":
-                    raise ValueError("unexpected_readiness_response")
-            result = {
-                "ok": True,
-                "command": "doctor",
-                **label_notice(config),
-                "scope": "configuration_and_public_readiness",
-                "message": "Configuration valid; server ready. Check round permissions, pause state and first receipt in the panel.",
-            }
+            result = _run_doctor(config_file(args.config))
     except ManifestError as exc:
         result = {
             "ok": False,
@@ -275,6 +329,10 @@ def main(argv=None):
         }
         print(json.dumps(result) if args.json else str(exc), file=sys.stderr)
         return 3 if getattr(exc, "retryable", False) else 1
+    except _DoctorUnavailable as exc:
+        error = str(exc)
+        print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
+        return 3
     except (HTTPError, URLError, TimeoutError, ConnectionError):
         error = "server_unreachable_or_not_ready: check the URL, TLS and maintenance status in the panel"
         print(json.dumps({"ok": False, "error": error}) if args.json else error, file=sys.stderr)
