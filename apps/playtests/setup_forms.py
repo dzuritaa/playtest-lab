@@ -73,8 +73,11 @@ class EventFieldForm(forms.Form):
             self.add_error("event", _("Enter an event name."))
         if data.get("event") and data.get("field") and data.get("kind") in ("number", "integer"):
             for name in ("minimum", "maximum"):
-                if data.get(name) is None:
+                value = data.get(name)
+                if value is None:
                     self.add_error(name, _("Set both numeric bounds."))
+                elif data["kind"] == "integer" and not float(value).is_integer():
+                    self.add_error(name, _("Use a whole number for integer bounds."))
         return data
 
 
@@ -90,7 +93,9 @@ def definition_from_forms(form, fields):
         if not row["field"]:
             continue
         field = {"name": row["field"], "type": row["kind"]}
-        if row["kind"] in ("number", "integer"):
+        if row["kind"] == "integer":
+            field.update(min=int(row["minimum"]), max=int(row["maximum"]))
+        elif row["kind"] == "number":
             field.update(min=row["minimum"], max=row["maximum"])
         elif row["kind"] == "enum":
             field["choices"] = [value.strip() for value in row["choices"].split(",") if value.strip()]

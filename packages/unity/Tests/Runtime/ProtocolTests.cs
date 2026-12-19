@@ -26,9 +26,41 @@ namespace PlaytestLab.Tests
             var config = Configuration();
             Assert.That(TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 2.5) }), Does.Contain("2.5"));
             Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", double.NaN) }));
-            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 20) }));
+            var range = Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Number("height", 20) }));
+            Assert.That(range.Message, Does.Contain("height").And.Contain("jump").And.Not.Contain("20"));
             Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "jump", new[] { TelemetryProperty.Boolean("height", true) }));
-            Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "unknown", new TelemetryProperty[0]));
+            var missing = Assert.Throws<ArgumentException>(() => TelemetryProtocol.CustomData(config.definition, "unknown", new TelemetryProperty[0]));
+            Assert.That(missing.Message, Does.Contain("unknown"));
+            Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"tester_erased\"}"), Is.EqualTo("tester_erased"));
+            Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"collection_closed\"}"), Is.EqualTo("collection_closed"));
+            Assert.That(TelemetryProtocol.ParseErrorCode("not-json"), Is.Null);
+        }
+
+        [Test] public void ConfigureTrackAndBeginRunReportSafeDiagnosticErrors()
+        {
+            var game = new GameObject("Playtest error test");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure("{\"format_version\":1,\"server_url\":\"https://user:secret@example.invalid\",\"adapter\":\"standard-1\",\"build_id\":\"" + Guid.NewGuid().ToString("D") + "\",\"round_id\":\"" + Guid.NewGuid().ToString("D") + "\",\"collection_id\":\"" + Guid.NewGuid().ToString("D") + "\",\"closes_at\":\"2030-01-01T00:00:00+00:00\",\"definition\":{\"version\":1,\"checkpoints\":[],\"events\":[]}}"), Is.False);
+                Assert.That(client.LastError, Does.Contain("HTTPS").And.Not.Contain("secret"));
+                var config = Configuration();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                Assert.That(client.BeginRun(), Is.False);
+                Assert.That(client.LastError, Is.Not.Null.And.Not.Empty);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.True);
+                Assert.That(client.Track("jump", TelemetryProperty.Number("height", 99)), Is.False);
+                Assert.That(client.LastError, Does.Contain("height").And.Contain("jump").And.Not.Contain("99"));
+                Assert.That(client.SetConsent(false), Is.True);
+                config.closes_at = "2020-01-01T00:00:00+00:00";
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.False);
+                Assert.That(client.LastError, Does.Contain("local clock"));
+                Assert.That(client.SetConsent(false), Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
         }
 
         [Test] public void ExportedConfigurationRoundTripsWithoutAddingOptionalPropertyKeys()
@@ -250,6 +282,63 @@ namespace PlaytestLab.Tests
                 if (game != null) UnityEngine.Object.DestroyImmediate(game);
                 listener.Close();
                 File.Delete(export);
+            }
+        }
+        [UnityTest] public IEnumerator GoneClearsLocalDataOnlyForTesterErased()
+        {
+            foreach (bool erased in new[] { false, true })
+            {
+                var reservation = new TcpListener(IPAddress.Loopback, 0);
+                reservation.Start();
+                int port = ((IPEndPoint)reservation.LocalEndpoint).Port;
+                reservation.Stop();
+                var config = Configuration();
+                config.server_url = "http://127.0.0.1:" + port;
+                var listener = new HttpListener();
+                listener.Prefixes.Add(config.server_url + "/");
+                listener.Start();
+                GameObject game = null;
+                string export = Path.Combine(Application.temporaryCachePath, "playtest-410-" + Guid.NewGuid().ToString("N") + ".json");
+                try
+                {
+                    game = new GameObject("Playtest 410 test");
+                    var client = game.AddComponent<PlaytestClient>();
+                    Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                    Assert.That(client.SetConsent(true), Is.True);
+                    Assert.That(client.BeginRun(), Is.True);
+                    string id = client.GetDeletionId();
+                    var incoming = listener.GetContextAsync();
+                    double deadline = Time.realtimeSinceStartupAsDouble + 10;
+                    while (!incoming.IsCompleted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                    Assert.That(incoming.IsCompleted, Is.True, client.LastError);
+                    var ctx = incoming.Result;
+                    byte[] payload = Encoding.UTF8.GetBytes(erased ? "{\"error\":\"tester_erased\"}" : "{\"error\":\"collection_closed\"}");
+                    ctx.Response.StatusCode = 410;
+                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.ContentLength64 = payload.Length;
+                    ctx.Response.OutputStream.Write(payload, 0, payload.Length);
+                    ctx.Response.Close();
+                    deadline = Time.realtimeSinceStartupAsDouble + 5;
+                    while (client.HasConsent && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                    Assert.That(client.HasConsent, Is.False);
+                    if (erased)
+                    {
+                        Assert.That(client.GetDeletionId(), Is.Null);
+                        Assert.That(client.ExportLocal(export), Is.False);
+                    }
+                    else
+                    {
+                        Assert.That(client.GetDeletionId(), Is.EqualTo(id));
+                        Assert.That(client.ExportLocal(export), Is.True);
+                        Assert.That(client.SetConsent(false), Is.True);
+                    }
+                }
+                finally
+                {
+                    if (game != null) UnityEngine.Object.DestroyImmediate(game);
+                    listener.Close();
+                    if (File.Exists(export)) File.Delete(export);
+                }
             }
         }
         private static void Acknowledge(HttpListenerContext context, string body)

@@ -64,6 +64,15 @@ class PublishedLabelTests(ProjectFixture):
         self.assertContains(page, "Ask the organizer for a private way")
         self.assertContains(page, 'href="#deletion"')
         self.assertContains(page, "LIMITED PASS")
+        self.assertContains(page, "Comments are not stored.")
+        self.assertNotContains(page, "Redaction targets email")
+        self.standard_round.comments_enabled = True
+        self.standard_round.save()
+        with_comments = self.client.get(self.page)
+        self.assertContains(with_comments, "Comments are stored.")
+        self.assertContains(with_comments, "Redaction targets email")
+        self.standard_round.comments_enabled = False
+        self.standard_round.save()
         response = self.client.get(self.json_url)
         self.assertEqual(response.status_code, 200)
         label = response.json()

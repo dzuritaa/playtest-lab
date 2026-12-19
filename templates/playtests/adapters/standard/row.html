@@ -1,1 +1,1 @@
-<td>{{ report.events }}</td><td>{{ report.checkpoints|length }}</td><td>{{ report.outcome|default:"—" }}</td>
+{% load playtest_tags %}<td>{{ report.events }}</td><td>{{ report.checkpoints|length }}</td><td>{% if report.outcome %}{{ report.outcome|outcome_label }}{% else %}—{% endif %}</td>

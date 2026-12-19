@@ -47,6 +47,7 @@ namespace PlaytestLab
     {
         private static readonly Regex Identifier = new Regex(@"\A[a-z][a-z0-9_]{0,47}\z");
         [Serializable] private sealed class JsonString { public string value; }
+        [Serializable] private sealed class ErrorBody { public string error; }
         [Serializable] private sealed class Clock
         { public long elapsed_ms, simulation_ms, planning_ms, background_ms, excluded_ms; }
         [Serializable] private sealed class Header
@@ -119,17 +120,31 @@ namespace PlaytestLab
             }
             return config;
         }
+        internal static string ParseErrorCode(string json)
+        {
+            if (string.IsNullOrEmpty(json) || Encoding.UTF8.GetByteCount(json) > 16384) return null;
+            try
+            {
+                var parsed = JsonUtility.FromJson<ErrorBody>(json);
+                return string.IsNullOrEmpty(parsed?.error) ? null : parsed.error;
+            }
+            catch (ArgumentException) { return null; }
+        }
         internal static string CustomData(TelemetryDefinition definition, string name, TelemetryProperty[] properties)
         {
             var item = Array.Find(definition.events, value => value.name == name);
-            if (item == null || properties == null || item.fields.Length != properties.Length)
-                throw new ArgumentException("Event or properties do not match the build definition.");
+            string eventLabel = name ?? "";
+            if (item == null) throw new ArgumentException("Event '" + eventLabel + "' is not declared in this build.");
+            if (properties == null || item.fields.Length != properties.Length)
+                throw new ArgumentException("Event '" + eventLabel + "' expects " + item.fields.Length + " declared properties.");
             var names = new HashSet<string>();
             var pairs = new List<string>();
             foreach (var property in properties)
             {
+                string propertyLabel = property.Name ?? "";
                 var field = Array.Find(item.fields, value => value.name == property.Name);
-                if (field == null || !names.Add(property.Name)) throw new ArgumentException("Undeclared or duplicate property.");
+                if (field == null || !names.Add(property.Name))
+                    throw new ArgumentException("Property '" + propertyLabel + "' on event '" + eventLabel + "' is undeclared or duplicate.");
                 string value;
                 if (field.type == "boolean" && property.Kind == "boolean") value = property.Flag ? "true" : "false";
                 else if (field.type == "enum" && property.Kind == "enum" && Array.IndexOf(field.choices, property.Text) >= 0) value = Quote(property.Text);
@@ -137,7 +152,7 @@ namespace PlaytestLab
                     && !double.IsNaN(property.Numeric) && !double.IsInfinity(property.Numeric) && property.Numeric >= field.min && property.Numeric <= field.max
                     && (field.type != "integer" || Math.Truncate(property.Numeric) == property.Numeric))
                     value = property.Numeric.ToString("R", CultureInfo.InvariantCulture);
-                else throw new ArgumentException("Property value does not match its declared type or bounds.");
+                else throw new ArgumentException("Property '" + propertyLabel + "' on event '" + eventLabel + "' does not match its declared type or bounds.");
                 pairs.Add(Quote(property.Name) + ":" + value);
             }
             return "{\"name\":" + Quote(name) + ",\"properties\":{" + string.Join(",", pairs) + "}}";

@@ -25,7 +25,7 @@ def retention_blocked():
     return bool(cache.get_or_set(_retention_cache_key(), retention_problems, timeout=RETENTION_CACHE_SECONDS))
 
 
-def collection_error(round_, *, project=None, now=None):
+def collection_error(round_, *, project=None, now=None, detail=False):
     """Return a stable rejection, or None; round closure retains late uploads."""
     now = now or timezone.now()
     if not settings.PLAYTESTS_COLLECTION_ENABLED:
@@ -41,7 +41,8 @@ def collection_error(round_, *, project=None, now=None):
         or not round_.opened_at
         or now < round_.opened_at
         or not deadline
-        or retention_blocked()
     ):
         return IngestionError("collection_paused", 503, 120)
+    if retention_blocked():
+        return IngestionError("retention_paused" if detail else "collection_paused", 503, 120)
     return None

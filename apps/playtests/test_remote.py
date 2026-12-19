@@ -216,6 +216,27 @@ class RemoteTests(RemoteFixture, TestCase):
         round_.revoke()
         self.assertEqual(self.client.post(self.endpoint("open/collection"), **self.headers).status_code, 422)
 
+    @override_settings(MAINTENANCE_MAX_AGE_MINUTES=15)
+    def test_status_distinguishes_retention_pause_and_read_endpoints_do_not_lock_tokens(self):
+        from django.core.cache import cache
+
+        from apps.core.models import MaintenanceHeartbeat
+
+        from .collection import clear_retention_cache
+
+        self.addCleanup(cache.clear)
+        self.apply()
+        self.assertEqual(self.client.post(self.endpoint("open/collection"), **self.headers).status_code, 200)
+        MaintenanceHeartbeat.objects.all().update(last_success_at=timezone.now() - timedelta(minutes=16))
+        clear_retention_cache()
+        status = self.client.get(self.endpoint("status"), **self.headers).json()
+        self.assertFalse(status["accepts_collection"])
+        self.assertEqual(status["collection_error"], "retention_paused")
+        with patch.object(PlaytestAccessToken.objects.__class__, "select_for_update") as lock:
+            for name in ("status", "config", "report"):
+                self.assertEqual(self.client.get(self.endpoint(name), **self.headers).status_code, 200)
+            lock.assert_not_called()
+
     def test_reference_upgrade_preflight_blocks_missing_historical_builds(self):
         self.apply()
         PlaytestBuild.objects.update(adapter="awakening-6", telemetry_definition={})

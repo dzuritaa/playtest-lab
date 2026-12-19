@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Max, Q
+from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -135,7 +135,15 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
     has_build = standard_build is not None
     has_round = latest_round is not None
     has_run = has_round and lab_runs(user, lab).filter(round__build__adapter="standard-1").exists()
+    has_open_round = has_round and standard_rounds.filter(opened_at__isnull=False).exists()
     has_open_human = has_run and standard_rounds.filter(is_test=False, opened_at__isnull=False).exists()
+    pending_human = (
+        standard_rounds.filter(is_test=False, opened_at__isnull=True, collection_revoked_at__isnull=True)
+        .order_by("-created_at", "-pk")
+        .first()
+        if has_run and not has_open_human
+        else None
+    )
     status_labels = {
         "done": _("Done"),
         "current": _("Next step"),
@@ -191,8 +199,8 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
             _(
                 "Download the round's JSON configuration from the connection page, import the Unity package, and assign the file to the client component."
             ),
-            done=has_run,
-            current=has_round and not has_run,
+            done=has_run or has_open_round,
+            current=has_round and not has_open_round and not has_run,
             action_url=connect_url,
             action_label=_("Open connection and configuration"),
             link_url=connect_url,
@@ -204,18 +212,30 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
                 "Open the synthetic round on the connection page, play the Unity sample, accept collection, and confirm the first run arrives."
             ),
             done=has_run,
-            current=False,
+            current=has_open_round and not has_run,
+            action_url=connect_url,
+            action_label=_("Open connection and configuration"),
         ),
         step(
             _("Ask the operator to open a round for human playtesters"),
-            _(
-                "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
+            (
+                _("A paused human round is ready. Ask %(operator)s to review and open it.")
+                if pending_human
+                else _(
+                    "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
+                )
             )
             % {"operator": operator_name},
             done=has_open_human,
             current=has_run and not has_open_human,
-            action_url=reverse("playtests:new_round", args=[lab.pk, standard_build.pk]) if standard_build else None,
-            action_label=_("Create a round for human playtesters"),
+            action_url=(
+                reverse("playtests:connect", args=[lab.pk, pending_human.pk])
+                if pending_human
+                else (reverse("playtests:new_round", args=[lab.pk, standard_build.pk]) if standard_build else None)
+            ),
+            action_label=(
+                _("Open human round connection") if pending_human else _("Create a round for human playtesters")
+            ),
         ),
     ]
     return {
@@ -234,13 +254,14 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
 def project(request, project_id):
     lab = project_for(request.user, project_id)
     selected = request.GET.get("build", "")
+    selected_build_obj = None
     all_rounds = lab_rounds(lab)
     rounds = all_rounds
     if selected:
-        build = get_object_or_404(lab.builds.all(), pk=selected) if _uuid(selected) else None
-        if build is None:
+        selected_build_obj = get_object_or_404(lab.builds.all(), pk=selected) if _uuid(selected) else None
+        if selected_build_obj is None:
             return HttpResponseBadRequest(_("Invalid build."))
-        rounds = rounds.filter(build=build)
+        rounds = rounds.filter(build=selected_build_obj)
     destination = request.GET.get("round", "")
     if destination:
         if not _uuid(destination):
@@ -248,7 +269,8 @@ def project(request, project_id):
         round_ = get_object_or_404(rounds, pk=destination)
         return redirect("playtests:review_round", project_id=lab.pk, round_id=round_.pk)
     builds = list(lab.builds.all())
-    page = page_of(rounds.order_by("-created_at", "-pk"), request.GET.get("page"))
+    annotated_rounds = rounds.annotate(run_count=Count("runs", filter=Q(runs__expires_at__gt=timezone.now())))
+    page = page_of(annotated_rounds.order_by("-created_at", "-pk"), request.GET.get("page"))
     configurable = can_configure(request.user, lab)
     has_any_rounds = all_rounds.exists() if selected else page.paginator.count > 0
     guide = _first_playtest_guide(
@@ -266,6 +288,7 @@ def project(request, project_id):
             "lab": lab,
             "builds": builds,
             "selected_build": selected,
+            "selected_build_obj": selected_build_obj,
             "rounds": page,
             "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
             "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,

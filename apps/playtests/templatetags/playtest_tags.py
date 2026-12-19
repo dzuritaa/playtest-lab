@@ -7,6 +7,8 @@ register = template.Library()
 _OUTCOMES = {
     "won": gettext_lazy("Victory"),
     "lost": gettext_lazy("Defeat"),
+    "completed": gettext_lazy("Completed"),
+    "failed": gettext_lazy("Failed"),
     "abandoned": gettext_lazy("Explicit abandon"),
     "unfinished": gettext_lazy("No confirmed ending"),
 }

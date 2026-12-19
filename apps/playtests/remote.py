@@ -40,10 +40,16 @@ def endpoint(scope, methods):
                 else:
                     digest = hashlib.sha256(header[7:].encode()).hexdigest()
                     with transaction.atomic():
-                        # Revocation and a write cannot pass each other mid-operation.
+                        # Lock the token row on writes so revocation and a write cannot pass each other mid-operation.
+                        # Read-only endpoints avoid row locks so concurrent status/report calls do not serialize.
+                        read_only = set(methods) <= {"GET", "HEAD"}
+                        tokens = (
+                            PlaytestAccessToken.objects
+                            if read_only
+                            else PlaytestAccessToken.objects.select_for_update()
+                        )
                         token = (
-                            PlaytestAccessToken.objects.select_for_update()
-                            .select_related("project")
+                            tokens.select_related("project")
                             .filter(digest=digest, revoked_at__isnull=True, expires_at__gt=timezone.now())
                             .first()
                         )
@@ -144,7 +150,7 @@ def status(request, project, round_id):
     if round_ is None:
         return failure("round_unavailable", 404)
     runs = runs_for(round_)
-    error = collection_error(round_)
+    error = collection_error(round_, detail=True)
     origin_allowed = not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS
     return JsonResponse(
         {

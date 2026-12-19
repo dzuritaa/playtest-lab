@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Unity SDK (`packages/unity`): HTTP `410` now clears local history and `tester_id` only when the response body reports `tester_erased`; `collection_closed` and `run_expired` stop uploads while preserving local records so players can still export or request deletion (calling `SetConsent(false)` clears them explicitly). `BeginRun()` now sets `LastError` when rejected (including an elapsed local `closes_at`), and `Track()` / `Configure()` surface safe validation messages naming the failing event or property without echoing values or credentials.
+- Remote configuration API (`apps/playtests/remote.py`): avoid `select_for_update()` row locks on read-only `GET` endpoints (`status`, `config`, `report`), and return `"collection_error": "retention_paused"` from `status` when uploads are blocked by overdue or failed retention maintenance (while keeping `503 collection_paused` on the wire ingestion endpoint).
+- Standard build setup form (`apps/playtests/setup_forms.py`): reject fractional bounds on `integer` custom event properties (such as `0.5`..`0.9`) and store `min`/`max` as integers instead of floats.
+- Round admin (`apps/playtests/admin.py`): mark `is_test` read-only on existing rounds and `comments_enabled` read-only after opening, matching `PlaytestRound.clean()`, and expose `is_test` in the list display and filters.
+- First-playtest guide (`apps/playtests/review.py`): advance step 4 to the active step once a round is opened before the first run arrives, and point step 5 to an existing paused human round's connection page instead of prompting to create a duplicate human round.
+- Round connection checklist (`apps/playtests/setup_views.py`, `templates/playtests/setup/`): refresh the `DRAFT`/`FINAL` download notice and data-label card via HTMX out-of-band swaps (`hx-select-oob`) during the 5-second poll, show `"Ready to receive uploads. Waiting for the first run."` when only the first upload is pending, and reuse the stored `round.label_sha256` once frozen.
+- Project overview (`templates/playtests/project.html`, `apps/playtests/review.py`): display `Synthetic`/`Human`, `Paused` (when open and paused), and unexpired run counts on round cards, and include a direct **Create a round for this build** button when filtering an empty `standard-1` build.
+- Data label page (`templates/playtests/label.html`): hide the comment length/count and redaction lines when `comments.stored` is false (canonical JSON and SHA-256 unchanged).
+- Standard round outcomes (`playtest_tags.py`, `templates/playtests/adapters/standard/row.html`): translate `completed` and `failed` via `outcome_label` instead of printing raw outcome IDs.
+
 ## [0.10.0-beta.2] - 2026-12-18
 
 ### Added

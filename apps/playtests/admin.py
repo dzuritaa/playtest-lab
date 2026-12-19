@@ -75,8 +75,8 @@ class PlaytestBuildAdmin(OperatorAdmin):
 
 @admin.register(PlaytestRound)
 class PlaytestRoundAdmin(OperatorAdmin):
-    list_display = ("label", "build", "status", "closes_at", "collection_paused", "collection_revoked_at")
-    list_filter = ("collection_paused",)
+    list_display = ("label", "build", "is_test", "status", "closes_at", "collection_paused", "collection_revoked_at")
+    list_filter = ("is_test", "collection_paused")
     search_fields = ("label", "build__label", "build__project__project__title")
     list_select_related = ("build__project__project__studio",)
     readonly_fields = OperatorAdmin.readonly_fields + (
@@ -93,9 +93,9 @@ class PlaytestRoundAdmin(OperatorAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = super().get_readonly_fields(request, obj)
         if obj:
-            fields += ("build",)
+            fields += ("build", "is_test")
             if obj.opened_at:
-                fields += ("closes_at", "question", "player_profile", "browser_origin")
+                fields += ("closes_at", "question", "player_profile", "browser_origin", "comments_enabled")
         return fields
 
     def _transition(self, request, queryset, method):
