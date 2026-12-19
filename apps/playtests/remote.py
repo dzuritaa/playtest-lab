@@ -61,16 +61,13 @@ def endpoint(scope, methods):
                     exc.code, 409 if exc.code.endswith("conflict") else 422, path=exc.path, message=exc.message
                 )
             except ValidationError as exc:
-                if getattr(exc, "code", None) == "operator_contact_required":
-                    response = failure("operator_contact_required", 422, message=exc.messages[0])
-                else:
-                    fields = getattr(exc, "message_dict", {})
-                    response = failure(
-                        "configuration_invalid",
-                        422,
-                        path="/" + next(iter(fields), ""),
-                        message="Check field bounds, round dates and immutable configuration.",
-                    )
+                fields = getattr(exc, "message_dict", {})
+                response = failure(
+                    "configuration_invalid",
+                    422,
+                    path="/" + next(iter(fields), ""),
+                    message="Check field bounds, round dates and immutable configuration.",
+                )
             except DatabaseError:
                 response = failure("storage_unavailable", 503)
                 response["Retry-After"] = "1"
@@ -118,8 +115,15 @@ def round_for(project, round_id):
 @endpoint("configure", ("POST",))
 def collection(request, project, round_id, action):
     round_ = round_for(project, round_id)
-    if round_ is None:
+    if round_ is None or round_.build.adapter != "standard-1":
         return failure("round_unavailable", 404)
+    if action == "open" and not round_.is_test:
+        # Real players see the operator on the frozen label: only an operator opens or resumes human rounds.
+        return failure(
+            "operator_required",
+            403,
+            message="An operator opens or resumes rounds for human playtesters.",
+        )
     round_ = set_collection(round_, action)
     return JsonResponse(
         {"ok": True, "round_id": str(round_.pk), "status": round_.status, "paused": round_.collection_paused}

@@ -35,10 +35,12 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .btn--ghost { background: var(--white); border-color: var(--line); color: var(--ink); }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; font-weight: 700; color: var(--accent); }
 .lab-shell { padding: 36px 0 72px; }
-.lab-topline, .lab-breadcrumb, .lab-heading, .lab-filters, .lab-pagination { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.lab-topline, .lab-account, .lab-breadcrumb, .lab-heading, .lab-filters, .lab-pagination { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .lab-topline { justify-content: space-between; padding-bottom: 24px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
 .lab-topline > a { font: 600 24px/1.2 var(--head); color: var(--ink); }
 .lab-topline span, .lab-muted { color: var(--ink-60); }
+.lab-account form { margin: 0; }
+.lab-topline .btn { padding: 6px 12px; font-size: 14px; }
 .lab-breadcrumb { font-size: 14px; gap: 10px; margin-bottom: 24px; }
 .lab-breadcrumb a, .lab-shell a:not(.btn) { color: var(--accent); text-underline-offset: .18em; }
 .lab-heading { justify-content: space-between; align-items: flex-start; margin: 0 0 30px; }

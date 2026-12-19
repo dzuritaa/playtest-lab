@@ -81,6 +81,76 @@ class CliTests(unittest.TestCase):
             self.assertEqual(status, 3)
             self.assertNotIn("private detail", err)
 
+    def test_doctor_falls_back_to_public_label_when_readyz_is_restricted(self):
+        from email.message import Message
+        from unittest.mock import MagicMock
+        from urllib.error import HTTPError
+
+        from playtest_lab.label import build_label
+
+        label = build_label(
+            self.config,
+            operator_name="Example Operator",
+            operator_contact=None,
+            game_title="Example Game",
+            studio_name="Example Studio",
+            comments_stored=False,
+            comment_limits={"max_comment_characters": 1000, "max_comments_per_run": 10},
+        )
+        label_bytes = json.dumps(label).encode()
+
+        def http_error(code, detail="secret-proxy-body"):
+            return HTTPError("https://playtests.example.invalid", code, detail, Message(), io.BytesIO(detail.encode()))
+
+        def ok_response(payload):
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = payload
+            return response
+
+        for restricted in (403, 404):
+            with self.subTest(restricted=restricted), patch("playtest_lab.cli.build_opener") as opener:
+                opener.return_value.open.side_effect = [http_error(restricted), ok_response(label_bytes)]
+                status, out, err = self.call("doctor", "--config", self.source)
+                self.assertEqual((status, err), (0, ""))
+                payload = json.loads(out)
+                self.assertEqual(payload["scope"], "configuration_and_public_label")
+                self.assertEqual(payload["readiness"], "restricted")
+                self.assertEqual(opener.return_value.open.call_count, 2)
+                self.assertTrue(
+                    opener.return_value.open.call_args_list[1]
+                    .args[0]
+                    .full_url.endswith(f"/playtests/labels/{self.config['round_id']}/label.json")
+                )
+
+        with patch("playtest_lab.cli.build_opener") as opener:
+            opener.return_value.open.side_effect = [http_error(403), http_error(404)]
+            status, out, err = self.call("doctor", "--config", self.source)
+            self.assertEqual((status, out), (3, ""))
+            self.assertIn("readiness_restricted", json.loads(err)["error"])
+            self.assertNotIn("secret-proxy-body", err)
+
+            opener.return_value.open.side_effect = [http_error(404), http_error(404)]
+            status, _, err = self.call("doctor", "--config", self.source)
+            self.assertEqual(status, 3)
+            self.assertIn("server_unreachable_or_not_ready", json.loads(err)["error"])
+
+        for no_fallback in (503, 302):
+            with self.subTest(no_fallback=no_fallback), patch("playtest_lab.cli.build_opener") as opener:
+                opener.return_value.open.side_effect = [http_error(no_fallback), ok_response(label_bytes)]
+                status, _, err = self.call("doctor", "--config", self.source)
+                self.assertEqual(status, 3)
+                self.assertEqual(opener.return_value.open.call_count, 1)
+                self.assertIn("server_unreachable_or_not_ready", json.loads(err)["error"])
+
+        wrong_label = deepcopy(label)
+        wrong_label["round"]["round_id"] = "00000000-0000-4000-8000-000000000099"
+        for bad_payload in (b"not-json", json.dumps(wrong_label).encode()):
+            with self.subTest(bad_payload=bad_payload[:12]), patch("playtest_lab.cli.build_opener") as opener:
+                opener.return_value.open.side_effect = [http_error(403), ok_response(bad_payload)]
+                status, _, err = self.call("doctor", "--config", self.source)
+                self.assertEqual(status, 1)
+                self.assertEqual(json.loads(err)["error"], "unexpected_readiness_response")
+
     def test_configuration_rejects_credentials_unknown_fields_and_insecure_remote_urls(self):
         for change in (
             {"label_status": "unknown"},
@@ -226,6 +296,7 @@ class CliTests(unittest.TestCase):
 
         codes = json.loads((ROOT / "contracts/playtests/v1/errors.json").read_text())
         self.assertLessEqual(codes.keys(), HINTS.keys())
+        self.assertIn("operator_required", HINTS)
         manifest = self.folder / "playtest.spec.json"
         manifest.write_text(json.dumps(new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")))
         token = self.folder / "agent.token"

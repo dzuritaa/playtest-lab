@@ -6,7 +6,17 @@
 {% block body %}
 <section class="lab-shell" hx-history="false">
   <div class="container">
-    <div class="lab-topline"><a href="{% url 'playtests:index' %}">Playtest Lab</a><span>{% translate "Private access" %}</span></div>
+    <div class="lab-topline">
+      <a href="{% url 'playtests:index' %}">Playtest Lab</a>
+      {% if user.is_authenticated %}
+      <nav class="lab-account" aria-label="{% translate 'Account' %}">
+        <a href="{% url 'password_change' %}">{% translate "Change password" %}</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="btn btn--ghost">{% translate "Sign out" %}</button></form>
+      </nav>
+      {% else %}
+      <span>{% translate "Private access" %}</span>
+      {% endif %}
+    </div>
     {% block lab_content %}{% endblock %}
   </div>
 </section>

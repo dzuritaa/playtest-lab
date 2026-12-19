@@ -6,8 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0-beta.2] - 2026-12-18
+
 ### Added
 
+- Edit recorded `PlaytestDecision` notes in the review panel (`review/.../decisions/<id>/edit/`) so reviewers, maintainers, and operators can revise findings and attach `follow_up_build` or `follow_up_round` after the next build is created. Preserves `created_by` and `evidence_attached`, and hides/clears expired `evidence_run` IDs so expired unpurged runs cannot block updates.
+- Account navigation in the private review header with **Change password** and **Sign out** (POST with CSRF), `LOGOUT_REDIRECT_URL = "/accounts/login/"`, and CSP-clean `registration/password_change_form.html` and `registration/password_change_done.html` templates matching the login screen.
 - Guided first-playtest checklist on the project page: shows ordered setup steps from build configuration through the first run and operator-opened human rounds, marks completed steps from project data, exposes one primary action at a time for maintainers/operators (read-only for readers and reviewers), hides the build filter until a build exists, and collapses into a summary once a round exists. The empty games index also notes that a maintainer account is needed to configure a game.
 - Project `maintainer` role (migration `playtests.0012`). Maintainers review their project and create standard builds and rounds, open synthetic rounds and pause collection for that project only, so a team or student can run its own playtests on a shared server without operator rights. Opening or resuming human rounds, games, memberships, admin, diagnostics and purges remain operator-only. Panel collection changes are logged with the user ID. Before reversing `0012`, change or deactivate maintainer memberships.
 - Operator cohort provisioning command (`manage.py playtest_cohort`) reading a JSON or CSV team roster, atomically creating studios, games, non-staff accounts, and `PlaytestMembership` rows (`maintainer`/`reviewer`/`reader`), supporting `--dry-run`, refusing existing game titles or usernames unless `--reuse-existing` is passed, and writing generated one-time passwords once to a new mode-`0600` file (never to stdout or logs).
@@ -15,6 +19,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Project-scoped API/CLI `configure` tokens (`POST /api/playtests/v1/projects/<id>/rounds/<id>/<action>/collection/`) now enforce the same boundary as the web `maintainer` role: opening or resuming human rounds (`is_test: false`) returns `403 operator_required` (operators open/resume human rounds in the panel or `/admin/`), and non-`standard-1` rounds return `404 round_unavailable`. Project tokens can still pause any `standard-1` round of their project.
+- `playtest doctor` now falls back to verifying reachability and matching round IDs via the round's public `/playtests/labels/<round_id>/label.json` when a hardened reverse proxy (such as `deploy/nginx.conf`) restricts `/readyz/` (`403`/`404`), reporting `"scope": "configuration_and_public_label"` and `"readiness": "restricted"` without claiming readiness was verified. Degraded `/readyz/` (`503`) and redirects still fail without fallback.
+- Bumped the server package to `0.10.0b2` (`v0.10.0-beta.2`) and the Unity 6 desktop package (`gg.gametimecontinuum.playtest-lab`) to `0.1.2` (packaging `label_status` and `ConfigurationWarning`), and updated `docs/upgrading-from-gtc-web.md` and `docs/versioning.md` to reflect *The Awakening of Cthulhu* `0.11.0`, `gtc-web` migrations `0001`–`0015`, `awakening-7`, and `alignment-9`.
 - The round connection page shows one checklist (server, project, round, web origin, first upload) with the next step for each missing item. It refreshes every 5 seconds until the first upload arrives, and announces a server-wide pause once instead of on each refresh.
 - The README starts with three paths: try the demo, connect a Unity game to an existing server, or host the server. Development commands moved to CONTRIBUTING.md and release upgrade notes to docs/versioning.md.
 - `config/gunicorn.conf.py` now defaults its bind address to `0.0.0.0:$PORT` when `PORT` is set, keeping `GUNICORN_BIND` as the explicit override and `0.0.0.0:8000` as the fallback.
@@ -157,6 +164,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Durable batch ingestion (`POST /api/playtests/v1/batches/`), private project-scoped review UI, design decision logs, bounded 6-month retention purge, and operational management commands.
 - Historical synthetic validation evidence from phases E1–E6 (`contracts/playtests/evidence/`).
 
-[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.10.0-beta.1...HEAD
+[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.10.0-beta.2...HEAD
+[0.10.0-beta.2]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.2
 [0.10.0-beta.1]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.1
 [0.9.0-beta]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.9.0-beta

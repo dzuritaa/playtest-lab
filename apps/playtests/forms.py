@@ -77,10 +77,14 @@ class DecisionForm(forms.ModelForm):
     def __init__(self, *args, round_, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.round = round_
-        self.fields["question"].initial = round_.question
+        if not self.instance.pk:
+            self.fields["question"].initial = round_.question
         self.evidence_runs = PlaytestRun.objects.visible_to(user).filter(
             round=round_, project_id=round_.build.project_id
         )
+        if self.instance.pk and self.instance.evidence_run_id:
+            if not self.evidence_runs.filter(pk=self.instance.evidence_run_id).exists():
+                self.initial["evidence_run"] = None
         self.fields["evidence_run"] = forms.IntegerField(
             required=False,
             min_value=1,

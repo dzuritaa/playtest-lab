@@ -4,17 +4,17 @@ Machine-readable response contracts: [`v1/receipt.schema.json`](../contracts/pla
 
 *The Awakening of Cthulhu* is live on itch.io and sends playtest telemetry to the private GTC website (`gtc-web`, apps `playtests` and `alumni`). This guide moves collection to a standalone Playtest Lab without changing `gtc-web` and without re-issuing the IDs baked into the shipped build. The client change is the endpoint URL only.
 
-Do not run `migrate` against a restored `gtc-web` database. Its `playtests` history (`0001`–`0013`) and its `alumni` app do not match this repository. Configuration and data move through a read-only export and the `import_playtest_config` command.
+Do not run `migrate` against a restored `gtc-web` database. Its `playtests` history (`0001`–`0015`) and its `alumni` app do not match this repository. Configuration and data move through a read-only export and the `import_playtest_config` command.
 
 ## What the live build sends
 
-As of 2026-12-09, from the game's version log (`docs/playtests/versiones.md`, entry 0.9.6) and its Unity capture code (`unity/Assets/Awakening/Core/Playtest/PlaytestCapture.cs`, `PlaytestOutbox.cs`):
+As of 2026-12-18, from the game's version log (`docs/playtests/versiones.md`, entry `0.11.0`, exported from `0e4882d`) and its Unity capture code (`unity/Assets/Awakening/Core/Playtest/PlaytestCapture.cs`, `PlaytestOutbox.cs`):
 
 | Item | Value |
 | --- | --- |
-| Build | 0.9.6, Unity 6000.3 WebGL export, public demo on itch.io |
-| Wire format | `POST {endpoint}` with `schema_version: "1.0"`, `participation_version: "playtests-v1"`, `adapter: "awakening-6"`; the start event carries `ruleset: "alignment-7"` |
-| Endpoint | Baked at export into `Resources/Data/playtest-config.json` (`enabled`, `endpoint`, `collection_id`, `build_id`, `round_id`); the copy in the game repository is empty. The client accepts only `https://…/api/playtests/v1/batches/` |
+| Build | `0.11.0`, Unity 6000.3 WebGL export, public demo on itch.io (its own custom C# client, not the desktop-only `gg.gametimecontinuum.playtest-lab` SDK) |
+| Wire format | `POST {endpoint}` with `schema_version: "1.0"`, `participation_version: "playtests-v1"`, `adapter: "awakening-7"`; the start event carries `ruleset: "alignment-9"` |
+| Endpoint | Baked at export into `unity/Assets/Awakening/Resources/Data/playtest-config.json` (`enabled`, `endpoint`, `collection_id`, `build_id`, `round_id`); the copy in the game repository is empty. The client accepts only `https://…/api/playtests/v1/batches/` |
 | Baked IDs | `collection_id`, `build_id`, `round_id` of the GTC round opened for that release. Every release so far got a new build and round, so each itch upload carries its own IDs |
 | Client IDs | Random UUIDv4 `tester_id` per round (kept on the device), `run_id`, `session_id`, `batch_id`, `event_id`; consent is remembered per `round_id` |
 | Browser origin | `https://html-classic.itch.zone` (itch.io's HTML game iframe), set as the round's `browser_origin` and in the origin allowlist |
@@ -71,11 +71,12 @@ Behaviour:
 
 ### 0. Prepare Playtest Lab
 
-Deploy and migrate as in [operations.md](operations.md), with:
+Deploy and migrate as in [operations.md](operations.md), installing the optional Awakening reference package (see [reference-adapters.md](reference-adapters.md)) and setting:
 
 ```dotenv
 PLAYTESTS_COLLECTION_ENABLED=true
 PLAYTESTS_ALLOWED_ORIGINS=https://html-classic.itch.zone
+PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin/awakening.registry.json
 ```
 
 Schedule `purge_playtests` before importing any runs.
@@ -121,12 +122,12 @@ Check the report: one `registry.studio`, `registry.project` and `playtests.playt
 
 ### 3. Verify with a synthetic receipt
 
-Never post synthetic data to the live round. In `/admin/`, create a throwaway project, build (`awakening-6`, `alignment-7`) and round on Playtest Lab, open it and unpause it. Then send a published fixture with that round's IDs:
+Never post synthetic data to the live round. In `/admin/`, create a throwaway project, build (`awakening-7`, `alignment-9`) and round on Playtest Lab, open it and unpause it. Then send a published fixture with that round's IDs and ruleset:
 
 ```bash
 jq --arg c "$COLLECTION" --arg b "$BUILD" --arg r "$ROUND" \
-  '.collection_id=$c | .build_id=$b | .round_id=$r' \
-  contracts/playtests/awakening-6/fixtures/batch-01.json > /tmp/batch.json
+  '.collection_id=$c | .build_id=$b | .round_id=$r | .events[0].data.ruleset="alignment-9"' \
+  contracts/playtests/awakening-7/fixtures/whisper.json > /tmp/batch.json
 curl -si -X POST https://lab.example.org/api/playtests/v1/batches/ \
   -H 'Origin: https://html-classic.itch.zone' -H 'Content-Type: application/json' \
   --data-binary @/tmp/batch.json
