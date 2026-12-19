@@ -2508,3 +2508,38 @@ msgstr "Cerrar sesión"
 
 msgid "Your password has been updated."
 msgstr "Tu contraseña se ha actualizado."
+
+#, python-format
+msgid "%(count)s runs"
+msgstr "%(count)s partidas"
+
+#, python-format
+msgid "A paused human round is ready. Ask %(operator)s to review and open it."
+msgstr "Ya hay una ronda humana en pausa lista. Pídele a %(operator)s que la revise y la abra."
+
+msgid "Completed"
+msgstr "Completada"
+
+msgid "Create a round for this build"
+msgstr "Crear una ronda para esta build"
+
+msgid "Failed"
+msgstr "Fallida"
+
+msgid "Human"
+msgstr "Humana"
+
+msgid "Open human round connection"
+msgstr "Abrir conexión de la ronda humana"
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Ready to receive uploads. Waiting for the first run."
+msgstr "Listo para recibir envíos. Esperando la primera partida."
+
+msgid "Synthetic"
+msgstr "Sintética"
+
+msgid "Use a whole number for integer bounds."
+msgstr "Usa un número entero para los límites de tipo entero."

@@ -32,8 +32,8 @@
 </details></section>
 <section><h2>{% translate "What the format has no field for" %}</h2><p>{% translate "Name, email, account, device ID, location, free-text properties. Declared properties can still describe a person; judging them is up to you." %}</p></section>
 <section><h2>{% translate "Comments" %}</h2><p>{% if label.comments.stored %}{% translate "Comments are stored." %}{% else %}{% translate "Comments are not stored." %}{% endif %}</p>
-<p>{% blocktranslate with characters=label.comments.max_characters per_run=label.comments.max_per_run %}Maximum {{ characters }} characters and {{ per_run }} comments per run.{% endblocktranslate %}</p>
-<p>{% translate "Redaction targets email, phone, URL and UUID patterns. Redaction cannot remove every identifying sentence." %}</p></section>
+{% if label.comments.stored %}<p>{% blocktranslate with characters=label.comments.max_characters per_run=label.comments.max_per_run %}Maximum {{ characters }} characters and {{ per_run }} comments per run.{% endblocktranslate %}</p>
+<p>{% translate "Redaction targets email, phone, URL and UUID patterns. Redaction cannot remove every identifying sentence." %}</p>{% endif %}</section>
 <section><h2>{% translate "Where it goes and who can read it" %}</h2><p>{% translate "Data is sent to" %} {{ label.destination.server_url }} · <code>{{ label.destination.upload_path }}</code></p>
 <p>{% translate "The operator and assigned project members can read records and export runs." %}</p>
 <details class="lab-build-notes"><summary>{% translate "Round identifiers and upload window" %}</summary><dl><dt>{% translate "Round" %}</dt><dd><code>{{ label.round.round_id }}</code></dd><dt>{% translate "Build" %}</dt><dd><code>{{ label.round.build_id }}</code></dd><dt>{% translate "Collection" %}</dt><dd><code>{{ label.round.collection_id }}</code></dd><dt>{% translate "Scheduled close" %}</dt><dd>{{ label.round.closes_at }}</dd><dt>{% translate "Late upload days" %}</dt><dd>{{ label.round.late_upload_days }}</dd></dl></details></section>

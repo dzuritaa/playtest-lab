@@ -227,6 +227,10 @@ class StandardTests(ProjectFixture):
             self.assertContains(polled, "Server collection is disabled.")
             self.assertNotContains(polled, 'role="alert"')
         rounds.update(browser_origin="")
+        ready_wait = self.client.get(connect)
+        self.assertContains(ready_wait, 'hx-select-oob="#lab-label-status,#lab-label-card"')
+        self.assertContains(ready_wait, "Ready to receive uploads. Waiting for the first run.")
+        self.assertNotContains(ready_wait, "Not ready yet.")
         self.assertEqual(self.post(self.body).status_code, 201)
         received = self.client.get(connect)
         self.assertNotContains(received, "hx-trigger")
@@ -256,6 +260,13 @@ class StandardTests(ProjectFixture):
         self.assertContains(
             self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.standard_round.pk])),
             "Checkpoints reached",
+        )
+        self.assertContains(
+            self.client.get(
+                reverse("playtests:review_round", args=[self.lab.pk, self.standard_round.pk]), HTTP_ACCEPT_LANGUAGE="es"
+            ),
+            "<td>Completada</td>",
+            html=True,
         )
 
     def test_undeclared_event_rejected_without_writing_a_run(self):
@@ -430,6 +441,44 @@ class StandardTests(ProjectFixture):
         self.assertEqual(self.client.post(response.url, {"action": "open"}).status_code, 302)
         round_.refresh_from_db()
         self.assertTrue(round_.accepts_collection)
+
+    def test_integer_bounds_require_whole_numbers_and_store_ints_and_admin_readonly_matches_model(self):
+        from django.contrib.admin import site
+        from django.test import RequestFactory
+
+        self.client.force_login(self.operator)
+        url = reverse("playtests:new_build", args=[self.lab.pk])
+        base = {
+            "label": "Int build",
+            "source_revision": "v-int",
+            "checkpoints": "intro",
+            "events-TOTAL_FORMS": "1",
+            "events-INITIAL_FORMS": "0",
+            "events-0-event": "score",
+            "events-0-field": "points",
+            "events-0-kind": "integer",
+            "events-0-minimum": "0.5",
+            "events-0-maximum": "0.9",
+        }
+        bad = self.client.post(url, base)
+        self.assertEqual(bad.status_code, 200)
+        self.assertContains(bad, "Use a whole number for integer bounds.")
+        good = self.client.post(url, {**base, "events-0-minimum": "0", "events-0-maximum": "10"})
+        self.assertEqual(good.status_code, 302)
+        saved_field = PlaytestBuild.objects.get(source_revision="v-int").telemetry_definition["events"][0]["fields"][0]
+        self.assertIs(type(saved_field["min"]), int)
+        self.assertIs(type(saved_field["max"]), int)
+        self.assertEqual((saved_field["min"], saved_field["max"]), (0, 10))
+        req = RequestFactory().get("/admin/")
+        req.user = self.operator
+        model_admin = site._registry[type(self.standard_round)]
+        self.assertNotIn("is_test", model_admin.get_readonly_fields(req, None))
+        draft = self.standard_build.rounds.create(label="Draft", question="Q?", is_test=True)
+        self.assertIn("is_test", model_admin.get_readonly_fields(req, draft))
+        self.assertNotIn("comments_enabled", model_admin.get_readonly_fields(req, draft))
+        opened_readonly = model_admin.get_readonly_fields(req, self.standard_round)
+        self.assertIn("is_test", opened_readonly)
+        self.assertIn("comments_enabled", opened_readonly)
 
 
 @override_settings(
@@ -651,10 +700,33 @@ class GuidedFirstProjectTests(ProjectFixture):
         self.assertContains(after_round, '<details class="lab-card lab-guide">')
         self.assertNotContains(after_round, '<section class="lab-card lab-guide"')
         self.assertContains(after_round, "First playtest guide (2 of 5 completed)")
+        self.assertContains(after_round, "Synthetic · 0 runs")
         self.assertContains(after_round, reverse("playtests:connect", args=[self.lab.pk, round_.pk]))
         self.assertEqual(
             [step["status"] for step in after_round.context["guide"]["steps"]],
             ["done", "done", "current", "pending", "pending"],
+        )
+
+        # Filtering an empty standard-1 build provides a direct link to create a round for it.
+        empty_build = PlaytestBuild.objects.create(
+            project=self.lab,
+            label="Empty build",
+            source_revision="guide-empty",
+            adapter="standard-1",
+            ruleset="standard-1",
+            telemetry_definition=deepcopy(DEFAULT_DEFINITION),
+        )
+        filtered = self.client.get(self.project_url(), {"build": str(empty_build.pk)}, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(filtered, reverse("playtests:new_round", args=[self.lab.pk, empty_build.pk]))
+        empty_build.delete()
+
+        round_.open()
+        after_open = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_open, "Open · Paused · Synthetic · 0 runs")
+        self.assertContains(after_open, "First playtest guide (3 of 5 completed)")
+        self.assertEqual(
+            [step["status"] for step in after_open.context["guide"]["steps"]],
+            ["done", "done", "done", "current", "pending"],
         )
 
         tester = PlaytestTester.objects.create(round=round_, client_id=uuid.uuid4())
@@ -669,6 +741,7 @@ class GuidedFirstProjectTests(ProjectFixture):
         after_run = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
         self.assertContains(after_run, '<details class="lab-card lab-guide">')
         self.assertContains(after_run, "First playtest guide (4 of 5 completed)")
+        self.assertContains(after_run, "Synthetic · 1 runs")
         self.assertEqual(
             [step["status"] for step in after_run.context["guide"]["steps"]],
             ["done", "done", "done", "done", "current"],
@@ -681,6 +754,12 @@ class GuidedFirstProjectTests(ProjectFixture):
             closes_at=timezone.now() + timedelta(days=2),
             is_test=False,
         )
+        after_paused_human = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(after_paused_human, "First playtest guide (4 of 5 completed)")
+        self.assertContains(after_paused_human, "Open human round connection")
+        self.assertContains(after_paused_human, reverse("playtests:connect", args=[self.lab.pk, human_round.pk]))
+        self.assertNotContains(after_paused_human, "Create a round for human playtesters")
+
         human_round.open()
         after_human = self.client.get(self.project_url(), HTTP_ACCEPT_LANGUAGE="en")
         self.assertContains(after_human, "First playtest guide (5 of 5 completed)")

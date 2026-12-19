@@ -218,10 +218,12 @@ def connect(request, project_id, round_id):
             "lab": lab,
             "round": round_,
             "latest": latest,
-            "round_label_sha256": label_sha256(round_label(round_)) if round_.closes_at else None,
+            "round_label_sha256": round_.label_sha256
+            or (label_sha256(round_label(round_)) if round_.closes_at else None),
             "can_configure": can_configure(request.user, lab),
             "can_open": can_open,
             "checks": checks,
+            "accepting": all(check["ok"] for check in checks[:-1]),
             "ready": all(check["ok"] for check in checks),
             "polled": request.headers.get("HX-Request") == "true",
             "error": error,
