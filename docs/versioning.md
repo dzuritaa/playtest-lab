@@ -9,8 +9,8 @@ Playtest Lab separates four independent version axes so games can evolve without
 | Axis | Where it lives | Current value(s) | When to bump |
 |---|---|---|---|
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
-| **Adapter version** (`adapter`) | `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `awakening-1`..`7`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
-| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `alignment-1`..`7`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
+| **Adapter version** (`adapter`) | `contracts/playtests/registry.json` (`standard-1`), `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `standard-1`, `awakening-1`..`7`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
+| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `standard-1`, `alignment-1`..`9`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
 | **Summary version** (`SUMMARY_VERSION`) | `adapters_builtin/<module>.py` (or an external module) and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
 
 Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version invalidates resumable state. Ingestion replays small runs within its request budget and marks larger summaries pending a maintenance rebuild. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
@@ -48,6 +48,7 @@ Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
 | `awakening-4` | `alignment-5` | `contracts/playtests/awakening-4/batch.schema.json` | `deprecated` |
 | `awakening-5` | `alignment-6` | `contracts/playtests/awakening-5/batch.schema.json` | `deprecated` |
 | `awakening-6` | `alignment-7` | `contracts/playtests/awakening-6/batch.schema.json` | `active` |
+| `awakening-7` | `alignment-8`, `alignment-9` | `contracts/playtests/awakening-7/batch.schema.json` | `active` |
 | `laneheroes-1` | `prototype-1` | `contracts/playtests/laneheroes-1/batch.schema.json` | `active` |
 
 ## Legacy default for omitted `adapter`
@@ -122,6 +123,10 @@ with its matching previous release. Do not run old code against the upgraded
 schema or depend on reversing migrations to recover newly collected data.
 
 ## Upgrade notes by release
+
+### Upgrading from v0.10.0-beta.1 to v0.10.0-beta.2
+
+Apply migration `playtests.0012` (adds the project `maintainer` role). Before reversing `0012`, change or deactivate any `maintainer` memberships. Batch ingestion now pauses with `503 collection_paused` whenever retention maintenance is stale, failed, or overdue; keep the `maintenance` service or scheduled `playtest_maintenance` job running whenever collection is enabled or runs/testers exist. Project-scoped CLI/API `configure` tokens now match the `maintainer` boundary: they can open or resume synthetic `standard-1` rounds and pause any `standard-1` round of their project, while opening or resuming human rounds (`is_test: false`) returns `403 operator_required` and must be done by an operator in the panel or `/admin/`. Update the Unity package to `0.1.2` (tag `v0.10.0-beta.2`) to get `label_status` and `ConfigurationWarning`.
 
 ### Upgrading from a reference-enabled installation
 

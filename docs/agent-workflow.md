@@ -14,7 +14,7 @@ uv run python manage.py playtest_access create \
   --scope read_configure --days 30 --output /secure/development.token
 ```
 
-The JSON result contains the project ID, credential ID and expiry. The secret is written once into a new mode-0600 file, never stdout or the database. Transfer it privately to the developer. `--project <project-id>` issues another credential for an existing project. Scopes are `read`, `configure`, and `read_configure`; credentials expire and are restricted to exactly one project. `configure` can create builds/rounds, control collection and export public configuration. `read` can inspect round status and aggregate reports.
+The JSON result contains the project ID, credential ID and expiry. The secret is written once into a new mode-0600 file, never stdout or the database. Transfer it privately to the developer. `--project <project-id>` issues another credential for an existing project. Scopes are `read`, `configure`, and `read_configure`; credentials expire and are restricted to exactly one project. `configure` can create standard builds/rounds, open or resume synthetic (`is_test: true`) `standard-1` rounds, pause any `standard-1` round of that project, and export public configuration. Opening or resuming human rounds (`is_test: false`) stays operator-only in the panel or `/admin/`, matching the web `maintainer` role. `read` can inspect round status and aggregate reports.
 
 Revoke a credential locally:
 
@@ -63,9 +63,9 @@ playtest report <round-id> --json
 playtest round pause <round-id> --json
 ```
 
-If `round open` returns `operator_contact_required`, have the operator configure `PLAYTESTS_OPERATOR_CONTACT`, restart the server, and re-export the updated settings to a new file before retrying.
+For a human round (`is_test: false`), `playtest round open` returns `403 operator_required`: because the public data label names the operator as the players' contact, an operator must open or resume the round in the panel or `/admin/` (after setting `PLAYTESTS_OPERATOR_CONTACT`). Re-export the **FINAL** settings to a new file after the operator opens it.
 
-These commands read `playtest.spec.json` by default; use `--manifest <path>` for another file. Export refuses to overwrite files. Import `configuration.json` into Unity and assign it to `PlaytestClient.Configuration`; instrument your own game following [the SDK guide](../packages/unity/README.md). Only player opt-in enables SDK capture. Opening a round never overrides the server-wide collection switch, a disabled project, retention readiness, or browser origin restrictions. `status` reports round-level acceptance and received runs; `doctor` continues to check public server readiness separately. A closed/revoked round cannot be reopened; create another round.
+These commands read `playtest.spec.json` by default; use `--manifest <path>` for another file. Export refuses to overwrite files. Import `configuration.json` into Unity and assign it to `PlaytestClient.Configuration`; instrument your own game following [the SDK guide](../packages/unity/README.md). Only player opt-in enables SDK capture. Opening a round never overrides the server-wide collection switch, a disabled project, retention readiness, or browser origin restrictions. `status` reports round-level acceptance and received runs; `doctor` checks `/readyz/` first and, when a hardened proxy restricts `/readyz/` (`403`/`404`), falls back to the round's public `label.json` to verify reachability and round IDs without claiming readiness was verified. A closed/revoked round cannot be reopened; create another round.
 
 Reports use the same bounded aggregation as the panel, hide expired records, disclose unavailable summaries, aggregation limits and partial coverage, and keep synthetic and human rounds separate. They show received observations, not inferred enjoyment or comprehension. The initial reports use fixed generic aggregations; this release does not introduce a formula language.
 
@@ -75,6 +75,6 @@ Read `schema` before generating a manifest. Validate locally, inspect dry-run, t
 
 With `--json`, successful command results go to stdout and errors to stderr. New manifest/API errors use `error.code`, `error.path`, `error.message`, and `error.retryable`. An error path is a JSON pointer; no event property values or credentials are included. Existing batch-validation error strings remain compatible. Exit codes remain 0 success, 1 invalid input/local file or rejected API request, 2 usage, and 3 network/readiness or retryable API failure. The CLI does not automatically retry writes: retain the same manifest/IDs when retrying.
 
-Useful errors include `manifest_invalid`, `definition_invalid`, `round_window_invalid`, `build_conflict`, `round_conflict`, `authentication_required`, `scope_denied`, `round_unavailable`, and `storage_unavailable`. The API authenticates only bearer tokens; browser cookies cannot authenticate its calls. A collection ID is public and cannot read or configure anything.
+Useful errors include `manifest_invalid`, `definition_invalid`, `round_window_invalid`, `build_conflict`, `round_conflict`, `authentication_required`, `scope_denied`, `operator_required`, `round_unavailable`, and `storage_unavailable`. The API authenticates only bearer tokens; browser cookies cannot authenticate its calls. A collection ID is public and cannot read or configure anything.
 
 See [Signal Garden](../examples/signal-garden/README.md) for the independent synthetic integration and external pilot acceptance checklist.
