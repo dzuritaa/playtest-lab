@@ -1,4 +1,17 @@
 {% load i18n playtest_tags %}
+<section class="lab-section">
+<h2>{% translate "Capture coverage" %}</h2>
+<p>{% translate "Each count uses only runs with current summaries. An ending can arrive without a start. A run can have both partial coverage and gaps." %}</p>
+<dl class="lab-facts lab-coverage">
+<div><dt>{% translate "Starts received" %}</dt><dd>{{ summary.started }} / {{ summary.observed_runs }}</dd></div>
+<div><dt>{% translate "Endings received" %}</dt><dd>{{ summary.finished }} / {{ summary.observed_runs }}</dd></div>
+<div><dt>{% translate "No confirmed ending" %}</dt><dd>{{ summary.unfinished }} / {{ summary.observed_runs }}</dd></div>
+<div><dt>{% translate "Full coverage" %}</dt><dd>{{ summary.complete_runs }} / {{ summary.observed_runs }}</dd></div>
+<div><dt>{% translate "Partial coverage" %}</dt><dd>{{ summary.partial_runs }} / {{ summary.observed_runs }}</dd></div>
+<div><dt>{% translate "Runs with gaps" %}</dt><dd>{{ summary.runs_with_gaps }} / {{ summary.observed_runs }}</dd></div>
+</dl>
+<p class="lab-muted">{% translate "Full coverage requires a start, an ending and no gaps in a run recorded from the beginning." %}</p>
+</section>
 <section class="lab-section"><h2>{% translate "Checkpoints reached" %}</h2>
 <p>{% translate "Counts describe received observations, not inferred abandonment or comprehension. Checkpoints may be reached in a different order." %}</p>
 <ul>{% for row in summary.checkpoints %}<li>{{ row.name }}: {{ row.runs }} / {{ summary.observed_runs }}</li>{% empty %}<li>{% translate "No checkpoints received." %}</li>{% endfor %}</ul></section>

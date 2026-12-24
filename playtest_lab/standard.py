@@ -146,6 +146,9 @@ def summarize_cohort(reports):
         "started": sum(r.get("started", False) for r in reports),
         "finished": finished,
         "unfinished": len(reports) - finished,
+        "complete_runs": sum(1 for r in reports if r.get("complete")),
+        "partial_runs": sum(1 for r in reports if r.get("coverage") == "partial"),
+        "runs_with_gaps": sum(1 for r in reports if r.get("capture_gaps")),
         "outcomes": [{"id": key, "count": count} for key, count in outcomes.items()],
         "event_counts": [
             {"name": name, "count": count, "runs": occurrences[name]} for name, count in sorted(counts.items())

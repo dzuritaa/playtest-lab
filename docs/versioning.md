@@ -9,8 +9,8 @@ Playtest Lab separates four independent version axes so games can evolve without
 | Axis | Where it lives | Current value(s) | When to bump |
 |---|---|---|---|
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
-| **Adapter version** (`adapter`) | `contracts/playtests/registry.json` (`standard-1`), `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `standard-1`, `awakening-1`..`7`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
-| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `standard-1`, `alignment-1`..`9`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
+| **Adapter version** (`adapter`) | `contracts/playtests/registry.json` (`standard-1`), `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `standard-1`, `awakening-1`..`8`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
+| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `standard-1`, `alignment-1`..`10`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
 | **Summary version** (`SUMMARY_VERSION`) | `adapters_builtin/<module>.py` (or an external module) and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
 
 Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version invalidates resumable state. Ingestion replays small runs within its request budget and marks larger summaries pending a maintenance rebuild. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
@@ -49,6 +49,7 @@ Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
 | `awakening-5` | `alignment-6` | `contracts/playtests/awakening-5/batch.schema.json` | `deprecated` |
 | `awakening-6` | `alignment-7` | `contracts/playtests/awakening-6/batch.schema.json` | `active` |
 | `awakening-7` | `alignment-8`, `alignment-9` | `contracts/playtests/awakening-7/batch.schema.json` | `active` |
+| `awakening-8` | `alignment-10` | `contracts/playtests/awakening-8/batch.schema.json` | `active` |
 | `laneheroes-1` | `prototype-1` | `contracts/playtests/laneheroes-1/batch.schema.json` | `active` |
 
 ## Legacy default for omitted `adapter`
@@ -123,6 +124,17 @@ with its matching previous release. Do not run old code against the upgraded
 schema or depend on reversing migrations to recover newly collected data.
 
 ## Upgrade notes by release
+
+### Upgrading from v0.10.0-beta.2 to v0.10.0-beta.3
+
+Server `0.10.0b3` uses the beta 2 migration graph and stored run summaries. No migration or summary rebuild is required for this upgrade. The standard report adds coverage counts and a separate aggregate download. The existing detailed export remains available.
+
+1. Back up the database and settings. Record the current image, active registries and output of `python manage.py playtest_adapters --check`.
+2. Install the candidate with `uv sync --frozen` or build the matching image. Include [all required adapters](reference-adapters.md). Run the adapter check against a restored copy and confirm `python manage.py migrate --check` succeeds.
+3. Update web and maintenance workers together. Check `/readyz/` and `python manage.py playtest_status --check`. Verify an existing round's label, coverage and review permissions. Use a synthetic round to test uploads.
+4. Update [Unity to 0.1.3](../packages/unity/README.md). Keep the same final configuration for an existing round. Players can export retained events and view their deletion ID after restart with sharing off.
+
+Before rolling back, run the previous version's adapter check against a current database copy. A stock beta 2 installation cannot open a database with an `awakening-8` build. Keep a compatible adapter package installed and verify the check before switching workers. Preserve the current data and expiry dates.
 
 ### Upgrading from v0.10.0-beta.1 to v0.10.0-beta.2
 

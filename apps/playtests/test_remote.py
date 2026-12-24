@@ -345,14 +345,60 @@ class IndependentCliTests(RemoteFixture, LiveServerTestCase):
             )
             self.assertEqual(response.status_code, 201, response.content)
             self.assertEqual(self.call("status", round_id, *common)["runs"], 1)
+            # Signal Garden: one complete run, a partial ending with a gap, and a start without an ending.
+            partial = deepcopy(batch["events"][2:])
+            partial[0].update(type="capture_gap", data={"reason": "queue_full", "missing_events": 2})
+            for coverage, events in (("partial", partial), ("from_start", deepcopy(batch["events"][:2]))):
+                ids = {key: str(uuid.uuid4()) for key in ("tester_id", "run_id", "session_id", "batch_id")}
+                for event in events:
+                    event["event_id"] = str(uuid.uuid4())
+                body = {**batch, **ids, "coverage": coverage, "events": events}
+                response = self.client.post(
+                    "/api/playtests/v1/batches/", json.dumps(body), content_type="application/json"
+                )
+                self.assertEqual(response.status_code, 201, response.content)
             report = self.call("report", round_id, *common)
             self.assertTrue(report["is_test"])
-            self.assertEqual(report["summary"]["observed_runs"], 1)
-            self.assertEqual(report["summary"]["checkpoints"][0], {"name": "workshop_entered", "runs": 1})
+            expected = {
+                "observed_runs": 3,
+                "started": 2,
+                "finished": 2,
+                "unfinished": 1,
+                "complete_runs": 1,
+                "partial_runs": 1,
+                "runs_with_gaps": 1,
+            }
+            self.assertEqual({key: report["summary"].get(key) for key in expected}, expected)
+            self.assertEqual(report["summary"]["checkpoints"][0], {"name": "workshop_entered", "runs": 2})
             self.assertEqual(
                 {row["name"] for row in report["summary"]["metrics"]},
                 {"relay_attempt.solved", "relay_attempt.rotations", "relay_attempt.tool"},
             )
+            self.client.force_login(get_user_model().objects.create_superuser("operator"))
+            url = f"/playtests/review/projects/{self.project.pk}/rounds/{round_id}/aggregates/"
+            download = self.client.get(url)
+            self.assertEqual(download.status_code, 200)
+            self.assertEqual(
+                download.json(),
+                {
+                    "report_version": "1.0",
+                    "scope": "aggregate_only",
+                    "adapter": "standard-1",
+                    "is_test": True,
+                    "summary": report["summary"],
+                },
+            )
+            # Future fields in the internal summary must not expand the download.
+            expanded = deepcopy(report["summary"])
+            expanded["tester_id"] = batch["tester_id"]
+            for key in ("outcomes", "event_counts", "checkpoints", "transitions", "metrics"):
+                expanded[key][0]["note"] = "private text"
+            for metric in expanded["metrics"]:
+                metric["values"]["private"] = 1
+                for option in metric["options"]:
+                    option["run_id"] = batch["run_id"]
+            with patch("apps.playtests.review.cohort", return_value=expanded):
+                self.assertEqual(self.client.get(url).json(), download.json())
             self.spec["build"]["id"] = str(uuid.uuid4())
             self.spec["build"]["source_revision"] = "signal-garden-2"
             self.spec["build"]["definition"]["events"].append({"name": "hint_requested", "fields": []})
@@ -363,8 +409,9 @@ class IndependentCliTests(RemoteFixture, LiveServerTestCase):
             report = self.call("report", self.spec["round"]["id"], *common)
             self.assertFalse(report["is_test"])
             self.assertEqual(report["summary"]["total_runs"], 0)
+            self.assertEqual({key: report["summary"][key] for key in expected}, dict.fromkeys(expected, 0))
             self.assertEqual(PlaytestBuild.objects.count(), 2)
-            self.assertEqual(PlaytestRun.objects.count(), 1)
+            self.assertEqual(PlaytestRun.objects.count(), 3)
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL concurrency proof")

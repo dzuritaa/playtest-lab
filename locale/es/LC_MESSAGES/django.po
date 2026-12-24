@@ -201,6 +201,10 @@ msgstr "Enterrar el registro (bury)"
 msgid "Capstone invoked · %(talent)s"
 msgstr "Remate invocado · %(talent)s"
 
+#, python-format
+msgid "Page opened · %(page)s · %(region)s"
+msgstr "Página abierta · %(page)s · %(region)s"
+
 msgid "Capstones invoked"
 msgstr "Remates invocados"
 
@@ -340,8 +344,20 @@ msgstr "Inactivo"
 msgid "Download run"
 msgstr "Descargar recorrido"
 
-msgid "Download summary"
-msgstr "Descargar resumen"
+msgid "Download per-run details"
+msgstr "Descargar detalle por partida"
+
+msgid "Download aggregates only"
+msgstr "Descargar solo agregados"
+
+msgid "Aggregates omit tester IDs and individual runs. Small samples may still reveal individual behavior. Review the file before sharing it."
+msgstr "Los agregados excluyen los ID de testers y las partidas individuales. En muestras pequeñas aún se puede deducir cómo jugó alguien. Revisa el archivo antes de compartirlo."
+
+msgid "Select View all to download aggregates for this round."
+msgstr "Selecciona «Ver todos» para descargar los agregados de esta ronda."
+
+msgid "Aggregate downloads require an unfiltered round."
+msgstr "Para descargar los agregados, quita los filtros de la ronda."
 
 msgid "Draft"
 msgstr "Borrador"
@@ -1130,8 +1146,8 @@ msgid "Sum of latest totals"
 msgstr "Suma de últimos acumulados"
 
 #, python-format
-msgid "Summary capped to the %(limit)s most recent runs out of %(total)s. The listing and export include the full selection."
-msgstr "Resumen acotado a las %(limit)s partidas más recientes de %(total)s. La lista y el export incluyen toda la selección."
+msgid "Summary capped to the %(limit)s most recent runs out of %(total)s. The list and per-run download include the full selection."
+msgstr "Resumen acotado a las %(limit)s partidas más recientes de %(total)s. La lista y la descarga por partida incluyen toda la selección."
 
 msgid "Summary rebuild pending. The received run remains available."
 msgstr "Resumen pendiente de reconstrucción. El recorrido recibido sigue disponible."
@@ -2543,3 +2559,47 @@ msgstr "Sintética"
 
 msgid "Use a whole number for integer bounds."
 msgstr "Usa un número entero para los límites de tipo entero."
+
+msgid "Runs in selection"
+msgstr "Partidas en la selección"
+
+msgid "Runs in sample"
+msgstr "Partidas en la muestra"
+
+msgid "No current summaries in this sample. Gameplay metrics are unavailable."
+msgstr "Esta muestra no tiene resúmenes actualizados. Las métricas de juego no están disponibles."
+
+msgid "Capture coverage"
+msgstr "Cobertura del registro"
+
+msgid "Each count uses only runs with current summaries. An ending can arrive without a start. A run can have both partial coverage and gaps."
+msgstr "Solo se cuentan las partidas con resúmenes actualizados. Puede recibirse el final sin el inicio. Una partida puede tener cobertura parcial y también huecos en el registro."
+
+msgid "Starts received"
+msgstr "Inicios recibidos"
+
+msgid "Endings received"
+msgstr "Finales recibidos"
+
+msgid "Full coverage"
+msgstr "Cobertura completa"
+
+msgid "Partial coverage"
+msgstr "Cobertura parcial"
+
+msgid "Runs with gaps"
+msgstr "Partidas con huecos"
+
+msgid "Full coverage requires a start, an ending and no gaps in a run recorded from the beginning."
+msgstr "La cobertura es completa cuando la partida se registra desde el principio, se reciben el inicio y el final y no hay huecos."
+
+msgid "None"
+msgstr "Ninguna"
+
+#, python-format
+msgid "Offered choices: %(choices)s"
+msgstr "Opciones ofrecidas: %(choices)s"
+
+#, python-format
+msgid "Affordable choices: %(choices)s"
+msgstr "Opciones que se podían pagar: %(choices)s"

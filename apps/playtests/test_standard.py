@@ -269,6 +269,88 @@ class StandardTests(ProjectFixture):
             html=True,
         )
 
+    @override_settings(PLAYTESTS_INGESTION_LIMITS={"cohort_limit": 2})
+    def test_coverage_counts_only_current_summaries_in_the_selected_sample(self):
+        self.client.force_login(self.reader)
+        args = [self.lab.pk, self.standard_round.pk]
+        review = reverse("playtests:review_round", args=args)
+        export = reverse("playtests:round_export", args=args)
+        # Oldest first. The expired run and the oldest complete run fall outside the sample.
+        for kind in ("complete", "partial", "pending", "expired"):
+            body = deepcopy(self.body)
+            for key in ("run_id", "tester_id", "batch_id", "session_id"):
+                body[key] = str(uuid.uuid4())
+            for event in body["events"]:
+                event["event_id"] = str(uuid.uuid4())
+            if kind == "partial":
+                body["coverage"] = "partial"
+                body["events"].pop(0)
+                for index, event in enumerate(body["events"], 1):
+                    event["sequence"] = index
+            self.assertEqual(self.post(body).status_code, 201)
+            run = PlaytestRun.objects.filter(client_id=body["run_id"])
+            if kind == "pending":
+                run.update(summary_version="")
+                pending = body["tester_id"]
+            elif kind == "expired":
+                run.update(expires_at=timezone.now() - timedelta(seconds=1))
+
+        page = self.client.get(review)
+        summary = page.context["summary"]
+        self.assertEqual((summary["total_runs"], summary["runs"], summary["observed_runs"]), (3, 2, 1))
+        self.assertEqual(summary["summary_unavailable"], 1)
+        self.assertEqual((summary["complete_runs"], summary["partial_runs"], summary["runs_with_gaps"]), (0, 1, 0))
+        self.assertContains(page, "Endings received</dt><dd>1 / 1")
+        self.assertContains(page, "Full coverage</dt><dd>0 / 1")
+        self.assertContains(self.client.get(review, HTTP_ACCEPT_LANGUAGE="es"), "Cobertura parcial</dt><dd>1 / 1")
+        data = self.client.get(export).json()
+        self.assertEqual(len(data["runs"]), 3)
+        self.assertEqual(data["summary"], {**summary, "summary_filter_exclusions": 0})
+        download = self.client.get(reverse("playtests:round_aggregates", args=args)).json()
+        self.assertFalse(download["is_test"])
+        self.assertEqual(download["summary"], summary)
+
+        pending_page = self.client.get(review, {"tester": pending})
+        self.assertContains(pending_page, "No current summaries in this sample")
+        self.assertNotContains(pending_page, "Endings received")
+        self.assertNotContains(pending_page, "0 / 0")
+
+    def test_aggregate_download_requires_project_access_and_an_unfiltered_round(self):
+        args = [self.lab.pk, self.standard_round.pk]
+        url = reverse("playtests:round_aggregates", args=args)
+        review = reverse("playtests:review_round", args=args)
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.reader)
+        other = reverse("playtests:round_aggregates", args=[self.other_lab.pk, self.standard_round.pk])
+        self.assertEqual(self.client.get(other).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        response = self.client.get(url)
+        self.assertEqual(response["Content-Disposition"], 'attachment; filename="playtest-aggregates.json"')
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response.json()["summary"]["total_runs"], 0)
+
+        self.assertEqual(self.post(self.body).status_code, 201)
+        page = self.client.get(review)
+        self.assertContains(page, f'href="{url}"')
+        self.assertContains(page, "Download aggregates only")
+        es = self.client.get(review, HTTP_ACCEPT_LANGUAGE="es")
+        self.assertContains(es, "Descargar solo agregados")
+        self.assertContains(es, "Descargar detalle por partida")
+        self.assertContains(es, "muestras pequeñas")
+        tester = self.body["tester_id"]
+        filtered = self.client.get(review, {"tester": tester})
+        self.assertNotContains(filtered, f'href="{url}"')
+        self.assertContains(filtered, "View all")
+        for value in (tester, "invalid", [tester, ""]):
+            rejected = self.client.get(url, {"tester": value})
+            self.assertEqual(rejected.status_code, 400)
+            self.assertNotIn("Content-Disposition", rejected)
+            self.assertNotIn(tester.encode(), rejected.content)
+        detail = self.client.get(reverse("playtests:round_export", args=args), {"tester": tester}).json()
+        self.assertEqual(detail["runs"][0]["tester_id"], tester)
+
     def test_undeclared_event_rejected_without_writing_a_run(self):
         self.body["events"][1]["data"]["name"] = "not_declared"
         self.assertEqual(self.post(self.body).status_code, 422)

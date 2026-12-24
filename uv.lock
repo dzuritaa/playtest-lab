@@ -843,7 +843,7 @@ wheels = [
 
 [[package]]
 name = "playtest-lab"
-version = "0.10.0b2"
+version = "0.10.0b3"
 source = { virtual = "." }
 dependencies = [
     { name = "django" },

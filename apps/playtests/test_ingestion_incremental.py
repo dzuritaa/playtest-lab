@@ -49,6 +49,8 @@ STREAMS = {
     "awakening-4": ("awakening-4", numbered("awakening-4/fixtures", "unity-batch-manual-alignment5-%02d.json", 3)),
     "awakening-5": ("awakening-5", numbered("awakening-5/fixtures", "batch-alignment6-procession-%02d.json", 7)),
     "awakening-6": ("awakening-6", numbered("awakening-6/fixtures", "batch-alignment7-normal-%02d.json", 6)),
+    "awakening-7": ("awakening-7", ["awakening-7/fixtures/whisper.json"]),
+    "awakening-8": ("awakening-8", ["awakening-8/fixtures/page.json"]),
     "laneheroes-1": ("laneheroes-1", ["laneheroes-1/fixtures/two-battles.json"]),
 }
 
@@ -66,6 +68,8 @@ def load_stream(files):
             for event in batch["events"]:
                 events[event["sequence"]] = (batch["session_id"], event)
     envelope = {key: value for key, value in batches[0].items() if key not in ("events", "comment")}
+    # Independent game exports can reuse the same deterministic run ID across rounds.
+    envelope["run_id"] = str(uuid.uuid4())
     return envelope, [events[key] for key in sorted(events)]
 
 

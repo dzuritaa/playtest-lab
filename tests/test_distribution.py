@@ -38,6 +38,11 @@ for adapter in ADAPTERS.values():
     manifest = json.loads(adapter.fixtures_path.read_text())
     for filename in manifest['valid_batches']:
         validate_bytes((adapter.fixtures_path.parent / filename).read_bytes(), allow_retired=True)
+if "awakening-8" in ADAPTERS and "laneheroes-1" not in ADAPTERS:
+    from contextlib import redirect_stdout
+    from django.core.management import call_command
+    with redirect_stdout(sys.stderr):
+        call_command("test", "apps.playtests.test_awakening8", verbosity=0, interactive=False)
 print(json.dumps(sorted(ADAPTERS)))
 """
             env = {
@@ -85,5 +90,10 @@ print(json.dumps(sorted(ADAPTERS)))
                 registries.append(str(target / f"adapters_builtin/{game}.registry.json"))
                 result = run_probe(registries)
                 self.assertEqual(result.returncode, 0, result.stderr)
+                if game == "awakening":
+                    installed = json.loads(result.stdout)
+                    self.assertIn("awakening-7", installed)
+                    self.assertIn("awakening-8", installed)
+                    self.assertNotIn("laneheroes-1", installed)
             references = json.loads((ROOT / "adapters_builtin/registry.json").read_text())["adapters"]
             self.assertEqual(json.loads(result.stdout), sorted(["standard-1", *references]))

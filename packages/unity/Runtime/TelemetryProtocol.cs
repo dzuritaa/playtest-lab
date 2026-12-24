@@ -194,6 +194,12 @@ namespace PlaytestLab
             string json = JsonUtility.ToJson(header);
             return json.Substring(0, json.Length - 1) + ",\"data\":" + data + "}";
         }
+        internal static bool IsStoredEvent(string payload)
+        {
+            if (string.IsNullOrEmpty(payload) || Encoding.UTF8.GetByteCount(payload) > 2048) return false;
+            var header = JsonUtility.FromJson<Header>(payload);
+            return header != null && IsId(header.event_id) && header.sequence > 0 && IsName(header.type) && header.clock != null;
+        }
         internal static string Batch(TelemetryConfiguration config, PendingBatch batch, string tester)
         {
             return "{\"schema_version\":\"1.0\",\"adapter\":\"standard-1\",\"collection_id\":" + Quote(config.collection_id)

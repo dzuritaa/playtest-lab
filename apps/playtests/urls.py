@@ -27,6 +27,11 @@ urlpatterns = [
         name="edit_decision",
     ),
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/export/", review.round_export, name="round_export"),
+    path(
+        "review/projects/<uuid:project_id>/rounds/<uuid:round_id>/aggregates/",
+        review.round_aggregates,
+        name="round_aggregates",
+    ),
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/runs/<int:run_id>/", review.run_detail, name="run"),
     path(
         "review/projects/<uuid:project_id>/rounds/<uuid:round_id>/runs/<int:run_id>/export/",
