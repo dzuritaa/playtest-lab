@@ -151,6 +151,7 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 
 ## Documentation
 
+- [Product vision](PRODUCT_VISION.md) — who Playtest Lab serves, the problems it addresses and how to evaluate new features.
 - [CLI and Agent Workflow](docs/agent-workflow.md) — self-defined observations, manifests, scoped credentials, dry-run/apply and reports.
 - [Optional Reference Adapters](docs/reference-adapters.md) — core-only distribution, packages, upgrade preflight and rollback.
 
