@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## 0.10.0-beta.3 (candidate)
+## [0.10.0-beta.3] - 2026-12-23
 
 Server `0.10.0b3` and Unity SDK `0.1.3`. Upgrading from beta 2 requires no database migration or summary rebuild. See the [upgrade and rollback notes](docs/versioning.md#upgrading-from-v0100-beta2-to-v0100-beta3).
 
@@ -188,7 +188,8 @@ Server `0.10.0b3` and Unity SDK `0.1.3`. Upgrading from beta 2 requires no datab
 - Durable batch ingestion (`POST /api/playtests/v1/batches/`), private project-scoped review UI, design decision logs, bounded 6-month retention purge, and operational management commands.
 - Historical synthetic validation evidence from phases E1–E6 (`contracts/playtests/evidence/`).
 
-[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.10.0-beta.2...HEAD
+[Unreleased]: https://github.com/dzuritaa/playtest-lab/compare/v0.10.0-beta.3...HEAD
+[0.10.0-beta.3]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.3
 [0.10.0-beta.2]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.2
 [0.10.0-beta.1]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.1
 [0.9.0-beta]: https://github.com/dzuritaa/playtest-lab/releases/tag/v0.9.0-beta

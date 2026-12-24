@@ -130,7 +130,7 @@ schema or depend on reversing migrations to recover newly collected data.
 Server `0.10.0b3` uses the beta 2 migration graph and stored run summaries. No migration or summary rebuild is required for this upgrade. The standard report adds coverage counts and a separate aggregate download. The existing detailed export remains available.
 
 1. Back up the database and settings. Record the current image, active registries and output of `python manage.py playtest_adapters --check`.
-2. Install the candidate with `uv sync --frozen` or build the matching image. Include [all required adapters](reference-adapters.md). Run the adapter check against a restored copy and confirm `python manage.py migrate --check` succeeds.
+2. Check out `v0.10.0-beta.3` and install the server with `uv sync --frozen` or build the matching image. Include [all required adapters](reference-adapters.md). Run the adapter check against a restored copy and confirm `python manage.py migrate --check` succeeds.
 3. Update web and maintenance workers together. Check `/readyz/` and `python manage.py playtest_status --check`. Verify an existing round's label, coverage and review permissions. Use a synthetic round to test uploads.
 4. Update [Unity to 0.1.3](../packages/unity/README.md). Keep the same final configuration for an existing round. Players can export retained events and view their deletion ID after restart with sharing off.
 
