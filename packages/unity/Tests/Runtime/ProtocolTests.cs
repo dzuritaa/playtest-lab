@@ -34,6 +34,7 @@ namespace PlaytestLab.Tests
             Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"tester_erased\"}"), Is.EqualTo("tester_erased"));
             Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"collection_closed\"}"), Is.EqualTo("collection_closed"));
             Assert.That(TelemetryProtocol.ParseErrorCode("not-json"), Is.Null);
+            Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"tester_erased\"}junk"), Is.Null);
         }
 
         [Test] public void ConfigureTrackAndBeginRunReportSafeDiagnosticErrors()
@@ -158,6 +159,7 @@ namespace PlaytestLab.Tests
         {
             var config = Configuration();
             string json = TelemetryProtocol.ConfigurationJson(config);
+            string export = Path.Combine(Application.temporaryCachePath, config.round_id + ".json");
             var game = new GameObject("Deletion request test");
             try
             {
@@ -173,6 +175,7 @@ namespace PlaytestLab.Tests
                 client = game.AddComponent<PlaytestClient>();
                 Assert.That(client.Configure(json), Is.True);
                 Assert.That(client.GetDeletionId(), Is.EqualTo(id));
+                Assert.That(client.ExportLocal(export), Is.True, client.LastError);
                 Assert.That(client.HasConsent, Is.False);
                 Assert.That(client.PendingEvents, Is.Zero);
                 Assert.That(client.SetConsent(false), Is.True);
@@ -181,7 +184,107 @@ namespace PlaytestLab.Tests
                 Assert.That(client.GetDeletionId(), Is.Not.EqualTo(id));
                 Assert.That(client.SetConsent(false), Is.True);
             }
-            finally { UnityEngine.Object.DestroyImmediate(game); }
+            finally { UnityEngine.Object.DestroyImmediate(game); File.Delete(export); }
+        }
+
+        [Test] public void LocalAccessHonorsRetentionAndRecoversFromStorageErrorsWithoutConsent()
+        {
+            var config = Configuration();
+            string storage = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json");
+            string export = Path.Combine(Application.temporaryCachePath, config.round_id + ".json");
+            var game = new GameObject("Local access");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(client.GetDeletionId(), Is.Null);
+                Assert.That(File.Exists(storage), Is.False);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.BeginRun(), Is.True);
+                Assert.That(client.Checkpoint("intro"), Is.True);
+                string id = client.GetDeletionId();
+                UnityEngine.Object.DestroyImmediate(game);
+                game = new GameObject("Local access after restart");
+                client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                var record = JsonUtility.FromJson<Journal>(File.ReadAllText(storage));
+                record.history_omitted = 3;
+                record.history[0].created_unix = DateTimeOffset.UtcNow.AddDays(-8).ToUnixTimeSeconds();
+                File.WriteAllText(storage, JsonUtility.ToJson(record));
+                using (new FileStream(storage + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.That(client.GetDeletionId(), Is.Null);
+                    Assert.That(client.ExportLocal(export), Is.False);
+                    Assert.That(client.LastError, Does.Contain("read"));
+                    Assert.That(client.SetConsent(false), Is.False);
+                }
+                Assert.That(client.ExportLocal(export), Is.True, client.LastError);
+                string saved = File.ReadAllText(export);
+                Assert.That(saved, Does.Contain("\"history_omitted\":4").And.Contain("checkpoint").And.Not.Contain("run_started"));
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(File.ReadAllText(export), Is.EqualTo(saved));
+                File.Delete(export);
+                record.history[1].created_unix = record.history[0].created_unix;
+                File.WriteAllText(storage, JsonUtility.ToJson(record));
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(client.LastError, Does.Contain("expired"));
+                Assert.That(client.GetDeletionId(), Is.EqualTo(id));
+                Assert.That(JsonUtility.FromJson<Journal>(File.ReadAllText(storage)).history.Count, Is.Zero);
+                record.history[1].payload = "broken";
+                record.history[1].created_unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                File.WriteAllText(storage, JsonUtility.ToJson(record));
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(client.LastError, Does.Contain("read"));
+                File.WriteAllText(storage, "{broken");
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(client.GetDeletionId(), Is.Null);
+                Assert.That(client.LastError, Does.Contain("read"));
+                Assert.That(File.Exists(export), Is.False);
+                Assert.That(client.HasConsent, Is.False);
+                Assert.That(client.SetConsent(false), Is.True);
+                Assert.That(File.Exists(storage), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(game);
+                File.Delete(storage);
+                File.Delete(export);
+            }
+        }
+
+        [Test] public void ExportRetryAndFailedSaveOnlyExposeCommittedHistory()
+        {
+            var config = Configuration();
+            string storage = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json");
+            string export = Path.Combine(Application.temporaryCachePath, config.round_id + ".json");
+            var game = new GameObject("Local write errors");
+            try
+            {
+                var client = game.AddComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                Assert.That(client.SetConsent(true), Is.True);
+                Assert.That(client.ExportLocal(export), Is.False);
+                Assert.That(client.BeginRun(), Is.True);
+                Assert.That(client.ExportLocal(storage), Is.False);
+                Assert.That(client.ExportLocal(export), Is.True);
+                Assert.That(client.LastError, Is.Null);
+                File.Delete(export);
+                Directory.CreateDirectory(storage + ".tmp");
+                Assert.That(client.Checkpoint("intro"), Is.False);
+                Assert.That(client.HasConsent, Is.False);
+                Directory.Delete(storage + ".tmp");
+                Assert.That(client.ExportLocal(export), Is.True);
+                Assert.That(File.ReadAllText(export), Does.Contain("run_started").And.Not.Contain("\"type\":\"checkpoint\""));
+                Assert.That(client.SetConsent(false), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(game);
+                if (Directory.Exists(storage + ".tmp")) Directory.Delete(storage + ".tmp");
+                File.Delete(storage);
+                File.Delete(export);
+            }
         }
 
         [Test] public void ProtocolFixtureCanBeValidatedByTheServer()
@@ -286,7 +389,10 @@ namespace PlaytestLab.Tests
         }
         [UnityTest] public IEnumerator GoneClearsLocalDataOnlyForTesterErased()
         {
-            foreach (bool erased in new[] { false, true })
+            const string erased = "{\"error\":\"tester_erased\"}";
+            foreach (var (response, failCleanup) in new[] {
+                ("{\"error\":\"collection_closed\"}", false), ("{\"error\":\"run_expired\"}", false),
+                ("{\"error\":\"unknown\"}", false), ("not-json", false), ("", false), (erased, false), (erased, true) })
             {
                 var reservation = new TcpListener(IPAddress.Loopback, 0);
                 reservation.Start();
@@ -298,6 +404,7 @@ namespace PlaytestLab.Tests
                 listener.Prefixes.Add(config.server_url + "/");
                 listener.Start();
                 GameObject game = null;
+                string temporary = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json.tmp");
                 string export = Path.Combine(Application.temporaryCachePath, "playtest-410-" + Guid.NewGuid().ToString("N") + ".json");
                 try
                 {
@@ -312,7 +419,8 @@ namespace PlaytestLab.Tests
                     while (!incoming.IsCompleted && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                     Assert.That(incoming.IsCompleted, Is.True, client.LastError);
                     var ctx = incoming.Result;
-                    byte[] payload = Encoding.UTF8.GetBytes(erased ? "{\"error\":\"tester_erased\"}" : "{\"error\":\"collection_closed\"}");
+                    if (failCleanup) Directory.CreateDirectory(temporary);
+                    byte[] payload = Encoding.UTF8.GetBytes(response);
                     ctx.Response.StatusCode = 410;
                     ctx.Response.ContentType = "application/json";
                     ctx.Response.ContentLength64 = payload.Length;
@@ -321,8 +429,15 @@ namespace PlaytestLab.Tests
                     deadline = Time.realtimeSinceStartupAsDouble + 5;
                     while (client.HasConsent && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                     Assert.That(client.HasConsent, Is.False);
-                    if (erased)
+                    incoming = listener.GetContextAsync();
+                    if (response == erased)
                     {
+                        if (failCleanup)
+                        {
+                            Assert.That(client.LastError, Does.Contain("Could not clear"));
+                            Directory.Delete(temporary);
+                            Assert.That(client.SetConsent(false), Is.True);
+                        }
                         Assert.That(client.GetDeletionId(), Is.Null);
                         Assert.That(client.ExportLocal(export), Is.False);
                     }
@@ -330,14 +445,31 @@ namespace PlaytestLab.Tests
                     {
                         Assert.That(client.GetDeletionId(), Is.EqualTo(id));
                         Assert.That(client.ExportLocal(export), Is.True);
+                        File.Delete(export);
+                        Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(Configuration())), Is.True);
+                        Assert.That(client.ExportLocal(export), Is.False, "Never relabel another round's events.");
+                        Assert.That(client.GetDeletionId(), Is.Null);
+                        UnityEngine.Object.DestroyImmediate(game);
+                        game = new GameObject("Reopened after HTTP 410");
+                        client = game.AddComponent<PlaytestClient>();
+                        Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(config)), Is.True);
+                        Assert.That(client.ExportLocal(export), Is.True, client.LastError);
+                        Assert.That(File.ReadAllText(export), Does.Contain(id).And.Contain(config.round_id));
+                        Assert.That(client.GetDeletionId(), Is.EqualTo(id));
+                        Assert.That(client.HasConsent, Is.False);
+                        Assert.That(client.PendingEvents, Is.Zero);
+                        yield return new WaitForSecondsRealtime(1.1f);
+                        Assert.That(incoming.IsCompleted, Is.False, "Local actions must not resume uploads.");
                         Assert.That(client.SetConsent(false), Is.True);
+                        Assert.That(File.Exists(export), Is.True);
                     }
                 }
                 finally
                 {
                     if (game != null) UnityEngine.Object.DestroyImmediate(game);
                     listener.Close();
-                    if (File.Exists(export)) File.Delete(export);
+                    if (Directory.Exists(temporary)) Directory.Delete(temporary);
+                    File.Delete(export);
                 }
             }
         }

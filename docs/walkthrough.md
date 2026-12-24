@@ -46,9 +46,11 @@ The tutorial sample shows this text before anything is sent (quoted from [the so
 >
 > **[Share this playtest]** · **[Play without sharing]**
 >
-> After sharing: **[Stop sharing and clear local records]** · **[Export my local record]**
+> **[Export my local record]** · **[Show my deletion ID]**
 
-The Unity consent screen was **not rendered or captured** for this walkthrough. The [Unity package guide](../packages/unity/README.md) and [tutorial source](../packages/unity/Samples~/Tutorial/TutorialPlaytest.cs) show the actual explanation, “Share this playtest,” “Play without sharing,” stop-and-clear, and local export controls. Integrators must adapt the explanation to their game. The sample offers a private deletion ID before declining on return and after stopping. Stopping the client clears its queue and local records; it does not delete data already on the server or files exported separately.
+Players can export retained events or reveal their deletion ID after the round closes, even after restarting with the same configuration. Neither action enables uploads. Save the ID or export before choosing **Play without sharing** or **Stop sharing and clear local records**. Both choices clear this round's local queue and history. Earlier uploads and separate exports remain. To request server deletion, send only the ID privately to the operator listed on the data label.
+
+Adapt the explanation to your game using the [Unity package guide](../packages/unity/README.md#access-while-sharing-is-off).
 
 ## 3. Read observations with their limits
 

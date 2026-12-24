@@ -37,15 +37,22 @@ Declare `level_finished` and its required properties in the panel before sending
 
 - No data is sent or recorded before consent. Declining or calling `SetConsent(false)` aborts uploads and clears the local queue and history for that round. Check its return value and `LastError` if storage access prevents clearing.
 - A single active client and an exclusive per-round storage lock prevent concurrent writers. Storage errors stop capture; existing records are preserved for recovery.
-- Queued batches are immutable once sent and remain identical after restart. Receipts must match the batch before the queue is cleared. Network failures, 408, 429 and 5xx retry with bounded backoff and `Retry-After` handling. Oversized batches split on 413 with new batch IDs and unchanged event IDs. Other rejections stop sending for inspection. A `410 tester_erased` response stops collection and attempts to erase local data. A `410 collection_closed` or `run_expired` response stops collection while preserving local records and the `tester_id` so the player can still export them or request deletion (calling `SetConsent(false)` clears them explicitly).
-- The SDK caps pending observations at 512, events at 2 KiB, local history at 1024 observations, and the journal at 8 MiB. Pending batches and history expire after seven days when the client next runs. A full queue drops observations and emits a capture-gap marker before subsequent capture where possible; an unreceived ending stays unknown.
+- Queued batches are immutable once sent and remain identical after restart. Receipts must match the batch before the queue is cleared. Network failures, 408, 429 and 5xx retry with bounded backoff and `Retry-After` handling. Oversized batches split on 413 with new batch IDs and unchanged event IDs. Other rejections stop sending for inspection. A `410 tester_erased` response stops collection and attempts to erase local data. All other 410 responses, including `collection_closed`, `run_expired` and unrecognized or empty bodies, stop uploads and preserve the record. If cleanup fails, show `LastError` and offer another attempt with `SetConsent(false)`.
+- The SDK caps pending observations at 512, events at 2 KiB, local history at 1024 observations, and the journal at 8 MiB. The SDK removes events older than seven days when it opens the journal for local access or collection. Expiration leaves the deletion ID available. A full queue drops observations and emits a capture-gap marker before subsequent capture where possible; an unreceived ending stays unknown.
 - Files are stored below `Application.persistentDataPath`, named by round UUID. The local history retains acknowledged observations up to its cap, so players can export after upload. Omitted history is disclosed as `history_omitted`.
 - `client.ExportLocal(newFilePath)` writes a new JSON file and never overwrites an existing file. The export includes public configuration and local identifiers/events. It is a player-controlled export; clearing SDK storage does not delete files the player exported separately.
 
-Validate an export without uploading it:
+### Access while sharing is off
+
+Keep **Export my local record** and **Show my deletion ID** available before the consent decision and after uploads stop. On restart, load the same round configuration. Call `ExportLocal` or `GetDeletionId` only when the player asks. Both use the existing round's journal without creating a tester ID, resuming the queue or making network requests. Only explicit consent can start uploads.
+
+If the record is missing, empty, expired, locked or damaged, show `LastError` and let the player retry. An empty or expired history has no events to export. A retained ID or a previous export may still be available. Offer these actions before declining or clearing local records.
+
+Validate an export offline and compare it with the final label from the round's public page.
 
 ```sh
 playtest validate local-export.json --json
+playtest verify-export local-export.json --label label.json
 ```
 
 ## Requesting server deletion
@@ -56,7 +63,7 @@ For a custom UI, call `client.GetDeletionId()` before `SetConsent(false)`. It re
 
 ## Tests
 
-Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run the package's **PlayMode** tests. They cover schema-bound properties, config serialization, opt-in/clear behavior, and an HTTP retry after client restart.
+Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run the package's **PlayMode** tests. They cover schema-bound properties, configuration, consent, retry after restart, HTTP 410 handling, offline exports, retention, storage failures and round isolation.
 
 Set `PLAYTEST_LAB_TEST_OUTPUT` to a temporary directory when running Unity tests to export C#-generated configuration, batch and local-history fixtures for cross-validation with the server and CLI. See the repository's standard telemetry guide.
 

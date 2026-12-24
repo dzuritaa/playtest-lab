@@ -58,18 +58,24 @@ namespace PlaytestLab
         }
 
         /// <summary>Use only on player request. Pass the result privately to the operator, never to logs.</summary>
-        public string GetDeletionId()
+        public string GetDeletionId() => ReadLocalRecord()?.tester_id;
+
+        private Journal ReadLocalRecord()
         {
-            if (HasConsent) return journal.tester_id;
-            // A returning player can request deletion before deciding whether to share again.
-            if (config == null || owner != this || !enabled || !File.Exists(storage)) return null;
+            if (config == null || owner != this || !enabled) { LastError = "Configure the active client first."; return null; }
+            if (HasConsent) return journal;
+            // Never attach a returning player's record to the sender or create a new identity.
             try
             {
                 AcquireLock();
-                return File.Exists(storage) ? LoadJournal().tester_id : null;
+                var record = LoadJournal();
+                if (record == null) { LastError = "No local record for this round. Check a saved export for tester_id."; return null; }
+                if (PruneExpired(record)) SaveJournal(record);
+                LastError = null;
+                return record;
             }
-            catch (Exception) { LastError = "Cannot read the previous deletion ID. Check local storage or a saved export."; return null; }
-            finally { ReleaseLock(); }
+            catch (Exception) { LastError = "Cannot read or update this round's record. Check file access and retry. If the file is damaged, look for tester_id in a saved export."; return null; }
+            finally { CloseJournal(); }
         }
 
         /// <summary>False also aborts in-flight uploads and clears all local records for this round.</summary>
@@ -77,14 +83,8 @@ namespace PlaytestLab
         {
             if (!accepted)
             {
-                HasConsent = false;
-                if (request != null) request.Abort();
-                if (sender != null) StopCoroutine(sender);
-                sender = null;
-                runId = null;
-                bool cleared = ClearLocalData();
-                ReleaseLock();
-                return cleared;
+                StopUploads();
+                return ClearLocalData();
             }
             if (HasConsent) return true;
             if (config == null || owner != this || !enabled) { LastError = "Configure the active client first."; return false; }
@@ -95,16 +95,16 @@ namespace PlaytestLab
             try
             {
                 AcquireLock();
-                journal = LoadJournal();
-                PruneExpired();
+                journal = LoadJournal() ?? new Journal { tester_id = Guid.NewGuid().ToString("D"), build_id = config.build_id, collection_id = config.collection_id };
+                PruneExpired(journal);
                 blocked = false;
-                SaveJournal();
+                SaveJournal(journal);
                 HasConsent = true;
                 LastError = null;
                 sender = StartCoroutine(SendLoop());
                 return true;
             }
-            catch (Exception) { ReleaseLock(); LastError = "Local storage unavailable or invalid. Collection remains disabled."; return false; }
+            catch (Exception) { HasConsent = false; CloseJournal(); LastError = "Local storage unavailable or invalid. Collection remains disabled."; return false; }
 #endif
         }
 
@@ -206,36 +206,48 @@ namespace PlaytestLab
             Directory.CreateDirectory(Application.persistentDataPath);
             if (storageLock == null) storageLock = new FileStream(storage + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
-        private void ReleaseLock() { storageLock?.Dispose(); storageLock = null; }
+        private void CloseJournal()
+        {
+            journal = null;
+            storageLock?.Dispose();
+            storageLock = null;
+        }
         private Journal LoadJournal()
         {
-            if (!File.Exists(storage)) return new Journal { tester_id = Guid.NewGuid().ToString("D"), build_id = config.build_id, collection_id = config.collection_id };
-            if (new FileInfo(storage).Length > MaxDiskBytes) throw new IOException("Journal too large.");
+            try { if (new FileInfo(storage).Length > MaxDiskBytes) throw new IOException("Journal too large."); }
+            catch (FileNotFoundException) { return null; }
             var value = JsonUtility.FromJson<Journal>(File.ReadAllText(storage, Encoding.UTF8));
             if (value == null || value.format_version != 1 || value.build_id != config.build_id || value.collection_id != config.collection_id
-                || !TelemetryProtocol.IsId(value.tester_id) || value.pending == null || value.history == null || value.history.Count > MaxHistory)
+                || !TelemetryProtocol.IsId(value.tester_id) || value.pending == null || value.history == null || value.history.Count > MaxHistory || value.history_omitted < 0)
                 throw new IOException("Invalid journal.");
+            foreach (var item in value.history)
+                if (item == null || !TelemetryProtocol.IsId(item.run_id) || !TelemetryProtocol.IsId(item.session_id)
+                    || !TelemetryProtocol.IsStoredEvent(item.payload)) throw new IOException("Invalid local observation.");
             int count = 0;
             foreach (var batch in value.pending)
             {
                 if (batch == null || !TelemetryProtocol.IsId(batch.batch_id) || !TelemetryProtocol.IsId(batch.run_id) || !TelemetryProtocol.IsId(batch.session_id)
                     || batch.events == null || batch.events.Count == 0 || batch.events.Count > 16) throw new IOException("Invalid queued batch.");
                 count += batch.events.Count;
+                foreach (string payload in batch.events)
+                    if (!TelemetryProtocol.IsStoredEvent(payload)) throw new IOException("Invalid queued observation.");
                 // Recovered batches are immutable, including those whose receipt was lost.
                 batch.sealed_batch = true;
             }
             if (count > MaxPending) throw new IOException("Queue too large.");
             return value;
         }
-        private void PruneExpired()
+        private static bool PruneExpired(Journal record, bool includePending = true)
         {
             long cutoff = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds();
-            journal.pending.RemoveAll(batch => batch.created_unix < cutoff);
-            journal.history_omitted += journal.history.RemoveAll(item => item.created_unix < cutoff);
+            int removed = record.history.RemoveAll(item => item.created_unix < cutoff);
+            record.history_omitted = checked(record.history_omitted + removed);
+            if (includePending) removed += record.pending.RemoveAll(batch => batch.created_unix < cutoff);
+            return removed > 0;
         }
-        private void SaveJournal()
+        private void SaveJournal(Journal record)
         {
-            string json = JsonUtility.ToJson(journal);
+            string json = JsonUtility.ToJson(record);
             if (Encoding.UTF8.GetByteCount(json) > MaxDiskBytes) throw new IOException("Journal too large.");
             string temporary = storage + ".tmp";
             using (var file = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -249,36 +261,63 @@ namespace PlaytestLab
         }
         private bool PersistOrStop()
         {
-            try { SaveJournal(); return true; }
-            catch (Exception) { HasConsent = false; blocked = true; LastError = "Local save failed. Collection stopped; existing records were preserved."; return false; }
+            try { SaveJournal(journal); return true; }
+            catch (Exception)
+            {
+                StopUploads();
+                CloseJournal();
+                LastError = "Local save failed. Collection stopped. Existing records were preserved.";
+                return false;
+            }
+        }
+        private void StopUploads()
+        {
+            HasConsent = false;
+            runId = null;
+            request?.Abort();
+            request = null;
+            if (sender != null) StopCoroutine(sender);
+            sender = null;
         }
         private bool ClearLocalData()
         {
             try
             {
                 if (config != null) { AcquireLock(); File.Delete(storage); File.Delete(storage + ".tmp"); }
-                journal = null;
                 LastError = null;
                 return true;
             }
             catch (Exception) { LastError = "Could not clear local records. Collection is stopped; retry after resolving storage access."; return false; }
+            finally { CloseJournal(); }
         }
 
+        /// <summary>On player request, write retained events to a new file without enabling uploads.</summary>
         public bool ExportLocal(string path)
         {
-            if (journal == null || config == null) { LastError = "No local playtest record is loaded."; return false; }
+            var record = ReadLocalRecord();
+            if (record == null) return false;
+            // The sender may be waiting for a receipt for the first pending batch.
+            if (HasConsent) PruneExpired(record, includePending: false);
+            if (record.history.Count == 0)
+            {
+                LastError = record.history_omitted > 0
+                    ? "Local observations expired after seven days. You can still request your deletion ID."
+                    : "No observations to export yet. You can still request your deletion ID.";
+                return false;
+            }
             try
             {
                 var batches = new List<string>();
-                foreach (var item in journal.history)
+                foreach (var item in record.history)
                 {
                     var batch = new PendingBatch { batch_id = Guid.NewGuid().ToString("D"), run_id = item.run_id, session_id = item.session_id };
                     batch.events.Add(item.payload);
-                    batches.Add(TelemetryProtocol.Batch(config, batch, journal.tester_id));
+                    batches.Add(TelemetryProtocol.Batch(config, batch, record.tester_id));
                 }
                 string json = "{\"format_version\":1,\"configuration\":" + TelemetryProtocol.ConfigurationJson(config)
-                    + ",\"history_omitted\":" + journal.history_omitted + ",\"batches\":[" + string.Join(",", batches) + "]}";
+                    + ",\"history_omitted\":" + record.history_omitted + ",\"batches\":[" + string.Join(",", batches) + "]}";
                 using (var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write), new UTF8Encoding(false))) file.Write(json);
+                if (!blocked) LastError = null;
                 return true;
             }
             catch (Exception) { LastError = "Export failed. Choose a new writable file path."; return false; }
@@ -289,7 +328,7 @@ namespace PlaytestLab
             int backoff = 5;
             while (HasConsent && !blocked)
             {
-                PruneExpired();
+                PruneExpired(journal);
                 if (journal.pending.Count == 0) { yield return new WaitForSecondsRealtime(1); continue; }
                 var batch = journal.pending[0];
                 batch.sealed_batch = true;
@@ -334,17 +373,17 @@ namespace PlaytestLab
                         string errorCode = null;
                         if (upload.downloadHandler.data != null && upload.downloadHandler.data.Length <= 16384)
                             errorCode = TelemetryProtocol.ParseErrorCode(upload.downloadHandler.text);
-                        HasConsent = false; runId = null;
+                        HasConsent = false; runId = null; sender = null;
                         if (errorCode == "tester_erased")
                         {
-                            ClearLocalData(); ReleaseLock();
-                            LastError = "Tester data was erased. Uploads stopped and local data cleared where storage permits.";
+                            if (ClearLocalData()) LastError = "Tester data was erased. Uploads stopped and local records cleared.";
                         }
                         else
                         {
-                            // Keep local history and deletion ID on collection_closed/run_expired so players can still export or request deletion.
-                            blocked = true; ReleaseLock();
-                            LastError = "Collection closed or expired. Uploads stopped; local records were kept for export or deletion requests.";
+                            CloseJournal();
+                            string reason = errorCode == "collection_closed" ? "The round is closed."
+                                : errorCode == "run_expired" ? "This run expired." : "The server stopped accepting uploads (HTTP 410).";
+                            LastError = reason + " Uploads stopped. You can still export or request deletion.";
                         }
                         yield break;
                     }
@@ -367,8 +406,8 @@ namespace PlaytestLab
         private void OnDestroy()
         {
             if (owner != this) return;
-            if (request != null) request.Abort();
-            ReleaseLock();
+            StopUploads();
+            CloseJournal();
             owner = null;
         }
     }

@@ -11,7 +11,7 @@ namespace PlaytestLab.Samples
         public PlaytestClient client;
         private int step;
         private bool decided, finished, showId;
-        private string message, deletionId;
+        private string message, deletionId, deletionLabel;
         private Vector2 scroll;
         private GUIStyle wrapped;
         private void Awake() { if (client == null) client = GetComponent<PlaytestClient>(); }
@@ -30,67 +30,93 @@ namespace PlaytestLab.Samples
                     string hash = client.LabelSha256;
                     GUILayout.Label("Data label " + hash.Substring(0, 4) + " " + hash.Substring(4, 4) + " " + hash.Substring(8, 4) + " " + hash.Substring(12, 4) + " · " + client.LabelUrl, wrapped);
                 }
-                GUILayout.Label("Playing without sharing clears this round's local history. If you shared earlier, save your deletion ID first.", wrapped);
-                if (GUILayout.Button("Show my previous deletion ID"))
-                {
-                    deletionId = client.GetDeletionId();
-                    showId = deletionId != null;
-                    message = deletionId == null ? "No previous ID available. Check a saved export for tester_id." : null;
-                }
-                if (GUILayout.Button("Share this playtest")) { decided = true; client.SetConsent(true); StartTutorial(); }
-                if (GUILayout.Button("Play without sharing")) { decided = true; client.SetConsent(false); StartTutorial(); }
+                GUILayout.Label("Playing without sharing clears this round's local records. Save your export or deletion ID first.", wrapped);
+                if (GUILayout.Button("Share this playtest")) Share();
+                if (GUILayout.Button("Play without sharing")) { ClearRecords(); StartTutorial(); }
             }
             else if (!finished)
             {
                 GUILayout.Label(step == 0 ? "Step 1: read the introduction." : step == 1 ? "Step 2: try the movement checkpoint." : "Step 3: finish the tutorial.");
                 if (GUILayout.Button("Complete this step"))
                 {
-                    client.Checkpoint(step == 0 ? "intro" : step == 1 ? "movement" : "finish");
+                    if (client.HasConsent) client.Checkpoint(step == 0 ? "intro" : step == 1 ? "movement" : "finish");
                     step++;
-                    if (step == 3) { finished = true; client.FinishRun(); }
+                    if (step == 3)
+                    {
+                        finished = true;
+                        if (client.HasConsent) client.FinishRun();
+                    }
                 }
             }
             else
             {
-                GUILayout.Label("Tutorial complete. You can review the received checkpoints in Playtest Lab.");
+                GUILayout.Label("Tutorial complete.");
                 if (GUILayout.Button("Play again")) StartTutorial();
             }
-            if (client.HasConsent)
-            {
-                if (GUILayout.Button("Stop sharing and clear local records"))
-                {
-                    deletionId = client.GetDeletionId();
-                    showId = false;
-                    client.SetConsent(false);
-                    message = "Sharing stopped. You can still ask the operator to delete earlier uploads.";
-                }
-                if (GUILayout.Button("Export my local record"))
-                {
-                    string path = Path.Combine(Application.persistentDataPath, "playtest-export-" + Guid.NewGuid().ToString("N") + ".json");
-                    if (client.ExportLocal(path)) message = "Export saved to " + path;
-                }
-            }
-            else if (decided && GUILayout.Button("Share the next playthrough"))
-            {
-                if (client.SetConsent(true)) StartTutorial();
-            }
-            if (!string.IsNullOrEmpty(deletionId))
-            {
-                if (!showId && GUILayout.Button("Show deletion ID for earlier uploads")) showId = true;
-                if (showId)
-                {
-                    GUILayout.Label("Send this tester_id privately to the operator on the data label. Save it before closing. No request has been sent.", wrapped);
-                    GUILayout.TextField(deletionId);
-                    GUILayout.TextField(client.LabelUrl);
-                }
-                if (GUILayout.Button("Dismiss and forget ID")) deletionId = null;
-            }
-            GUILayout.Label("Pending observations: " + client.PendingEvents);
+            if (decided && !client.HasConsent && GUILayout.Button("Share the next playthrough")) Share();
+            GUILayout.Label(client.HasConsent ? "Sharing enabled. Pending observations: " + client.PendingEvents : "Sharing off.");
+            LocalControls();
             if (!string.IsNullOrEmpty(client.LastError)) GUILayout.Label(client.LastError, wrapped);
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message, wrapped);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
-        private void StartTutorial() { step = 0; finished = false; client.BeginRun(); }
+
+        private void LocalControls()
+        {
+            GUILayout.Label("Export up to seven days of history or view your deletion ID without sharing. Clearing removes this round's queue, history and ID from this device. Saved exports and earlier uploads remain.", wrapped);
+            if (GUILayout.Button("Export my local record"))
+            {
+                string path = Path.Combine(Application.persistentDataPath, "playtest-export-" + Guid.NewGuid().ToString("N") + ".json");
+                message = client.ExportLocal(path) ? "Export saved to " + path : null;
+            }
+            if (deletionLabel != client.LabelUrl) deletionId = null;
+            if (deletionId == null || !showId)
+            {
+                if (GUILayout.Button("Show my deletion ID"))
+                {
+                    deletionId = deletionId ?? client.GetDeletionId();
+                    deletionLabel = client.LabelUrl;
+                    showId = deletionId != null;
+                    message = null;
+                }
+            }
+            else
+            {
+                GUILayout.Label("To delete earlier uploads, send only this tester_id privately to the operator on the data label. Save it before closing. No request has been sent.", wrapped);
+                GUILayout.TextField(deletionId);
+                GUILayout.TextArea(deletionLabel);
+                if (GUILayout.Button("Dismiss and forget ID")) deletionId = null;
+            }
+            if (decided && GUILayout.Button(client.HasConsent ? "Stop sharing and clear local records" : "Clear local records"))
+                ClearRecords();
+        }
+
+        private void ClearRecords()
+        {
+            if (client.HasConsent)
+            {
+                deletionId = client.GetDeletionId();
+                deletionLabel = client.LabelUrl;
+                showId = false;
+            }
+            message = client.SetConsent(false) ? "Local records cleared." : null;
+        }
+
+        private void Share()
+        {
+            message = null;
+            if (!client.SetConsent(true)) return;
+            deletionId = null;
+            StartTutorial();
+        }
+
+        private void StartTutorial()
+        {
+            decided = true;
+            step = 0;
+            finished = false;
+            if (client.HasConsent) client.BeginRun();
+        }
     }
 }
