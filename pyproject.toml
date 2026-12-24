@@ -1,6 +1,6 @@
 [project]
 name = "playtest-lab"
-version = "0.10.0b2"
+version = "0.10.0b3"
 description = "Consent-first, self-hostable playtest telemetry and review server: no identity fields, redacted comments, six-month purge."
 readme = "README.md"
 license = { text = "MIT" }

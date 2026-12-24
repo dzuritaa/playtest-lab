@@ -63,7 +63,9 @@ Both downloads save locally. Playtest Lab sends neither to an AI service. Check 
 
 For configuration from files, authenticated remote commands and LLM use, follow [the CLI and agent workflow](agent-workflow.md). It covers `init --manifest`, `schema`, `apply --dry-run`, collection controls, status, configuration export and reports.
 
-Download the matching `playtest` executable from [GitHub Releases](https://github.com/dzuritaa/playtest-lab/releases). Verify its SHA-256 against the release checksums. On Linux and macOS, run `chmod +x playtest` after saving it as `playtest`. On Windows, save it as `playtest.exe`. Run it from its folder with `./playtest --help` or `.\playtest.exe --help`. The Linux, Windows and macOS builds include the runtime. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
+Download the matching `playtest` executable from [GitHub Releases](https://github.com/dzuritaa/playtest-lab/releases). Verify its SHA-256 against `SHA256SUMS.txt` before renaming it. For a CI build, use the manifest inside the same platform artifact.
+
+From the extracted folder, run `sha256sum -c SHA256SUMS.txt` on Linux or `shasum -a 256 -c SHA256SUMS.txt` on macOS. On Windows, run `Get-FileHash .\playtest*.exe -Algorithm SHA256` and compare the hash with the entry for that filename. On Linux and macOS, run `chmod +x playtest` after saving it as `playtest`. On Windows, save it as `playtest.exe`. Run it from its folder with `./playtest --help` or `.\playtest.exe --help`. The Linux, Windows and macOS builds include the runtime. A developer using an executable needs no Python or Django installation. macOS/Windows artifacts are not code-signed by this workflow.
 
 ```sh
 playtest init --from configuration.json --dry-run

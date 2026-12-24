@@ -125,6 +125,17 @@ schema or depend on reversing migrations to recover newly collected data.
 
 ## Upgrade notes by release
 
+### Upgrading from v0.10.0-beta.2 to v0.10.0-beta.3
+
+Server `0.10.0b3` uses the beta 2 migration graph and stored run summaries. No migration or summary rebuild is required for this upgrade. The standard report adds coverage counts and a separate aggregate download. The existing detailed export remains available.
+
+1. Back up the database and settings. Record the current image, active registries and output of `python manage.py playtest_adapters --check`.
+2. Install the candidate with `uv sync --frozen` or build the matching image. Include [all required adapters](reference-adapters.md). Run the adapter check against a restored copy and confirm `python manage.py migrate --check` succeeds.
+3. Update web and maintenance workers together. Check `/readyz/` and `python manage.py playtest_status --check`. Verify an existing round's label, coverage and review permissions. Use a synthetic round to test uploads.
+4. Update [Unity to 0.1.3](../packages/unity/README.md). Keep the same final configuration for an existing round. Players can export retained events and view their deletion ID after restart with sharing off.
+
+Before rolling back, run the previous version's adapter check against a current database copy. A stock beta 2 installation cannot open a database with an `awakening-8` build. Keep a compatible adapter package installed and verify the check before switching workers. Preserve the current data and expiry dates.
+
 ### Upgrading from v0.10.0-beta.1 to v0.10.0-beta.2
 
 Apply migration `playtests.0012` (adds the project `maintainer` role). Before reversing `0012`, change or deactivate any `maintainer` memberships. Batch ingestion now pauses with `503 collection_paused` whenever retention maintenance is stale, failed, or overdue; keep the `maintenance` service or scheduled `playtest_maintenance` job running whenever collection is enabled or runs/testers exist. Project-scoped CLI/API `configure` tokens now match the `maintainer` boundary: they can open or resume synthetic `standard-1` rounds and pause any `standard-1` round of their project, while opening or resuming human rounds (`is_test: false`) returns `403 operator_required` and must be done by an operator in the panel or `/admin/`. Update the Unity package to `0.1.2` (tag `v0.10.0-beta.2`) to get `label_status` and `ConfigurationWarning`.
