@@ -56,7 +56,7 @@ The Unity consent screen was **not rendered or captured** for this walkthrough. 
 
 *Synthetic run list: one complete run, one partial run with a declared capture gap, and one observed segment with no ending. A received `completed` outcome can coexist with partial coverage.*
 
-The cohort has **3 runs / 3 synthetic tester IDs**, two received endings, and one run with no confirmed ending. It reports checkpoint counts and two `relay_attempt` observations. Counts do not establish abandonment, understanding, preference, or enjoyment; missing observations are not evidence that an action never happened.
+The three synthetic runs have **two starts, two endings and one complete recording**. One run has both partial coverage and a gap. The third has a start and no confirmed ending. The [coverage counts](standard-telemetry.md#reading-capture-coverage) overlap. The two `relay_attempt` observations tell us which tool was used, but we would need to ask players why they chose it.
 
 <details>
 <summary>Full cohort summary, coverage and run table — synthetic data</summary>

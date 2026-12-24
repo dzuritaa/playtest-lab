@@ -31,7 +31,24 @@ Existing Awakening and Lane Heroes adapters, IDs, wire formats and records remai
 
 Reports show received starts/endings, checkpoint reach including configured checkpoints with zero observations, event occurrences and distinct runs, numeric property ranges, option distributions, and median observed time between first visits to successive checkpoints in a session. Missing sequences or capture-gap markers break a timing segment; time between application sessions is never filled in. Checkpoints are not forced into a funnel and may occur out of the intended order. An outcome is an explicitly received event, not inferred from silence.
 
-All metrics use the existing bounded cohort selection and unavailable-summary rules. Reports and JSON exports disclose partial coverage. A received event does not prove understanding, frustration or enjoyment. The local export is bounded independently of server retention; its omitted count must be kept visible when interpreting it.
+### Reading capture coverage
+
+The panel, `playtest report` and the round download use the same counts. The JSON `summary` describes the most recent `runs` in the selection, capped at `aggregation_limit`. When `truncated` is true, `total_runs` is larger than this sample. The detailed download still lists every selected, unexpired run. `summary_unavailable` counts unavailable summaries across the selection.
+
+Use **`observed_runs`** as the denominator for the following counts. It includes only sampled runs with current summaries. If it is zero, there is no gameplay evidence to interpret.
+
+| Field | What it counts |
+|---|---|
+| `started` | Runs with a received start. |
+| `finished` | Runs with an explicit ending, including partial recordings. |
+| `unfinished` | Runs with no confirmed ending. Silence alone cannot establish abandonment. |
+| `complete_runs` | Runs recorded from the beginning with a start, an ending and no gaps, regardless of the outcome. |
+| `partial_runs` | Runs whose client declared `coverage: partial`. |
+| `runs_with_gaps` | Runs with any missing sequence or capture-gap marker, counted once per run. |
+
+These counts overlap. In [Signal Garden](walkthrough.md#3-read-observations-with-their-limits), two starts and two endings come from three runs. Only one run has full coverage. Dividing endings by starts would give a misleading completion rate.
+
+A received event does not prove understanding, frustration or enjoyment. The local export is bounded independently of server retention. Keep its omitted count visible when interpreting it.
 
 ## Developer CLI
 

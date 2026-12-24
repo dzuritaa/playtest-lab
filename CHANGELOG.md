@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Standard round reports now distinguish received endings from complete recordings. The panel, API, CLI and round export use the same `observed_runs` denominator for `complete_runs`, `partial_runs` and `runs_with_gaps`. Existing per-run summaries need no rebuild.
 - Unity SDK (`packages/unity`): HTTP `410` now clears local history and `tester_id` only when the response body reports `tester_erased`; `collection_closed` and `run_expired` stop uploads while preserving local records so players can still export or request deletion (calling `SetConsent(false)` clears them explicitly). `BeginRun()` now sets `LastError` when rejected (including an elapsed local `closes_at`), and `Track()` / `Configure()` surface safe validation messages naming the failing event or property without echoing values or credentials.
 - Remote configuration API (`apps/playtests/remote.py`): avoid `select_for_update()` row locks on read-only `GET` endpoints (`status`, `config`, `report`), and return `"collection_error": "retention_paused"` from `status` when uploads are blocked by overdue or failed retention maintenance (while keeping `503 collection_paused` on the wire ingestion endpoint).
 - Standard build setup form (`apps/playtests/setup_forms.py`): reject fractional bounds on `integer` custom event properties (such as `0.5`..`0.9`) and store `min`/`max` as integers instead of floats.

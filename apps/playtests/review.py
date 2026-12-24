@@ -341,7 +341,7 @@ def round_detail(request, project_id, round_id):
         form.cleaned_data,
         limits(),
     ]
-    key = "playtest-cohort:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
+    key = "playtest-cohort:v2:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
     summary = cache.get(key)
     if summary is None:
         summary = cohort(

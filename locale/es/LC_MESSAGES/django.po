@@ -2543,3 +2543,36 @@ msgstr "Sintética"
 
 msgid "Use a whole number for integer bounds."
 msgstr "Usa un número entero para los límites de tipo entero."
+
+msgid "Runs in selection"
+msgstr "Partidas en la selección"
+
+msgid "Runs in sample"
+msgstr "Partidas en la muestra"
+
+msgid "No current summaries in this sample. Gameplay metrics are unavailable."
+msgstr "Esta muestra no tiene resúmenes actualizados. Las métricas de juego no están disponibles."
+
+msgid "Capture coverage"
+msgstr "Cobertura del registro"
+
+msgid "Each count uses only runs with current summaries. An ending can arrive without a start. A run can have both partial coverage and gaps."
+msgstr "Solo se cuentan las partidas con resúmenes actualizados. Puede recibirse el final sin el inicio. Una partida puede tener cobertura parcial y también huecos en el registro."
+
+msgid "Starts received"
+msgstr "Inicios recibidos"
+
+msgid "Endings received"
+msgstr "Finales recibidos"
+
+msgid "Full coverage"
+msgstr "Cobertura completa"
+
+msgid "Partial coverage"
+msgstr "Cobertura parcial"
+
+msgid "Runs with gaps"
+msgstr "Partidas con huecos"
+
+msgid "Full coverage requires a start, an ending and no gaps in a run recorded from the beginning."
+msgstr "La cobertura es completa cuando la partida se registra desde el principio, se reciben el inicio y el final y no hay huecos."
