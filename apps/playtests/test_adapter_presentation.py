@@ -23,7 +23,7 @@ class AdapterTemplateLibraryTests(SimpleTestCase):
         self.assertEqual(
             sorted(path.name for path in core.glob("*.py")), ["__init__.py", "adapter_tags.py", "playtest_tags.py"]
         )
-        for version in range(2, 7):
+        for version in range(2, 9):
             self.assertEqual(
                 ADAPTERS[f"awakening-{version}"].template_library, ADAPTERS["awakening-1"].template_library
             )

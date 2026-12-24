@@ -9,8 +9,8 @@ Playtest Lab separates four independent version axes so games can evolve without
 | Axis | Where it lives | Current value(s) | When to bump |
 |---|---|---|---|
 | **Envelope version** (`schema_version`) | `contracts/playtests/v1/envelope.schema.json` (`$id: urn:playtest-lab:envelope:1.0`), URL path `/api/playtests/v1/batches/` | `"1.0"` | Breaking change to transport fields (`collection_id`, `batch_id`, `clock`, `comment`, `coverage`, receipt shape, or shared limits). Requires a new envelope schema and endpoint path (`/api/playtests/v2/batches/`). |
-| **Adapter version** (`adapter`) | `contracts/playtests/registry.json` (`standard-1`), `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `standard-1`, `awakening-1`..`7`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
-| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `standard-1`, `alignment-1`..`9`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
+| **Adapter version** (`adapter`) | `contracts/playtests/registry.json` (`standard-1`), `adapters_builtin/registry.json` (or an external package registry), `contracts/playtests/<adapter>/batch.schema.json`, `PlaytestBuild.adapter` | `standard-1`, `awakening-1`..`8`, `laneheroes-1` | Any change to a game's event types, allowed actions, required/optional event `data` fields, or cross-batch invariants. |
+| **Ruleset** (`ruleset`) | `PlaytestBuild.ruleset` and `run_started`/`capture_started.data.ruleset` | `standard-1`, `alignment-1`..`10`, `prototype-1` | Game balance or rule changes that alter player behavior while keeping the same event schema. Builds with different rulesets stay separate so rounds are not mixed into one cohort. |
 | **Summary version** (`SUMMARY_VERSION`) | `adapters_builtin/<module>.py` (or an external module) and `PlaytestRun.summary_version` | `<adapter>:<integer>`, e.g. `awakening-6:4`, `laneheroes-1:3` | Change to derived metrics or JSON shape of `PlaytestRun.summary`. Never alters raw events or wire compatibility; rebuild existing summaries with `manage.py rebuild_playtest_summaries --apply`. |
 
 Incremental fold compatibility additionally uses `STATE_VERSION` (default `1`); it changes no wire fields. A mismatch in state or summary version invalidates resumable state. Ingestion replays small runs within its request budget and marks larger summaries pending a maintenance rebuild. See [Adding an adapter](adding-an-adapter.md#optional-incremental-interface).
@@ -49,6 +49,7 @@ Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
 | `awakening-5` | `alignment-6` | `contracts/playtests/awakening-5/batch.schema.json` | `deprecated` |
 | `awakening-6` | `alignment-7` | `contracts/playtests/awakening-6/batch.schema.json` | `active` |
 | `awakening-7` | `alignment-8`, `alignment-9` | `contracts/playtests/awakening-7/batch.schema.json` | `active` |
+| `awakening-8` | `alignment-10` | `contracts/playtests/awakening-8/batch.schema.json` | `active` |
 | `laneheroes-1` | `prototype-1` | `contracts/playtests/laneheroes-1/batch.schema.json` | `active` |
 
 ## Legacy default for omitted `adapter`

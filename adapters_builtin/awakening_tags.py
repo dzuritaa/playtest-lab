@@ -90,7 +90,7 @@ def action(value):
         return _("Doctrine: %(name)s") % {"name": DOCTRINES.get(value[9:], value[9:])}
     if value and value.startswith("talent:"):
         return _("Talent: %(name)s") % {"name": value[7:]}
-    return _("Final rite") if value == "awakening" else ACTIONS.get(value, _("Unknown"))
+    return _("Final rite") if value == "awakening" else ACTIONS.get(value, value or _("Unknown"))
 
 
 @register.filter
@@ -134,10 +134,11 @@ def blocker_label(value):
 
 @register.filter
 def choice_label(value, kind):
+    if kind == "first_action":
+        return action(value)
     tables = {
         "difficulty": DIFFICULTIES,
         "starting_region": REGIONS,
-        "first_action": ACTIONS,
         "doctrine": DOCTRINES,
     }
     return tables.get(kind, {}).get(value, _("Unknown"))
@@ -154,6 +155,8 @@ def event_title(value):
         return _("Talent · %(talent)s · %(branch)s") % {"talent": data["talent"], "branch": data["branch"]}
     if kind == "capstone_invoked":
         return _("Capstone invoked · %(talent)s") % {"talent": data["talent"]}
+    if kind == "page_opened":
+        return _("Page opened · %(page)s · %(region)s") % {"page": data["page"], "region": region(data["region"])}
     if kind == "rite_month":
         state = _("Advancing") if data["advancing"] else _("Halted")
         return _("Rite month · %(progress)s / %(required)s · %(state)s") % {
@@ -175,6 +178,8 @@ def event_title(value):
             "silence": _("Silenced"),
             "offering": _("Offering"),
             "forgotten": _("Forgotten"),
+            "devour": _("Devoured"),
+            "prophecy": _("Diverted"),
             "ignored": _("Ignored"),
         }
         return _("Threat resolved · %(region)s · %(response)s") % {

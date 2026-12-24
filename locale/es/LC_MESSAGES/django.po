@@ -201,6 +201,10 @@ msgstr "Enterrar el registro (bury)"
 msgid "Capstone invoked · %(talent)s"
 msgstr "Remate invocado · %(talent)s"
 
+#, python-format
+msgid "Page opened · %(page)s · %(region)s"
+msgstr "Página abierta · %(page)s · %(region)s"
+
 msgid "Capstones invoked"
 msgstr "Remates invocados"
 
@@ -2588,3 +2592,14 @@ msgstr "Partidas con huecos"
 
 msgid "Full coverage requires a start, an ending and no gaps in a run recorded from the beginning."
 msgstr "La cobertura es completa cuando la partida se registra desde el principio, se reciben el inicio y el final y no hay huecos."
+
+msgid "None"
+msgstr "Ninguna"
+
+#, python-format
+msgid "Offered choices: %(choices)s"
+msgstr "Opciones ofrecidas: %(choices)s"
+
+#, python-format
+msgid "Affordable choices: %(choices)s"
+msgstr "Opciones que se podían pagar: %(choices)s"

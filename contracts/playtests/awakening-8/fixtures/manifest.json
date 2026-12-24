@@ -1,0 +1,14 @@
+{
+  "valid_batches": [
+    "page.json"
+  ],
+  "invalid_batches": [
+    "unknown-page.json",
+    "missing-legal.json",
+    "legal-not-offered.json",
+    "old-ruleset.json",
+    "missing-start-data.json",
+    "missing-start-type.json",
+    "missing-start-ruleset.json"
+  ]
+}

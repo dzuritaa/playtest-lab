@@ -25,6 +25,18 @@ PLAYTESTS_ADAPTER_REGISTRIES=["adapters_builtin"]
 
 `PLAYTESTS_REFERENCE_GAMES` is a build argument; rebuild the image before migration/restart. Operators consuming a prebuilt core image must build the reference-enabled variant or build a derived image containing the required archives and registry settings. Merely setting the runtime registry variable cannot restore files absent from the image.
 
+## Awakening 0.12.0
+
+Use `awakening-8` with `alignment-10` and fresh build and round IDs. Existing `awakening-7` builds retain `alignment-8` or `alignment-9`. The [v8 contract](../contracts/playtests/awakening-8/README.md) records the choices offered on each narrative page and the subset the player could afford. A missing action can reflect incomplete capture.
+
+After installing just the Awakening archive, run the receiver tests from the source checkout with its registry enabled.
+
+```sh
+PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin/awakening.registry.json python manage.py test apps.playtests.test_awakening8
+```
+
+These tests use a temporary database and exercise browser origin checks, paused collection, receipt retries, replay and private review. Keep v8 installed while any stored build uses it.
+
 ## Upgrade without losing historical access
 
 1. Back up the database and note the current image/version and registry configuration.

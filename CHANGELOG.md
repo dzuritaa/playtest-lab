@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Standard rounds offer a separate aggregate-only JSON download. It omits per-run records and identifiers, retains coverage and sample limits, and requires an unfiltered round. The existing download is labeled **Download per-run details**.
+- `awakening-8` reference adapter for *The Awakening of Cthulhu* 0.12.0 (`alignment-10`): records each narrative page when it opens (`page_opened`), with the choices offered and the ones the player could pay, and accepts the eight new choices.
 
 ### Fixed
 
