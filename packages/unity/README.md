@@ -1,23 +1,55 @@
 # Playtest Lab for Unity
 
-An MIT-licensed client for the Playtest Lab `standard-1` adapter. Your Unity project uses C# and exported JSON settings; it does not need Python, Django, a custom server adapter, or read credentials.
+An MIT-licensed client for the Playtest Lab `standard-1` adapter. Your Unity project uses Inspector actions or C# with exported JSON settings; it does not need Python, Django, a custom server adapter, or read credentials.
 
-This first package targets **Unity 6 desktop builds**. WebGL persistence and mobile lifecycle handling are not supported yet. The server protocol remains HTTP/JSON and accepts other clients.
+Use **Unity 6** on desktop or [WebGL](#webgl). Desktop builds retain a local journal. WebGL keeps a record for the current session only. Mobile lifecycle handling is unsupported.
 
 ## Install and connect
 
-1. In Package Manager, select **Install package from disk** and choose this directory's `package.json`. To install SDK `0.1.3` from Git, select **Install package from git URL** and enter `https://github.com/dzuritaa/playtest-lab.git?path=/packages/unity#v0.10.0-beta.3`.
-2. In the server panel, create a game, configure a standard build and keep the default **synthetic test round** with comment storage off. The example uses the `intro`, `movement`, `finish` checkpoints.
-3. Download the client configuration (`playtest-draft-<round>.json` before opening, or `playtest-final-<round>.json` once opened). Import the JSON into your Unity project's Assets directory as a TextAsset.
-4. Import the **Tutorial playtest** sample from Package Manager and open `TutorialPlaytest.unity`. Select its tutorial GameObject and assign the JSON to the client's **Configuration** field. To use the script in another scene, add `TutorialPlaytest` to a GameObject; its required `PlaytestClient` component is added automatically.
-5. Open the round and enable uploads in the panel. Server-wide collection must also be enabled by the operator. For human rounds, download the `playtest-final-<round>.json` configuration after opening and replace any earlier draft before sharing the build.
-6. Enter Play mode, choose whether to share, and complete the steps. Check the connection page for the first receipt, then open the round report.
+1. [Start a local workspace](../../README.md#start-here) or sign in to your team's server. Choose **Prepare Unity test**, open the synthetic round and download its final JSON.
+2. In Unity 6, open **Package Manager → Install package from disk** and choose this folder's `package.json`. Under **Samples**, import **Tutorial playtest** and open `TutorialPlaytest.unity`.
+3. Press **Play → Choose Playtest Lab JSON** and select the download. This Editor shortcut accepts only final synthetic tutorial settings and lasts for the current session. To keep the configuration or make a build, stop Play and use **Tools → Playtest Lab → Import final JSON instead**. Save the scene.
+4. Choose **Share this playtest**, complete the three steps and wait for **Pending observations** to reach zero. Open the round report and check for `intro`, `movement`, `finish` and a confirmed ending. Choosing **Play without sharing** lets you play without uploading.
 
-For local HTTP development, use `http://127.0.0.1:<port>` and allow HTTP in Unity's development Player settings if required. Remote servers must use HTTPS. The packaged sample works without telemetry when the player declines.
+On desktop use loopback HTTP only for development on the same computer. If required, allow HTTP in development builds in Player Settings. Use HTTPS for remote servers.
+
+The published [beta 3 package](https://github.com/dzuritaa/playtest-lab/tree/v0.10.0-beta.3/packages/unity) uses manual TextAsset assignment. Use the package from this checkout for the Editor window, WebGL, file picker and Inspector actions.
+
+## Set up your own scene
+
+1. In the panel, open a round and choose **Connect the Unity Editor → Generate temporary token**. In Unity open your scene, then **Tools → Playtest Lab**. Check the server URL, enter it with the project ID and temporary token, and choose **Connect**. The token lasts 15 minutes. Unity keeps it in memory. **Disconnect** forgets it locally. **Disconnect Unity** in the panel revokes it.
+2. Select the round by build and name. **Send synthetic test** adds a simulated run to an open synthetic round. The server checks the destination and returns the accepted observation count. This checks the connection to the server. To test your actual game wiring, complete a run in Play mode and check the panel.
+3. Choose **Import into scene**. Alternatively, choose **Import final JSON instead** with the public file downloaded from the panel. Neither path needs a token in your build. Unity writes only public settings under `Assets/PlaytestLab`, assigns them to the scene's Playtest Client and adds Playtest Actions. Reimporting changes the active scene's assignment. Save the scene.
+4. Choose **Add consent screen** for the built-in player controls. The player can inspect the data label, share and begin a run, or play without sharing. Reopen the small status button to export, view the deletion ID or stop sharing. The screen leaves gameplay running. Use it on a start screen so players can decide before the first checkpoint. The tutorial already has its own controls.
+5. Select a scene object and a declared checkpoint in the window. Choose **Add checkpoint to selection**. Bind **Playtest Checkpoint → Reach()** to the object's UnityEvent, or check **On Enable** for an object activated when players reach that point. Every activation during a shared run records another visit. Use **Playtest Actions → CompleteRun()** at the end and **StartNextRun()** for replay. Save the scene again.
+6. Press **Play**. The window shows sharing status, pending uploads and any SDK errors. Confirm the expected checkpoints and ending on the selected round's report before inviting players.
+
+## WebGL
+
+- Serve the game **and** Playtest Lab over HTTPS. Set the exact game origin (for example `https://game.example.org`, without a path or trailing slash) on the round before opening it. The operator must include this origin in `PLAYTESTS_ALLOWED_ORIGINS`. Use the origin hosting the Unity page, including its port if nonstandard. Allow the API origin in the game's `connect-src` policy if configured. Test the deployed page because Play mode uses the desktop client.
+- Before consent the SDK creates no tester ID and sends no observations. On opt-in it holds an ID, queue and history in memory. No SDK journal, lock file or browser storage is used. The same event caps, receipt checks and retry rules apply while the client is alive. Wait for zero pending observations before leaving. Reloading, closing the tab or destroying the client discards pending uploads, the record and the deletion ID. A new session requires consent and gets a new ID.
+- Offer **Export my local record** and **Show my deletion ID** before clearing or leaving. `ExportRecord()` requests a JSON browser download from a player action. `ExportLocal(path)` ignores the path on WebGL. A success result means the download was requested. Check the browser's download list. Embedded pages may need download permission. Saved files and previous uploads survive local clearing.
+- A failed CORS preflight may appear as a deferred network error. Confirm the two HTTPS URLs, the round origin, the server allowlist and the browser's network panel. Never publish player payloads.
+
+## Connect buttons without writing C#
+
+Add **Playtest Actions** to one active GameObject in your scene. Unity adds **Playtest Client** automatically. Drag the final JSON from Assets into **Configuration**. In each button's **On Click ()** or another UnityEvent, add the GameObject and choose the corresponding Playtest Actions method.
+
+| Player action | Inspector method |
+|---|---|
+| Explicitly opt in and start | `ShareAndStart()` |
+| Reach a checkpoint | `Checkpoint(string)` with the exact declared name |
+| Complete the run | `CompleteRun()` |
+| Play again while sharing | `StartNextRun()` |
+| Export or view the deletion ID on request | `ExportRecord()` or `ShowDeletionId()` |
+| Dismiss the displayed message | `HideMessage()` |
+| Decline or stop and clear local records | `StopSharingAndClear()` |
+
+Wire **Message** to a private UI label's dynamic string setter. It can contain a local file path or deletion ID. Never log it. Explain the data label and clearing behavior before consent, allow play without sharing and offer export and ID access before clearing. Keep the GameObject active until uploads finish. These bindings suit single-scene games with existing UI events. Use the API below for custom events, other outcomes or detailed upload status.
 
 ## Instrument your own game
 
-Show your own consent explanation before enabling collection. The sample contains a working explanation and controls you can adapt.
+Use the built-in consent screen or show your own explanation before enabling collection. The sample contains a working explanation and controls you can adapt.
 
 ```csharp
 client.SetConsent(true); // Only after an explicit player action.
@@ -31,9 +63,9 @@ client.FinishRun("completed");
 
 Declare `level_finished` and its required properties in the panel before sending it: `level` is an enum with option `one`, and `won` is a boolean. Calls return false and set `LastError` when a definition does not match. Numeric properties use `Number` or `Integer` and must respect their declared bounds. Free text is not a custom property type.
 
-`BeginRun` creates a new run and session; reopening the application starts a new run instead of inventing continuity with a closed application. The round-scoped tester identifier persists locally. Call `SetGameplayPaused(true)` when your game pauses: foreground time is simulation time, application background time is separate, and explicit game pauses are excluded time. No planning time is inferred.
+`BeginRun` creates a new run and session; reopening the application starts a new run instead of inventing continuity with a closed application. The round-scoped tester identifier persists locally on desktop and in memory on WebGL. Call `SetGameplayPaused(true)` when your game pauses: foreground time is simulation time, application background time is separate, and explicit game pauses are excluded time. No planning time is inferred.
 
-## Storage, retries and stopping
+## Desktop storage, retries and stopping
 
 - No data is sent or recorded before consent. Declining or calling `SetConsent(false)` aborts uploads and clears the local queue and history for that round. Check its return value and `LastError` if storage access prevents clearing.
 - A single active client and an exclusive per-round storage lock prevent concurrent writers. Storage errors stop capture; existing records are preserved for recovery.
@@ -63,7 +95,7 @@ For a custom UI, call `client.GetDeletionId()` before `SetConsent(false)`. It re
 
 ## Tests
 
-Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run the package's **PlayMode** tests. They cover schema-bound properties, configuration, consent, retry after restart, HTTP 410 handling, offline exports, retention, storage failures and round isolation.
+Add `"testables": ["gg.gametimecontinuum.playtest-lab"]` to the host project's `Packages/manifest.json` and install Unity Test Framework. Run **EditMode** in an empty scene for configuration import and checkpoint setup. Run **PlayMode** for schema-bound properties, configuration, consent, checkpoint activation, retry after restart, HTTP 410 handling, offline exports, retention, storage failures and round isolation.
 
 Set `PLAYTEST_LAB_TEST_OUTPUT` to a temporary directory when running Unity tests to export C#-generated configuration, batch and local-history fixtures for cross-validation with the server and CLI. See the repository's standard telemetry guide.
 

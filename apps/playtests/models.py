@@ -14,8 +14,10 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
 
+from .cloud.models import CloudStudio as CloudStudio
 from .contract_limits import LIMITS
 from .erasure_keys import tester_erasure_hash
+from .invitations.models import PlaytestInvitation as PlaytestInvitation
 from .origins import valid_origin
 from .permissions import is_active_user, is_operator
 
@@ -59,6 +61,7 @@ class PlaytestProject(ValidatedConfiguration):
         related_name="playtest_lab",
         verbose_name=_("game"),
     )
+    allow_build_hosting = models.BooleanField(_("allow hosted ZIP downloads"), default=False)
     ingestion_limits = models.JSONField(
         _("ingestion policy overrides"),
         default=dict,
@@ -115,8 +118,15 @@ class PlaytestAccessToken(models.Model):
     project = models.ForeignKey(PlaytestProject, on_delete=models.CASCADE, related_name="access_tokens")
     label = models.CharField(max_length=120)
     digest = models.CharField(max_length=64, unique=True, editable=False)
+    issued_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE, editable=False)
     scope = models.CharField(
-        max_length=16, choices=[("read", "read"), ("configure", "configure"), ("read_configure", "read_configure")]
+        max_length=16,
+        choices=[
+            ("read", "read"),
+            ("configure", "configure"),
+            ("read_configure", "read_configure"),
+            ("editor", "editor"),
+        ],
     )
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
@@ -125,12 +135,14 @@ class PlaytestAccessToken(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=Q(scope__in=["read", "configure", "read_configure"]), name="playtest_access_scope"
+                condition=Q(scope__in=["read", "configure", "read_configure", "editor"]), name="playtest_access_scope"
             )
         ]
 
     def permits(self, scope):
-        return self.scope == "read_configure" or self.scope == scope
+        return (
+            self.scope == "read_configure" or self.scope == scope or (scope == "editor" and self.scope == "configure")
+        )
 
 
 class PlaytestMembership(TimeStampedModel):
@@ -249,6 +261,7 @@ class PlaytestRound(ValidatedConfiguration):
     closes_at = models.DateTimeField(_("scheduled close"), null=True, blank=True)
     closed_at = models.DateTimeField(_("early close"), null=True, blank=True, editable=False)
     require_browser_origin = models.BooleanField(_("require browser origin"), default=False)
+    participant_limit = models.PositiveIntegerField(_("participant limit"), null=True, blank=True)
     comments_enabled = models.BooleanField(_("allow comments"), default=True)
     collection_paused = models.BooleanField(_("collection paused"), default=True)
     is_test = models.BooleanField(_("synthetic test round"), default=False)
@@ -298,6 +311,7 @@ class PlaytestRound(ValidatedConfiguration):
             "browser_origin",
             "is_test",
             "comments_enabled",
+            "participant_limit",
             "label_canonical",
             "label_sha256",
         ]
@@ -314,6 +328,7 @@ class PlaytestRound(ValidatedConfiguration):
                         "player_profile",
                         "browser_origin",
                         "comments_enabled",
+                        "participant_limit",
                         "label_canonical",
                         "label_sha256",
                     ],
@@ -334,6 +349,10 @@ class PlaytestRound(ValidatedConfiguration):
             raise ValidationError(_("The early close must be within the round's window."))
 
     def save(self, *args, **kwargs):
+        if (self._state.adding or not self.opened_at) and self.build_id:
+            from .cloud.policy import participant_limit
+
+            self.participant_limit = participant_limit(self)
         # Also cover historical imports and callers setting opened_at directly.
         if self.opened_at and self.build.adapter == "standard-1" and self.label_canonical is None:
             from playtest_lab.label import canonical_bytes

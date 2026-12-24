@@ -4,6 +4,18 @@ Playtest Lab is a standalone Django 5.2 + PostgreSQL server that receives opt-in
 
 For locking, incremental validation/summary state, and concurrency guarantees inside the ingestion path, see [docs/ingestion.md](ingestion.md).
 
+## First Unity connection
+
+The [local workspace](../README.md#start-here) reuses the demo's loopback binding, credential bootstrap, PostgreSQL and maintenance services. Compose gives it separate volumes. The local startup creates an operator on an empty installation. The demo adds the read-only guard and seed data. Both mount their startup files from `demo/` outside the production image.
+
+The panel calls `create_tutorial_round` in `apps/playtests/configuration.py` to create a standard build and paused synthetic round in one transaction. Opening the round freezes its label through the usual collection controls. The Unity sample loads the downloaded JSON for a single Editor session. In a game, `PlaytestActions` exposes the existing `PlaytestClient` operations to UnityEvents. Both use the same consent, queue, receipt and retention rules as custom C# integrations.
+
+## External playtests
+
+[Cloud](cloud.md) adds a verified owner-to-studio link for provisioning. Project membership still controls access. The owner starts with a maintainer membership on each game they create. Only a human confirmation in the dashboard can activate self-service human rounds. The server validates the label fingerprint under the round lock. The existing per-project budget update serializes admission for the last participant slot.
+
+The Unity Editor uses a short-lived, project-scoped bearer token. It imports public configuration and can send synthetic runs through the existing receiver logic. WebGL and Godot desktop store the session in memory. All clients use the same standard contract. The [player invitation](invitations.md) is a separate signed capability. It exposes player instructions, one game destination and an optional survey. The survey stores counters separately from telemetry. Private ZIP files live outside the web root.
+
 ## Module map
 
 | Path | Responsibility |
@@ -25,6 +37,9 @@ For locking, incremental validation/summary state, and concurrency guarantees in
 | `apps/playtests/adapter_api.py` | Versioned public adapter API (`ADAPTER_API_VERSION`, `AdapterModule`, contract errors, limits, stream/sample helpers). |
 | `adapters_builtin/` | Optional reference-game modules, registries and assets; loaded only when explicitly configured. |
 | `playtest_lab/manifest.py`, `apps/playtests/configuration.py` | Closed versioned manifest and shared panel/API operations; stable build/round IDs, transactional idempotent apply and immutable definitions. |
+| `apps/playtests/cloud/`, `editor.py` | Mailbox verification, studio provisioning, project limits and editor pairing. |
+| `apps/playtests/invitations/`, `distribution.py` | Public invitation, aggregate feedback and gated archive downloads. |
+| `apps/playtests/goals.py`, `comparison.py` | Editable checkpoint presets and same-project, same-type build comparisons. |
 | `apps/playtests/remote.py` | Bearer-only project API for apply/dry-run, round controls, configuration, status and bounded reports; expiring hash-only credentials with read/configure scopes. |
 | `apps/playtests/cohorts.py` | Shared panel/API cohort aggregation preserving summary availability and bounded coverage. |
 | `apps/playtests/receiver.py` | Cookie-independent `POST /api/playtests/v1/batches/` endpoint, exact-origin CORS, bounded read, admission checks, and error mapping. |
@@ -176,7 +191,7 @@ For the full threat model—including why `collection_id` is a public write key 
 
 - **Roles:**
   - **Operator:** active user with `is_staff=True` and `playtests.manage_playtests`. Manages Playtest Lab projects, memberships, builds, and rounds in `/admin/` and reads `/playtests/operations/`. Standard Django model permissions or studio membership alone never grant Lab administration. Creating `registry.Studio` and `registry.Project` catalog rows in `/admin/` uses standard Django `registry` model permissions (or superuser access).
-  - **Maintainer:** active user with an active `PlaytestMembership(role="maintainer")` on a specific `PlaytestProject`. Has reviewer access to that project and can create its standard builds and rounds, open or resume synthetic rounds and pause any round in `/playtests/setup/`. Only operators open or resume rounds for human playtesters, because the frozen data label names the operator as the contact for players. Collection changes from the panel are logged as `playtest_collection_changed` with the user ID. Cannot create games, manage memberships, use `/admin/`, read `/playtests/operations/` or purge data. Use it to let a team or student run its own playtests on a shared server.
+  - **Maintainer:** active user with an active `PlaytestMembership(role="maintainer")` on a specific `PlaytestProject`. Has reviewer access to that project and can create its standard builds and rounds, open or resume synthetic rounds and pause any round in `/playtests/setup/`. An operator opens or resumes human rounds on managed projects. On Cloud projects, maintainers can do this after reviewing the public label and confirming player controls. Collection changes from the panel are logged as `playtest_collection_changed` with the user ID. The role grants no access to studio provisioning, memberships, `/admin/`, `/playtests/operations/` or purges. Use it to let a team or student run its own playtests on a shared server.
   - **Reviewer:** active user with an active `PlaytestMembership(role="reviewer")` on a specific `PlaytestProject`. Can view/export that project's rounds and runs and record `PlaytestDecision` notes (POST with CSRF).
   - **Reader:** active user with an active `PlaytestMembership(role="reader")`. Read-only access to review pages and exports for that project.
 - **Public write-only collection address (`collection_id`):** `collection_id` routes ingestion to one round and never grants read access. Because it is embedded in shipped game builds, it is **not** a secret; see [Threat Model & Data Integrity](threat-model.md).

@@ -1921,8 +1921,6 @@ msgstr "Las definiciones requieren el adaptador estándar."
 msgid "Design question"
 msgstr "Pregunta de diseño"
 
-msgid "Download Unity configuration"
-msgstr "Descargar configuración para Unity"
 
 msgid "Download client configuration"
 msgstr "Descargar configuración del cliente"
@@ -2603,3 +2601,569 @@ msgstr "Opciones ofrecidas: %(choices)s"
 #, python-format
 msgid "Affordable choices: %(choices)s"
 msgstr "Opciones que se podían pagar: %(choices)s"
+
+msgid "Anyone with the link can see what the game records. Check it before opening the round."
+msgstr "Cualquiera con el enlace puede ver qué registra el juego. Revisa la etiqueta antes de abrir la ronda."
+
+msgid "Ask a maintainer or operator to open this test round."
+msgstr "Pide a un responsable del proyecto o al operador que abra esta ronda de prueba."
+
+msgid "Check the public data label, then open the test round to enable uploads."
+msgstr "Revisa la etiqueta de datos pública y abre la ronda de prueba para habilitar los envíos."
+
+
+msgid "Connect your first game"
+msgstr "Conecta tu primer juego"
+
+msgid "Connect your game and see the first run"
+msgstr "Conecta tu juego y revisa la primera partida"
+
+msgid "Connection test"
+msgstr "Prueba de conexión"
+
+msgid "Custom build"
+msgstr "Build personalizada"
+
+msgid "Did the game send all three checkpoints and the end of the run?"
+msgstr "¿El juego envió los tres puntos de control y el final de la partida?"
+
+msgid "Download draft for testing"
+msgstr "Descargar borrador para pruebas"
+
+msgid "Download the final configuration, follow the Unity instructions and check that your first run arrives."
+msgstr "Descarga la configuración final, sigue las instrucciones de Unity y comprueba que llegue tu primera partida."
+
+msgid "If Unity blocks local HTTP, set Allow downloads over HTTP to Allowed in Development Builds Only in Player Settings."
+msgstr "Si Unity bloquea el HTTP local, ve a Player Settings y cambia Allow downloads over HTTP a Allowed in Development Builds Only."
+
+msgid "In Package Manager, choose Install package from disk and select packages/unity/package.json from Playtest Lab."
+msgstr "En Package Manager, elige Install package from disk y selecciona packages/unity/package.json en la carpeta de Playtest Lab."
+
+msgid "Local workspace. Use fictional data on this computer only. For playtesters, use a server with HTTPS and a deletion contact."
+msgstr "Espacio local. Usa solo datos ficticios en esta computadora. Para probar con personas, usa un servidor con HTTPS y un contacto para solicitar el borrado de datos."
+
+
+msgid "Open the round"
+msgstr "Abre la ronda"
+
+msgid "Optional command line checks"
+msgstr "Comprobaciones opcionales por terminal"
+
+msgid "Play the configured build and opt in to sharing. This list updates by itself."
+msgstr "Juega con la build configurada y acepta compartir datos. Esta lista se actualiza sola."
+
+msgid "Prepare Unity test"
+msgstr "Preparar prueba de Unity"
+
+msgid "Select Create a game, enter a title and choose Prepare Unity test. You can try the tutorial without writing code."
+msgstr "Selecciona Crear un juego, escribe el título y elige Preparar prueba de Unity. Puedes probar el tutorial sin escribir código."
+
+msgid "Select Prepare Unity test to set up the sample build and round together, or define your own checkpoints."
+msgstr "Selecciona Preparar prueba de Unity para crear la build de ejemplo y la ronda en un solo paso, o define tus propios puntos de control."
+
+msgid "Select Share this playtest, then Complete this step three times. Wait for Pending observations to reach zero before leaving Play mode."
+msgstr "Elige Share this playtest y pulsa Complete this step tres veces. Espera a que Pending observations llegue a cero antes de salir del modo Play."
+
+msgid "The Unity test creates a sample build and a paused seven-day round with three checkpoints and comments off. The game and studio names appear on the public data label."
+msgstr "La prueba de Unity crea una build de ejemplo y una ronda de siete días. Empieza pausada, con tres puntos de control y los comentarios desactivados. Los nombres del juego y del estudio aparecen en la etiqueta de datos pública."
+
+msgid "Under Samples, import Tutorial playtest. Open TutorialPlaytest.unity and press Play. Select Choose Playtest Lab JSON and open the downloaded file."
+msgstr "En Samples, importa Tutorial playtest. Abre TutorialPlaytest.unity y pulsa Play. Elige Choose Playtest Lab JSON y abre el archivo descargado."
+
+msgid "Unity tutorial"
+msgstr "Tutorial de Unity"
+
+msgid "Use your own game"
+msgstr "Usa tu propio juego"
+
+
+#, python-format
+msgid "%(studio)s · %(count_games)s of %(max_projects)s games"
+msgstr "%(studio)s · %(count_games)s de %(max_projects)s juegos"
+
+msgid "A little"
+msgstr "Poco"
+
+msgid "A lot"
+msgstr "Bastante"
+
+msgid "After you play"
+msgstr "Después de jugar"
+
+msgid "After you submit, a cookie marks this survey as answered on this browser until the round closes."
+msgstr "Cuando envíes tus respuestas, una cookie indicará en este navegador que ya respondiste hasta que cierre la ronda."
+
+msgid "All invitations for this round. Counts are independent of gameplay records and filters."
+msgstr "Incluye todas las invitaciones de la ronda. Los totales son independientes de los registros de juego y sus filtros."
+
+msgid "Anyone with the link can open the game page and answer the optional survey until the round closes."
+msgstr "Cualquiera con el enlace puede abrir la página del juego y responder la encuesta opcional hasta que cierre la ronda."
+
+msgid "Anyone with this invitation can download the build while the round is open."
+msgstr "Cualquiera con esta invitación puede descargar la build mientras la ronda esté abierta."
+
+msgid "Ask the operator to allow this Web build origin before opening the round."
+msgstr "Pide al operador que autorice el origen de esta build web antes de abrir la ronda."
+
+msgid "Ask the operator to enable ZIP hosting for this project if you need a download."
+msgstr "Si necesitas ofrecer una descarga, pide al operador que habilite el alojamiento de ZIP para este proyecto."
+
+msgid "Can players complete the tutorial?"
+msgstr "¿Los jugadores completan el tutorial?"
+
+msgid "Check that both groups faced the same task and that checkpoint names mean the same thing. A missing event does not prove that a player left."
+msgstr "Comprueba que ambos grupos tuvieran la misma tarea y que los puntos de control tengan el mismo significado. La falta de un evento no demuestra que alguien haya abandonado."
+
+msgid "Choose a round"
+msgstr "Elige una ronda"
+
+msgid "Choose a starting point before editing. This replaces the unsaved form below. Rename the checkpoints to match your game."
+msgstr "Elige una opción antes de editar. Se reemplazará el formulario de abajo sin guardar los cambios. Adapta los nombres de los puntos de control a tu juego."
+
+msgid "Choose a valid ZIP without encrypted entries, links or unsafe paths."
+msgstr "Elige un ZIP válido sin archivos cifrados, enlaces ni rutas inseguras."
+
+msgid "Choose either an external game URL or the hosted build."
+msgstr "Elige entre una URL externa y la build alojada."
+
+msgid "Closes"
+msgstr "Cierre"
+
+msgid "Collection and current retention maintenance are required for human playtests."
+msgstr "Para probar con personas, habilita la recopilación y comprueba que la purga de datos esté al día."
+
+msgid "Compare"
+msgstr "Comparar"
+
+msgid "Compare builds"
+msgstr "Comparar builds"
+
+msgid "Confirm that you agree to share your answers."
+msgstr "Confirma que aceptas compartir tus respuestas."
+
+msgid "Confirm your Playtest Lab email"
+msgstr "Confirma tu correo de Playtest Lab"
+
+msgid "Connect the Unity Editor"
+msgstr "Conectar el editor de Unity"
+
+msgid "Controls"
+msgstr "Controles"
+
+msgid "Copy the entire address"
+msgstr "Copia la dirección completa"
+
+msgid "Cover image (optional)"
+msgstr "Portada (opcional)"
+
+msgid "Create a round of the same type on another build to compare results."
+msgstr "Crea una ronda del mismo tipo en otra build para comparar los resultados."
+
+msgid "Create a studio"
+msgstr "Crear un estudio"
+
+msgid "Create invitation link"
+msgstr "Crear enlace de invitación"
+
+msgid "Create studio and configure build"
+msgstr "Crear estudio y configurar build"
+
+msgid "Data"
+msgstr "Datos"
+
+msgid "Delete this ZIP"
+msgstr "Eliminar este ZIP"
+
+msgid "Desktop build (.zip, up to 256 MiB)"
+msgstr "Build de escritorio (.zip, hasta 256 MiB)"
+
+msgid "Disconnect Unity"
+msgstr "Desconectar Unity"
+
+msgid "Download game (ZIP)"
+msgstr "Descargar juego (ZIP)"
+
+msgid "Each column covers its whole round, without report filters. Synthetic and human rounds stay separate."
+msgstr "Cada columna incluye la ronda completa sin los filtros del reporte. Las rondas sintéticas y las de personas se mantienen separadas."
+
+msgid "Each distinct tester ID sharing data counts once, even across multiple runs."
+msgstr "Cada ID que comparte datos cuenta una vez, aunque juegue varias partidas."
+
+#, python-format
+msgid "Enter the code sent to %(email)s in this browser within 10 minutes. You will configure your first build next."
+msgstr "Ingresa en este navegador el código enviado a %(email)s antes de que pasen 10 minutos. Después configurarás tu primera build."
+
+msgid "Estimated minutes"
+msgstr "Duración estimada en minutos"
+
+msgid "External game URL"
+msgstr "URL externa del juego"
+
+msgid "First game title"
+msgstr "Título del primer juego"
+
+msgid "Generate temporary token"
+msgstr "Generar token temporal"
+
+msgid "Goal for players"
+msgstr "Objetivo para los jugadores"
+
+msgid "Host a desktop build"
+msgstr "Alojar una build de escritorio"
+
+msgid "How far do players get?"
+msgstr "¿Hasta dónde llegan los jugadores?"
+
+msgid "How long does this section take?"
+msgstr "¿Cuánto tardan en completar esta sección?"
+
+msgid "How much did you enjoy the game?"
+msgstr "¿Cuánto disfrutaste el juego?"
+
+msgid "How to play"
+msgstr "Cómo jugar"
+
+msgid "I agree to add my answers to this round’s anonymous totals."
+msgstr "Acepto sumar mis respuestas a los totales anónimos de esta ronda."
+
+msgid "I reviewed the data label and deletion contact. Players can decline sharing, play without sharing, and stop sharing at any time."
+msgstr "Revisé la etiqueta de datos y el contacto para solicitar el borrado. Los jugadores pueden rechazar el envío, jugar sin compartir datos y dejar de compartirlos cuando quieran."
+
+msgid "Import a round directly, or use the downloaded JSON."
+msgstr "Importa una ronda directamente o usa el JSON descargado."
+
+msgid "In Unity, open Tools → Playtest Lab. Copy these values, connect and select an open round."
+msgstr "En Unity, abre Tools → Playtest Lab. Copia estos valores, conéctate y elige una ronda abierta."
+
+msgid "Invalid verification code."
+msgstr "Código de verificación incorrecto."
+
+msgid "Invitation unavailable"
+msgstr "Invitación no disponible"
+
+msgid "Invitations require an open round with uploads enabled, an allowed web origin if applicable, and HTTPS or localhost."
+msgstr "Para invitar necesitas una ronda abierta con los envíos habilitados, un origen web autorizado si corresponde y HTTPS o localhost."
+
+msgid "Invite players"
+msgstr "Invitar jugadores"
+
+msgid "Keep test data separate. Create a player round and put its final settings in the build you share."
+msgstr "Separa los datos de prueba. Crea una ronda para jugadores e incluye su configuración final en la build que distribuyas."
+
+msgid "Manage invitation"
+msgstr "Administrar invitación"
+
+msgid "Mark each milestone on entry. Check gaps and ask players why they stopped before attributing a drop to difficulty."
+msgstr "Marca cada punto al llegar. Revisa los registros incompletos y pregunta por qué dejaron de jugar antes de atribuir una caída a la dificultad."
+
+msgid "Mark entry and exit in the same session. Check the median observed time and its sample size."
+msgstr "Marca la entrada y la salida en la misma sesión. Revisa la mediana del tiempo observado y el tamaño de la muestra."
+
+msgid "Mark the first instruction, the first move and completion. Ask players to explain the controls afterward."
+msgstr "Marca la primera instrucción, el primer movimiento y el final. Después pide a los jugadores que expliquen los controles."
+
+msgid "Mark the offer and the selected path. Use the first choice only if you want mutually exclusive counts."
+msgstr "Marca las opciones ofrecidas y la ruta elegida. Si necesitas contar categorías excluyentes, registra solo la primera elección."
+
+msgid "No survey responses yet."
+msgstr "Aún no hay respuestas."
+
+msgid "Not at all"
+msgstr "Nada"
+
+msgid "Nothing"
+msgstr "Nada"
+
+msgid "Only run downloads from teams you trust."
+msgstr "Ejecuta solo descargas de equipos de confianza."
+
+msgid "Open a round for human playtesters"
+msgstr "Abrir una ronda para personas"
+
+msgid "Open the round and ask the operator to enable ZIP hosting for this game."
+msgstr "Abre la ronda y pide al operador que habilite el alojamiento de ZIP para este juego."
+
+msgid "Open this round and put its final settings in your build. Then share a download and collect optional feedback."
+msgstr "Abre esta ronda e incluye su configuración final en la build. Luego comparte la descarga y ofrece una encuesta opcional."
+
+msgid "Participant limit"
+msgstr "Límite de participantes"
+
+#, python-format
+msgid "Participants sharing data · %(used)s of %(participant_limit)s"
+msgstr "Participantes que comparten datos · %(used)s de %(participant_limit)s"
+
+#, python-format
+msgid "Play on %(destination)s in a new tab"
+msgstr "Jugar en %(destination)s en otra pestaña"
+
+msgid "Play the game and share optional feedback with the team."
+msgstr "Juega y, si quieres, comparte tu opinión con el equipo."
+
+msgid "Player invitation"
+msgstr "Invitación para jugadores"
+
+msgid "Player test"
+msgstr "Prueba con jugadores"
+
+msgid "Players can see the studio name and game title on the public data label."
+msgstr "Los jugadores verán el nombre del estudio y el título del juego en la etiqueta de datos pública."
+
+msgid "Playtest invitation"
+msgstr "Invitación a un playtest"
+
+msgid "Please try again in a minute."
+msgstr "Vuelve a intentarlo en un minuto."
+
+msgid "Post-game survey"
+msgstr "Encuesta después de jugar"
+
+msgid "Preview invitation in a new tab"
+msgstr "Ver invitación en otra pestaña"
+
+msgid "Project ID"
+msgstr "ID del proyecto"
+
+msgid "Project usage"
+msgstr "Uso del proyecto"
+
+msgid "Rates use runs with current summaries. Large samples include only the most recent runs. Tester IDs cannot be matched across rounds."
+msgstr "Las tasas usan las partidas con resúmenes al día. En muestras grandes solo se incluyen las más recientes. No se pueden vincular los ID de jugadores entre rondas."
+
+msgid "Ready for players?"
+msgstr "¿Listo para invitar jugadores?"
+
+
+msgid "Remove the existing archive before uploading a replacement."
+msgstr "Elimina el archivo anterior antes de subir otro."
+
+msgid "Request a new code"
+msgstr "Solicitar otro código"
+
+msgid "Retained"
+msgstr "Almacenado"
+
+msgid "Review the current data label, consent and deletion contact before enabling uploads."
+msgstr "Revisa la etiqueta de datos vigente, el consentimiento y el contacto para solicitar el borrado antes de habilitar los envíos."
+
+msgid "Review the data label, confirm consent and enable uploads when the game is ready."
+msgstr "Revisa la etiqueta de datos, confirma el consentimiento y habilita los envíos cuando el juego esté listo."
+
+msgid "Revoke link"
+msgstr "Revocar enlace"
+
+msgid "Revoke the active download link before changing this file."
+msgstr "Revoca el enlace de descarga activo antes de cambiar el archivo."
+
+msgid "Revoking removes the cover and disables this link permanently. Survey totals stay with the round. You can publish a new link while the round is open."
+msgstr "Al revocar el enlace, se borra la portada y el enlace deja de funcionar para siempre. La ronda conserva los totales de la encuesta. Puedes crear otro enlace mientras siga abierta."
+
+msgid "Round from another build"
+msgstr "Ronda de otra build"
+
+msgid "See what the game can collect and how to request deletion"
+msgstr "Consulta qué puede registrar el juego y cómo solicitar el borrado"
+
+msgid "Send answers"
+msgstr "Enviar respuestas"
+
+msgid "Send verification code"
+msgstr "Enviar código de verificación"
+
+msgid "Server URL"
+msgstr "URL del servidor"
+
+msgid "Set a scheduled close before opening the round."
+msgstr "Programa el cierre antes de abrir la ronda."
+
+msgid "Share the hosted build"
+msgstr "Compartir la build alojada"
+
+msgid "Share this link"
+msgstr "Comparte este enlace"
+
+msgid "Something else"
+msgstr "Otra cosa"
+
+msgid "Somewhat"
+msgstr "Algo"
+
+msgid "Storage is unavailable. Ask the operator to check the private volume."
+msgstr "El almacenamiento no está disponible. Pide al operador que revise el volumen privado."
+
+msgid "Studio name"
+msgstr "Nombre del estudio"
+
+msgid "Technical problems"
+msgstr "Problemas técnicos"
+
+msgid "Temporary token"
+msgstr "Token temporal"
+
+msgid "Thanks! Your answers were added to the round totals."
+msgstr "Gracias. Tus respuestas se sumaron a los totales de la ronda."
+
+msgid "The definitions changed. Only matching checkpoint names are shown."
+msgstr "Las definiciones cambiaron. Solo se muestran los puntos de control con el mismo nombre."
+
+msgid "The hosted build is unavailable. Revoke this link to switch to an external game page."
+msgstr "La build alojada no está disponible. Revoca este enlace para usar una página externa."
+
+msgid "This address already has an account. Sign in or contact the operator."
+msgstr "Esta dirección ya tiene una cuenta. Inicia sesión o contacta al operador."
+
+msgid "This game has reached its 1 GiB limit. Remove older archives first."
+msgstr "Este juego alcanzó el límite de 1 GiB. Elimina algunas builds anteriores."
+
+msgid "This link is inactive or the round has ended. Ask the organizer for a current invitation."
+msgstr "Este enlace está inactivo o la ronda terminó. Pide una invitación vigente al organizador."
+
+msgid "This private token lasts 15 minutes. It can import settings and send synthetic tests. Never put it in your game or share it with players."
+msgstr "Este token privado dura 15 minutos. Permite importar configuraciones y enviar pruebas sintéticas. Nunca lo incluyas en el juego ni lo compartas con jugadores."
+
+msgid "This round cannot publish a new invitation."
+msgstr "Esta ronda no puede publicar otra invitación."
+
+msgid "This round has a ZIP. Revoke the link before removing it. Removal cannot be undone."
+msgstr "Esta ronda tiene un ZIP. Revoca el enlace antes de eliminarlo. La eliminación es irreversible."
+
+msgid "This survey has reached its response limit."
+msgstr "Esta encuesta alcanzó el límite de respuestas."
+
+msgid "This two-question survey is optional. The team keeps only totals for each choice with the project. Answers are separate from gameplay and cannot be removed individually."
+msgstr "Esta encuesta de dos preguntas es opcional. El equipo solo conserva los totales de cada opción en el proyecto. Las respuestas se guardan por separado de las partidas y no se pueden borrar individualmente."
+
+msgid "Today (UTC)"
+msgstr "Hoy (UTC)"
+
+msgid "Too many attempts. Wait a minute before requesting another code."
+msgstr "Demasiados intentos. Espera un minuto antes de solicitar otro código."
+
+msgid "Unclear goal"
+msgstr "Objetivo poco claro"
+
+msgid "Upload a ZIP to offer a download instead"
+msgstr "Subir un ZIP para ofrecer una descarga"
+
+msgid "Upload a ZIP you have checked and are allowed to distribute. Anyone with the active invitation can download it. Files stay private until you choose the hosted build on the invitation."
+msgstr "Sube un ZIP que hayas revisado y tengas permiso para distribuir. Cualquiera con la invitación activa podrá descargarlo. El archivo se mantiene privado hasta que elijas la build alojada en la invitación."
+
+msgid "Upload and return to invitation"
+msgstr "Subir y volver a la invitación"
+
+msgid "Use a noninterlaced 8-bit RGB or RGBA PNG up to 512 KiB and 1920 × 1080 pixels."
+msgstr "Usa un PNG RGB o RGBA de 8 bits sin entrelazado de hasta 512 KiB y 1920 × 1080 píxeles."
+
+msgid "Use an HTTPS link without credentials."
+msgstr "Usa un enlace HTTPS sin credenciales."
+
+msgid "Use an HTTPS page such as itch.io. Leave this blank for a hosted download."
+msgstr "Usa una página HTTPS como itch.io. Deja este campo en blanco para una descarga alojada."
+
+msgid "Use my own metrics"
+msgstr "Usar mis propias métricas"
+
+msgid "Verification code"
+msgstr "Código de verificación"
+
+msgid "Verify your email to create your studio and configure your first game."
+msgstr "Verifica tu correo para crear tu estudio y configurar tu primer juego."
+
+msgid "Very much"
+msgstr "Muchísimo"
+
+msgid "We could not send the verification email. Please try again later."
+msgstr "No se pudo enviar el correo de verificación. Inténtalo más tarde."
+
+msgid "What do you want to learn?"
+msgstr "¿Qué quieres averiguar?"
+
+msgid "What got in your way most?"
+msgstr "¿Cuál fue tu mayor obstáculo?"
+
+msgid "What players will see"
+msgstr "Qué verán los jugadores"
+
+
+msgid "Which path do players choose?"
+msgstr "¿Qué ruta eligen los jugadores?"
+
+msgid "Work email"
+msgstr "Correo de trabajo"
+
+msgid "Write for the players you invited. Leave out private information and your internal design question."
+msgstr "Escribe para los jugadores. Omite los datos privados y la pregunta de diseño del equipo."
+
+msgid "You can play without sharing gameplay data. The game asks separately for permission."
+msgstr "Puedes jugar sin compartir datos de la partida. El juego te pedirá permiso por separado."
+
+#, python-format
+msgid "Your connection expires at %(expiry)s. A new token replaces the previous one."
+msgstr "Tu conexión vence a las %(expiry)s. Cada token nuevo reemplaza al anterior."
+
+msgid "Your lowercase email address will be your username."
+msgstr "Tu correo en minúsculas será tu nombre de usuario."
+
+msgid "Your studio has reached its game limit. Contact the operator."
+msgstr "Tu estudio alcanzó el límite de juegos. Contacta al operador."
+
+#, python-format
+msgid "Your verification code is %(code)s. It expires in 10 minutes. If you did not request it, ignore this message."
+msgstr "Tu código de verificación es %(code)s. Vence en 10 minutos. Si no lo solicitaste, ignora este mensaje."
+
+msgid "allow hosted ZIP downloads"
+msgstr "permitir descargas de ZIP alojados"
+
+msgid "participant limit"
+msgstr "límite de participantes"
+
+#, python-format
+msgid "%(count)s response"
+msgid_plural "%(count)s responses"
+msgstr[0] "%(count)s respuesta"
+msgstr[1] "%(count)s respuestas"
+
+msgid "Manage hosted ZIP"
+msgstr "Administrar el ZIP alojado"
+
+msgid "Optional. Leave blank to use the build label."
+msgstr "Opcional. Si lo dejas en blanco, se usará el nombre de la versión."
+
+msgid "Connect your game"
+msgstr "Conecta tu juego"
+
+msgid "Copy invitation link"
+msgstr "Copiar enlace de invitación"
+
+msgid "Copy the selected link manually."
+msgstr "Copia el enlace seleccionado de forma manual."
+
+msgid "Desktop"
+msgstr "Escritorio"
+
+msgid "Get the game configuration"
+msgstr "Obtén la configuración del juego"
+
+msgid "In Tools → Playtest Lab choose Import into scene or Import final JSON instead. Choose Add consent screen on your start screen. Save the scene."
+msgstr "En Tools → Playtest Lab elige Import into scene o Import final JSON instead. En tu pantalla de inicio, elige Add consent screen y guarda la escena."
+
+msgid "Link copied"
+msgstr "Enlace copiado"
+
+msgid "Mark the start and end of each challenge. Compare how many runs finished each challenge with how many reached it."
+msgstr "Marca el inicio y el final de cada desafío. Compara cuántas partidas lo completaron con cuántas llegaron hasta él."
+
+msgid "Save the final JSON as packages/godot/playtest.json. Open packages/godot/project.godot and press F5 to test your checkpoints. Wait for uploads before closing."
+msgstr "Guarda el JSON final como packages/godot/playtest.json. Abre packages/godot/project.godot y pulsa F5 para probar los puntos de control. Espera a que terminen los envíos antes de cerrar."
+
+msgid "Select an object and a checkpoint, then choose Add checkpoint to selection. Connect Reach() to a UnityEvent and CompleteRun() to the end of the game."
+msgstr "Selecciona un objeto y un punto de control. Pulsa Add checkpoint to selection. Conecta Reach() a un UnityEvent y CompleteRun() al final del juego."
+
+msgid "Which challenge do fewer runs complete?"
+msgstr "¿Cuál de los desafíos se completa en menos partidas?"
+
+#, python-format
+msgid "About %(minutes)s minute"
+msgid_plural "About %(minutes)s minutes"
+msgstr[0] "Aproximadamente %(minutes)s minuto"
+msgstr[1] "Aproximadamente %(minutes)s minutos"

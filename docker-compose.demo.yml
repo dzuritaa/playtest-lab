@@ -3,7 +3,6 @@ name: playtest-lab-demo
 
 x-demo: &demo
   image: playtest-lab-demo:local
-  build: .
   environment:
     PYTHONDONTWRITEBYTECODE: "1"
     PYTHONPATH: /demo:/app
@@ -18,6 +17,7 @@ x-demo: &demo
 services:
   bootstrap:
     <<: *demo
+    build: .
     user: "0:0"
     command: ["python", "/demo/bootstrap.py"]
 
@@ -41,6 +41,7 @@ services:
 
   web:
     <<: *demo
+    pull_policy: never
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +57,7 @@ services:
 
   maintenance:
     <<: *demo
+    pull_policy: never
     depends_on:
       web:
         condition: service_healthy

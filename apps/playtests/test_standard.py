@@ -20,7 +20,7 @@ from playtest_lab.client_config import validate_config
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition, validate_events
 
 from .collection import clear_retention_cache, collection_error
-from .models import PlaytestBudget, PlaytestBuild, PlaytestRateWindow, PlaytestRun, PlaytestTester
+from .models import PlaytestBudget, PlaytestBuild, PlaytestRateWindow, PlaytestRound, PlaytestRun, PlaytestTester
 from .operations import retention_problems
 from .replay import replay
 from .retention import purge
@@ -43,6 +43,36 @@ class FirstGameTests(TestCase):
         self.assertContains(self.client.post(self.url, {"title": "Lake"}), "Choose a studio")
         self.assertEqual(self.client.post(self.url, {"title": "Lake", "studio": studio.pk}).status_code, 302)
         self.assertEqual(Studio.objects.count(), 1)
+
+    @override_settings(PLAYTESTS_LOCAL_ONLY=True)
+    def test_tutorial_from_title_is_paused_and_ignores_custom_round_fields(self):
+        home = self.client.get(reverse("playtests:index"))
+        self.assertContains(home, "Connect your first game")
+        self.assertNotContains(home, "You have no assigned games")
+        self.assertContains(self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="es"), "Preparar prueba de Unity")
+        data = {"title": "Garden", "tutorial": "1", "human_playtest": "on", "comments_enabled": "on"}
+        result = self.client.post(self.url, data)
+        round_ = PlaytestRound.objects.get()
+        lab = round_.build.project
+        self.assertRedirects(result, reverse("playtests:connect", args=[lab.pk, round_.pk]))
+        self.assertEqual(round_.build.telemetry_definition, DEFAULT_DEFINITION)
+        self.assertTrue(round_.is_test and round_.collection_paused)
+        self.assertFalse(round_.comments_enabled)
+        self.assertIsNone(round_.opened_at)
+        self.assertAlmostEqual((round_.closes_at - timezone.now()).total_seconds(), 7 * 86400, delta=30)
+        self.assertContains(self.client.get(result.url), "Choose Playtest Lab JSON")
+        self.assertNotContains(self.client.get(result.url), 'value="pause"')
+        self.client.post(result.url, {"action": "open"})
+        opened = self.client.get(result.url)
+        self.assertNotContains(opened, 'value="open"')
+        self.assertContains(opened, 'value="pause"')
+        config = self.client.get(reverse("playtests:client_config", args=[lab.pk, round_.pk])).json()
+        self.assertEqual(config["label_status"], "final")
+        self.assertEqual(config["definition"], DEFAULT_DEFINITION)
+        self.assertNotContains(self.client.get(reverse("playtests:review_project", args=[lab.pk])), "human playtesters")
+        another = reverse("playtests:new_round", args=[lab.pk, round_.build_id])
+        self.client.post(another, {"label": "More", "days": 1, "question": "Ready?", "human_playtest": "on"})
+        self.assertTrue(PlaytestRound.objects.get(label="More").is_test)
 
     def test_first_studio_name_can_be_overridden(self):
         self.assertEqual(self.client.post(self.url, {"title": "Garden", "studio_name": "North"}).status_code, 302)
@@ -596,6 +626,25 @@ class MaintainerRoleTests(ProjectFixture):
         response = self.client.post(response.url, data)
         self.assertEqual(response.status_code, 302)
         return PlaytestBuild.objects.get(source_revision=revision).rounds.get(), response.url
+
+    def test_tutorial_uses_project_permissions_and_preserves_custom_setup(self):
+        url = reverse("playtests:new_build", args=[self.lab.pk])
+        self.assertContains(self.client.get(url), "Prepare Unity test")
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.post(url, {"tutorial": "1"}).status_code, 403)
+        self.client.force_login(self.maintainer)
+        result = self.client.post(url, {"tutorial": "1"})
+        build = self.lab.builds.get(adapter="standard-1")
+        self.assertRedirects(result, reverse("playtests:connect", args=[self.lab.pk, build.rounds.get().pk]))
+        self.assertNotContains(self.client.get(url), "Prepare Unity test")
+        custom, connect = self.configure("custom")
+        self.assertNotContains(self.client.get(connect), "TutorialPlaytest.unity")
+        self.assertContains(self.client.get(connect), "intro, finish")
+        custom.closes_at = timezone.now() - timedelta(minutes=1)
+        custom.save()
+        expired = self.client.get(connect)
+        self.assertNotContains(expired, 'value="open"')
+        self.assertContains(expired, "This round is closed.")
 
     def test_maintainer_configures_opens_and_pauses_a_synthetic_round_of_its_project(self):
         project_page = self.client.get(reverse("playtests:review_project", args=[self.lab.pk]))

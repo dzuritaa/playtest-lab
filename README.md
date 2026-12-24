@@ -5,18 +5,37 @@
 
 > **Status: Pre-release ([v0.10.0-beta.3](https://github.com/dzuritaa/playtest-lab/releases/tag/v0.10.0-beta.3))** — MIT-licensed telemetry and private review for indie playtests. Includes a standard configurable adapter, an initial Unity 6 desktop SDK and developer CLI. Extracted from [GameTime Continuum (GTC)](https://gametimecontinuum.gg), with reference integrations in *The Awakening of Cthulhu* and *Lane Heroes*. Independent studio pilots remain to be completed.
 
-**Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using C# and public JSON settings. Standard integrations need no Python code or Django templates.
+**Playtest Lab** helps indie teams see which checkpoints players reach, inspect gameplay events, and record what to change in the next build. Self-host the server, keep your data, and integrate a Unity game using Inspector actions or C# with public JSON settings. Standard integrations need no Python code or Django templates.
 
 Upgrading from beta 2? Read the [beta 3 upgrade and rollback notes](docs/versioning.md#upgrading-from-v0100-beta2-to-v0100-beta3) before switching the server or Unity package.
 
 ## Start here
 
-Pick the path that matches what you need today:
+[Tu primera partida en español](docs/inicio-rapido.md) · [Invita a jugadores externos](docs/playtests-externos.md)
+
+**In this checkout** you can connect a [Unity 6 desktop or WebGL game](packages/unity/README.md#set-up-your-own-scene) or a [Godot 4 desktop game](packages/godot/README.md). On an HTTPS server, give players one revocable link to the game, instructions and an optional two-question survey. Players need no Lab account. The public beta 3 release predates these features.
+
+**First time with Unity 6?** Start Docker, open a terminal in this folder and run:
+
+```sh
+docker compose -f docker-compose.local.yml up --build
+```
+
+1. Leave the terminal open. Go to [your local panel](http://127.0.0.1:8000/playtests/) and sign in with the **local** login printed beside **Login / Acceso**. Keep Docker logs private.
+2. Select **Create a game**, enter a fictional title and choose **Prepare Unity test**. This creates the sample build and a paused seven-day test round with comments off.
+3. Check the data label, select **Open round and enable uploads**, then **Download client configuration**.
+4. [Play the Unity sample](packages/unity/README.md#install-and-connect) on this computer. Expect a complete run with `intro`, `movement` and `finish`. You can also [connect buttons in the Inspector](packages/unity/README.md#connect-buttons-without-writing-c).
+
+This editable workspace uses Docker Compose v2 and port 8000. Use fictional data only. Press Ctrl+C to stop and repeat the command to resume. The local workspace and the read-only demo have separate volumes and share the same port, so run one at a time. These quick-start features require the server and Unity package from this checkout.
+
+### Other ways to start
 
 | I want to… | Go to | You need |
 |---|---|---|
 | **See it working** on my computer with fake data | [Try it in one command](#try-it-in-one-command) | Docker |
 | **Connect my Unity game** to a server someone already runs (my school, my team, a hosted instance) | [Connect a Unity game](#connect-a-unity-game) | Unity 6 and an account on that server |
+| **Invite players** to a game or download | [Player invitations](docs/invitations.md) | An open human round on an HTTPS server |
+| **Offer self-service studios** | [Optional Cloud setup](docs/cloud.md) | HTTPS, a monitored contact, maintenance and SMTP |
 | **Run my own server** for my team or my students | [Host the server](#host-the-server) | Docker Compose and a domain with HTTPS |
 
 ## Try it in one command
@@ -52,13 +71,11 @@ docker compose -f docker-compose.demo.yml down -v
 
 ## Connect a Unity game
 
-You do not need to install the server for this path. Ask whoever runs it for an account with the **maintainer** role on your game's project: it lets you configure builds and rounds for that game only.
+You do not need to install the server for this path. Register a studio if the server offers signup, or ask the operator for the **maintainer** role on your game.
 
-1. Sign in at `/playtests/`, open your game and select **Configure a new build**. Keep the suggested checkpoints for a first test.
-2. Create a round. Leave it as a **synthetic test round** to check the connection first; rounds start paused.
-3. On the connection page, download the client configuration and follow the [Unity package guide and playable tutorial](packages/unity/README.md).
-4. Open the round, play the sample, accept sharing and refresh the page: your first run appears there.
-5. When the connection works, create a separate round for human playtesters. The server operator opens it, because the public [data label](docs/data-label.md) names the operator as the players' contact. Download the **final** configuration after it opens and use it in the build you share.
+1. Sign in at `/playtests/`, open the game and select **Configure a new build**. For an empty project choose **Prepare Unity test**. For a custom build, choose a question, name the build, review its checkpoints and create a synthetic round.
+2. Review the data label, open the test round and download the final JSON. Follow the [Unity package guide](packages/unity/README.md). The connection page checks for the first upload automatically.
+3. Create a separate round for human playtesters. Review the [data label](docs/data-label.md). On self-service projects, confirm the privacy controls in the panel. On managed projects, ask the operator to open the round. Import its **final** settings, rebuild the game and [create the invitation](docs/invitations.md).
 
 The [standard telemetry guide](docs/standard-telemetry.md) covers custom events, reports and the developer CLI. For file-based configuration, CI and agents, see [the CLI and agent workflow](docs/agent-workflow.md); the [native CLI](https://github.com/dzuritaa/playtest-lab/releases) needs no Python.
 
@@ -70,18 +87,13 @@ The [standard telemetry guide](docs/standard-telemetry.md) covers custom events,
 cp .env.example .env
 # Edit .env: set a random DJANGO_SECRET_KEY (48+ chars) and POSTGRES_PASSWORD.
 # Keep DJANGO_DEBUG=false (never enable DEBUG in Gunicorn/Compose).
-# For local HTTP without a reverse proxy, also set:
-#   DJANGO_DEBUG=false
-#   DJANGO_SECURE_SSL_REDIRECT=false
-#   DJANGO_SESSION_COOKIE_SECURE=false
-#   DJANGO_CSRF_COOKIE_SECURE=false
-#   DJANGO_SECURE_HSTS_SECONDS=0
-#   DJANGO_SECURE_PROXY_SSL_HEADER=
+# Set DJANGO_ALLOWED_HOSTS, PUBLIC_BASE_URL (HTTPS) and PLAYTESTS_OPERATOR_CONTACT.
+# Set PLAYTESTS_COLLECTION_ENABLED=true when ready to receive uploads.
 docker compose up -d --build
 docker compose exec web python manage.py createsuperuser
 ```
 
-Open `http://127.0.0.1:8000/admin/` and `http://127.0.0.1:8000/playtests/`. For production TLS, per-IP rate limiting, and backups, place `deploy/nginx.conf` in front and follow [docs/operations.md](docs/operations.md) and [deploy/README.md](deploy/README.md).
+Configure TLS, per-IP rate limiting and backups using [operations](docs/operations.md) and the [reverse proxy guide](deploy/README.md). Open `/admin/` and `/playtests/` on your HTTPS domain.
 
 Before collecting from people, set `PLAYTESTS_OPERATOR_CONTACT` to a monitored public HTTPS or mailto URL: it appears on every data label as the contact for deletion requests. Every round starts paused; use a separate synthetic round to check each integration. To let a team configure its own game, give its members the project **maintainer** role in admin; they cannot see other projects or operate the server.
 
@@ -127,7 +139,7 @@ Try `export-unbound.json` or `export-undeclared-event.json` in the same folder. 
 |---|---|---|
 | **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`contracts/playtests/registry.json`), limits (`limits.json`), standard fixtures and an executable rejection corpus; optional reference packages preserve historical contracts, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
-| **Standard Telemetry, Unity 6 SDK & CLI** | `playtest_lab/`, `packages/unity/`, `apps/playtests/setup_views.py` | Configurable `standard-1` adapter with immutable per-build definitions, operator setup & public config downloads, Unity 6 desktop SDK with consent/queue/export and tutorial sample, and portable `playtest` CLI (`init`, `validate`, `doctor`). |
+| **Standard Telemetry, Unity 6 SDK & CLI** | `playtest_lab/`, `packages/unity/`, `apps/playtests/setup_views.py` | Configurable `standard-1` adapter with immutable per-build definitions, operator setup & public config downloads, Unity 6 desktop and WebGL SDK, Godot desktop example, consent controls, queues and exports, and portable `playtest` CLI (`init`, `validate`, `doctor`). |
 | **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. The core ships `standard-1` (`playtest_lab/`); optional reference packages provide *The Awakening of Cthulhu* (`awakening-1`..`8`) and *Lane Heroes* (`laneheroes-1`) in `adapters_builtin`. |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/maintainer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
 | **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
@@ -175,7 +187,7 @@ Development setup, the offline contract self-test, the test suites (SQLite and P
 ## Roadmap
 
 1. **Independent indie pilots:** Validate the standard Unity integration in external games without server-code changes.
-2. **Additional client platforms:** Extend tested support beyond the initial Unity desktop package, including WebGL persistence, mobile lifecycle handling and Godot.
+2. **Additional client platforms:** Evaluate persistent offline queues for WebGL and Godot and test mobile lifecycle handling.
 3. **Independent agent acceptance:** Run the documented CLI workflow with an external developer and an LLM using only public documentation and a project credential.
 
 ## Origin & License

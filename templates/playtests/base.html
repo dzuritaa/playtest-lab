@@ -17,6 +17,7 @@
       <span>{% translate "Private access" %}</span>
       {% endif %}
     </div>
+    {% if local_only %}<p class="lab-callout">{% translate "Local workspace. Use fictional data on this computer only. For playtesters, use a server with HTTPS and a deletion contact." %}</p>{% endif %}
     {% block lab_content %}{% endblock %}
   </div>
 </section>

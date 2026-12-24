@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 
 namespace PlaytestLab
 {
-    /// <summary>Desktop Unity client. Collection starts only after SetConsent(true).</summary>
+    /// <summary>Unity desktop and WebGL client. Collection starts only after SetConsent(true).</summary>
     public sealed class PlaytestClient : MonoBehaviour
     {
         public TextAsset configuration;
@@ -18,6 +18,7 @@ namespace PlaytestLab
         public string ConfigurationWarning => config?.label_status == "draft" && !config.is_test
             ? "DRAFT: the data label may change. Download the FINAL configuration after opening the round before collecting player data."
             : null;
+        public static bool SessionOnly => Application.platform == RuntimePlatform.WebGLPlayer;
         public bool HasConsent { get; private set; }
         public string LastError { get; private set; }
         public int PendingEvents => journal == null ? 0 : CountPending();
@@ -44,12 +45,18 @@ namespace PlaytestLab
 
         public bool Configure(string json)
         {
-            if (HasConsent || storageLock != null) { LastError = "Stop collection before changing configuration."; return false; }
+            if (HasConsent || journal != null || storageLock != null) { LastError = "Stop collection before changing configuration."; return false; }
             try
             {
                 config = TelemetryProtocol.ParseConfiguration(json);
                 if (ConfigurationWarning != null) Debug.LogWarning(ConfigurationWarning);
-                storage = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json");
+                if (SessionOnly)
+                {
+                    if (!config.server_url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || !Application.absoluteURL.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                        throw new ArgumentException("WebGL requires HTTPS for both the game and the server.");
+                }
+                else storage = Path.Combine(Application.persistentDataPath, "playtest-lab-" + config.round_id + ".json");
                 LastError = null;
                 return true;
             }
@@ -63,7 +70,8 @@ namespace PlaytestLab
         private Journal ReadLocalRecord()
         {
             if (config == null || owner != this || !enabled) { LastError = "Configure the active client first."; return null; }
-            if (HasConsent) return journal;
+            if (journal != null) return journal;
+            if (SessionOnly) { LastError = "No record in this session. Check a saved export for tester_id."; return null; }
             // Never attach a returning player's record to the sender or create a new identity.
             try
             {
@@ -88,17 +96,21 @@ namespace PlaytestLab
             }
             if (HasConsent) return true;
             if (config == null || owner != this || !enabled) { LastError = "Configure the active client first."; return false; }
-#if !UNITY_EDITOR && !UNITY_STANDALONE
-            LastError = "This SDK release supports desktop builds. This platform is not supported yet.";
+#if !UNITY_EDITOR && !UNITY_STANDALONE && !UNITY_WEBGL
+            LastError = "This SDK release supports desktop and WebGL builds. This platform is not supported yet.";
             return false;
 #else
             try
             {
-                AcquireLock();
-                journal = LoadJournal() ?? new Journal { tester_id = Guid.NewGuid().ToString("D"), build_id = config.build_id, collection_id = config.collection_id };
+                if (!SessionOnly)
+                {
+                    AcquireLock();
+                    journal = LoadJournal();
+                }
+                journal ??= new Journal { tester_id = Guid.NewGuid().ToString("D"), build_id = config.build_id, collection_id = config.collection_id };
                 PruneExpired(journal);
                 blocked = false;
-                SaveJournal(journal);
+                if (!SessionOnly) SaveJournal(journal);
                 HasConsent = true;
                 LastError = null;
                 sender = StartCoroutine(SendLoop());
@@ -261,6 +273,8 @@ namespace PlaytestLab
         }
         private bool PersistOrStop()
         {
+            // The event, queue and history caps also bound WebGL's in-memory journal.
+            if (SessionOnly) return true;
             try { SaveJournal(journal); return true; }
             catch (Exception)
             {
@@ -283,7 +297,7 @@ namespace PlaytestLab
         {
             try
             {
-                if (config != null) { AcquireLock(); File.Delete(storage); File.Delete(storage + ".tmp"); }
+                if (!SessionOnly && config != null) { AcquireLock(); File.Delete(storage); File.Delete(storage + ".tmp"); }
                 LastError = null;
                 return true;
             }
@@ -291,13 +305,26 @@ namespace PlaytestLab
             finally { CloseJournal(); }
         }
 
-        /// <summary>On player request, write retained events to a new file without enabling uploads.</summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int PlaytestLab_Download(string json);
+#endif
+
+        /// <summary>Use from a private player control. Returns a path or browser download notice.</summary>
+        public string ExportRecord()
+        {
+            if (SessionOnly) return ExportLocal(null) ? "Download requested. Check your browser downloads." : LastError;
+            string path = Path.Combine(Application.persistentDataPath, "playtest-export-" + Guid.NewGuid().ToString("N") + ".json");
+            return ExportLocal(path) ? "Export saved to " + path : LastError;
+        }
+
+        /// <summary>On player request, write a new file. WebGL ignores path and requests a browser download.</summary>
         public bool ExportLocal(string path)
         {
             var record = ReadLocalRecord();
             if (record == null) return false;
             // The sender may be waiting for a receipt for the first pending batch.
-            if (HasConsent) PruneExpired(record, includePending: false);
+            if (HasConsent || SessionOnly) PruneExpired(record, includePending: false);
             if (record.history.Count == 0)
             {
                 LastError = record.history_omitted > 0
@@ -316,7 +343,11 @@ namespace PlaytestLab
                 }
                 string json = "{\"format_version\":1,\"configuration\":" + TelemetryProtocol.ConfigurationJson(config)
                     + ",\"history_omitted\":" + record.history_omitted + ",\"batches\":[" + string.Join(",", batches) + "]}";
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if (PlaytestLab_Download(json) == 0) { LastError = "Download unavailable. Check browser settings."; return false; }
+#else
                 using (var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write), new UTF8Encoding(false))) file.Write(json);
+#endif
                 if (!blocked) LastError = null;
                 return true;
             }
@@ -380,7 +411,7 @@ namespace PlaytestLab
                         }
                         else
                         {
-                            CloseJournal();
+                            if (!SessionOnly) CloseJournal();
                             string reason = errorCode == "collection_closed" ? "The round is closed."
                                 : errorCode == "run_expired" ? "This run expired." : "The server stopped accepting uploads (HTTP 410).";
                             LastError = reason + " Uploads stopped. You can still export or request deletion.";

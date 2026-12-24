@@ -544,7 +544,15 @@ class PlatformSettingsTests(SimpleTestCase):
         nginx = (REPO_ROOT / "deploy/nginx.conf").read_text()
         map_body = nginx.split("map $uri $playtest_loggable {", 1)[1].split("}", 1)[0]
         patterns = re.findall(r"~(\S+)\s+0;", map_body)
-        for prefix in ("/playtests", "/api/playtests", "/admin/playtests", "/healthz", "/readyz"):
+        for prefix in (
+            "/playtests",
+            "/api/playtests",
+            "/admin/playtests",
+            "/healthz",
+            "/readyz",
+            "/jugar",
+            "/accounts/signup",
+        ):
             for suffix in ("", "/"):
                 self.assertTrue(any(re.search(p, prefix + suffix) for p in patterns))
             self.assertFalse(any(re.search(p, prefix + "-public") for p in patterns))

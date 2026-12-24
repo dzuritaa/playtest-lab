@@ -2,8 +2,9 @@
 
 Lock order (see docs/ingestion.md): project row FOR SHARE, round row FOR SHARE,
 run row FOR UPDATE, then the project budget row by one conditional UPDATE as the
-last statement. Maintenance (purge, rebuild, reconcile, import) takes the project
-row FOR UPDATE first, so it never overlaps a batch of the same project.
+last write. A new participant in a capped round is counted under that lock.
+Maintenance (purge, rebuild, reconcile, import) takes the project row FOR
+UPDATE first, so it never overlaps a batch of the same project.
 """
 
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from .adapters import descriptor
 from .adapters.state import StateMismatch
+from .cloud.policy import participant_limit
 from .collection import collection_error
 from .comments import redact
 from .contract import InvalidJSON, compact, depth, validate_bytes
@@ -185,11 +187,11 @@ def replayed(prior, now, batch_hash):
 
 
 def create_run(project, round_, batch, now):
-    """Insert the run, or return None when a concurrent batch committed it first."""
-    tester, _ = PlaytestTester.objects.get_or_create(round=round_, client_id=batch["tester_id"])
+    """Return the inserted run (None on a race) and whether this is a new tester."""
+    tester, new_tester = PlaytestTester.objects.get_or_create(round=round_, client_id=batch["tester_id"])
     try:
         with transaction.atomic():
-            return PlaytestRun.objects.create(
+            run = PlaytestRun.objects.create(
                 project=project,
                 round=round_,
                 tester=tester,
@@ -199,7 +201,8 @@ def create_run(project, round_, batch, now):
                 expires_at=six_months_after(now),
             )
     except IntegrityError:
-        return None
+        return None, False
+    return run, new_tester
 
 
 def stored_matches(run, events):
@@ -230,7 +233,7 @@ def charge_budget(project, events, byte_count, today, configured):
 
     PostgreSQL re-evaluates the WHERE clause on the latest row version after waiting
     for a concurrent writer, so the check and the increment are atomic. The row lock
-    is held only from this statement to commit, which follows immediately.
+    is held until commit, including any check for a newly admitted participant.
     """
     if (
         events > configured["max_project_events_per_day"]
@@ -387,9 +390,9 @@ def receive_batch(batch, *, origin=None) -> Accepted:
         prior = prior_receipt(project, batch["batch_id"])
         if prior:
             return replayed(prior, now, batch_hash)
-        created = False
+        created = new_tester = False
         if run is None:
-            run = create_run(project, round_, batch, now)
+            run, new_tester = create_run(project, round_, batch, now)
             created = run is not None
             if run is None:
                 run = locked_run(project, batch["run_id"])
@@ -460,6 +463,11 @@ def receive_batch(batch, *, origin=None) -> Accepted:
             # The same batch_id was committed concurrently for another run: different content.
             raise IngestionError("content_conflict", 409) from None
         PlaytestRun.objects.filter(pk=run.pk).update(last_received_at=now)
+        cap = participant_limit(round_) if new_tester else None
         if not charge_budget(project, len(fresh), byte_count, now.date(), configured):
+            raise IngestionError("quota_exceeded", 429, 86400)
+        # The budget UPDATE serializes commits. Under READ COMMITTED this next
+        # statement sees the previous holder's tester as well as our own.
+        if cap is not None and round_.testers.count() > cap:
             raise IngestionError("quota_exceeded", 429, 86400)
     return Accepted(receipt, True, byte_count - configured["receipt_metadata_bytes"])

@@ -1,7 +1,25 @@
-{% load i18n %}<div id="lab-checklist"{% if not latest %} hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#lab-checklist" hx-select-oob="#lab-label-status,#lab-label-card" hx-swap="outerHTML"{% endif %}>
+{% load i18n %}<div id="lab-checklist"{% if not latest and not closed %} hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#lab-checklist" hx-select-oob="#lab-label-status,#lab-label-card" hx-swap="outerHTML"{% endif %}>
 <p class="lab-muted">{% if ready %}{% translate "All set. Uploads from this configuration are accepted." %}{% elif accepting %}{% translate "Ready to receive uploads. Waiting for the first run." %}{% else %}{% translate "Not ready yet. Fix the first item marked To do." %}{% endif %}</p>
 <ol class="lab-checklist" aria-labelledby="lab-checklist-heading">
 {% for check in checks %}<li class="lab-check {% if check.ok %}lab-check--ok{% else %}lab-check--todo{% endif %}"><strong>{% if check.ok %}{% translate "Done" %}{% else %}{% translate "To do" %}{% endif %}</strong> · {{ check.label }}{% if not check.ok and check.hint %}<p{% if check.alert and not polled %} role="alert"{% endif %}>{{ check.hint }}</p>{% endif %}</li>
 {% endfor %}</ol>
-{% if latest %}<p><a href="{% url 'playtests:run' lab.pk round.pk latest.pk %}">{% translate "Open reference run" %}</a></p>{% endif %}
+{% if participant_limit %}
+<p class="lab-muted">{% blocktranslate with used=round.testers.count %}Participants sharing data · {{ used }} of {{ participant_limit }}{% endblocktranslate %}</p>
+{% endif %}
+{% if can_open or can_configure and round.opened_at and not round.collection_paused %}
+<form method="post" action="{{ request.path }}">
+  {% csrf_token %}
+  {% if can_open %}
+    {% if confirm_privacy %}
+      <label><input type="checkbox" id="lab-confirm-{{ round_label_sha256 }}" hx-preserve name="confirmed_label" value="{{ round_label_sha256 }}" required />
+        {% translate "I reviewed the data label and deletion contact. Players can decline sharing, play without sharing, and stop sharing at any time." %}
+      </label>
+    {% endif %}
+    <button type="submit" id="lab-open" name="action" value="open" class="btn btn--primary">{% translate "Open round and enable uploads" %}</button>
+  {% else %}
+    <button type="submit" id="lab-pause" name="action" value="pause" class="btn btn--secondary">{% translate "Pause uploads" %}</button>
+  {% endif %}
+</form>
+{% endif %}
+{% if latest %}<p><a class="btn btn--primary" href="{% url 'playtests:run' lab.pk round.pk latest.pk %}">{% translate "Open reference run" %}</a></p>{% endif %}
 </div>

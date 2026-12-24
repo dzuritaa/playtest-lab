@@ -29,7 +29,8 @@ How `POST /api/playtests/v1/batches/` turns one batch into stored events, a rece
    8. Comment redaction, comment conflict and comment quota.
    9. Early budget check from the budget row as read (no lock): obvious overflows return `429` before any write.
    10. Write events, comment, summary, stream state and receipt.
-   11. Charge the budget with one conditional `UPDATE` (last statement). If it matches no row, the quota was reached concurrently: `429` and the whole transaction rolls back.
+   11. Charge the budget with one conditional `UPDATE` (last write). If the quota was reached concurrently, the update matches no row. The batch rolls back with `429`.
+   12. For a new tester in a [capped round](cloud.md), count retained tester IDs under the budget lock. PostgreSQL `READ COMMITTED` sees the previous holder’s committed tester plus this transaction’s own tester. An excess rolls back the entire batch and charge with `429 quota_exceeded`.
 
 ## Lock order
 
@@ -40,12 +41,12 @@ Every code path takes row locks in this order and never in reverse:
 | 1 | `PlaytestProject` | `FOR SHARE` | `FOR UPDATE` (with `lock_timeout` 1 s on PostgreSQL, except import) |
 | 2 | `PlaytestRound` | `FOR SHARE` | not locked |
 | 3 | `PlaytestRun` | `FOR UPDATE` | `FOR UPDATE` (purge, via `select_for_update`); rebuild and import write under the project lock |
-| 4 | `PlaytestBudget` | conditional `UPDATE`, last statement before commit | read and written under the exclusive project lock |
+| 4 | `PlaytestBudget` | conditional `UPDATE`, then participant count when needed | read and written under the exclusive project lock |
 
 Consequences:
 
 - **Batches of different runs of one project run in parallel.** Share locks on the project and round rows do not conflict with each other. Batches of the same run serialize on the run row, which also makes simultaneous retries of one batch return one `201` and one `200`.
-- **The budget row is the only project-wide serialization point**, and only between the conditional `UPDATE` and commit, which follows immediately. Project creation normally inserts it ahead of batches; only legacy missing-budget rows need a fallback insert after admission. The global rate-window row and hourly traffic counter are additional short instance-wide serialization points; size raised policies to measured database capacity.
+- **The budget row is the only project-wide serialization point**, and only between the conditional `UPDATE` and commit. Only the participant count for a new tester in a capped round runs in that interval. Project creation normally inserts it ahead of batches; only legacy missing-budget rows need a fallback insert after admission. The global rate-window row and hourly traffic counter are additional short instance-wide serialization points; size raised policies to measured database capacity.
 - **Maintenance never overlaps a batch of the same project.** `purge_playtests` (`retention._purge_group`), `reconcile_playtest_budget` (`retention.reconcile`), `import_playtest_config --include-runs` take the project row `FOR UPDATE`. That waits for in-flight batches and blocks new ones, so their read-modify-write of the budget, orphan tester deletion and summary rewrite cannot race ingestion. Under sustained traffic on one project, purge and reconcile can hit their 1 s `lock_timeout`; purge reports `purge_batch_failed`; rebuild reports failures per run and continues to the next candidate. Permanently failed runs are excluded from scheduled passes until an explicit retry. Rebuild replays outside the project lock and compares the run after taking the lock before writing.
 - **Round lifecycle and project edits wait for in-flight batches.** `PlaytestRound.open()`, `close()` and `revoke()` lock the round row `FOR UPDATE`; saving a project (enable, disable, archive) updates its row. Both conflict with the share locks, so a batch admitted before a close commits first, and any batch after it sees the new state.
 - **SQLite** has no row locks: `FOR SHARE` is skipped and `select_for_update()` is a no-op, and SQLite serializes writers. Concurrency guarantees are verified on PostgreSQL only (`test_ingestion.ReceiverConcurrencyTests`, `test_ingestion_concurrency`, `test_retention_concurrency`, `test_summary_concurrency`).

@@ -178,13 +178,9 @@ def load_adapters(sources):
     return adapters
 
 
-# Keep Django importable so manage.py check can report playtests.E011 instead of
-# an import traceback. WSGI calls validate_startup_config before serving requests.
+# The offline verifier starts with standard telemetry, even when Django is installed.
+# PlaytestsConfig.ready() and offline tools explicitly add their trusted registries.
 ADAPTERS = load_adapters([])
-try:
-    ADAPTERS.update(load_adapters(configured_registries()))
-except Exception:  # The system check reports broken trusted registry modules as E011.
-    pass
 
 
 def configure_registries(sources):

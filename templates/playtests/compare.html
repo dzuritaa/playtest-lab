@@ -1,0 +1,31 @@
+{% extends "playtests/base.html" %}{% load i18n %}
+{% block lab_content %}
+<p><a href="{% url 'playtests:review_round' lab.pk round.pk %}">{{ lab.project.title }} · {{ round.label }}</a></p>
+<h1>{% translate "Compare builds" %}</h1>
+<p>{% translate "Each column covers its whole round, without report filters. Synthetic and human rounds stay separate." %}</p>
+{% if has_choices %}
+<form class="lab-filters" method="get"><div class="lab-filter-field">{{ form.other.as_field_group }}</div><button class="btn btn--primary">{% translate "Compare" %}</button></form>
+{% else %}<p class="lab-callout">{% translate "Create a round of the same type on another build to compare results." %}</p>{% endif %}
+{% if other %}
+<p class="lab-callout">{% if not same_definition %}{% translate "The definitions changed. Only matching checkpoint names are shown." %} {% endif %}{% translate "Check that both groups faced the same task and that checkpoint names mean the same thing. A missing event does not prove that a player left." %}</p>
+<div class="lab-table-wrap" role="region" tabindex="0" aria-label="{% translate 'Compare builds' %}">
+<table class="lab-table">
+<thead><tr><th scope="col">{% translate "Observation" %}</th>
+<th scope="col">{{ round.build.label }} · {{ round.label }}<br>{{ round.question }}</th>
+<th scope="col"><a href="{% url 'playtests:review_round' lab.pk other.pk %}">{{ other.build.label }} · {{ other.label }}</a><br>{{ other.question }}</th></tr></thead>
+<tbody>
+<tr><th scope="row">{% translate "Runs in sample" %}</th>{% for s in summaries %}<td>{{ s.runs }} / {{ s.total_runs }}</td>{% endfor %}</tr>
+<tr><th scope="row">{% translate "Tester IDs" %}</th>{% for s in summaries %}<td>{{ s.testers }}</td>{% endfor %}</tr>
+<tr><th scope="row">{% translate "Runs with current summaries" %}</th>{% for s in summaries %}<td>{{ s.observed_runs }}</td>{% endfor %}</tr>
+<tr><th scope="row">{% translate "Completed" %}</th>{% for s in summaries %}<td>{% if s.observed_runs %}{{ s.completed }} / {{ s.observed_runs }} ({% widthratio s.completed s.observed_runs 100 %}%){% else %}—{% endif %}</td>{% endfor %}</tr>
+<tr><th scope="row">{% translate "No confirmed ending" %}</th>{% for s in summaries %}<td>{{ s.unfinished }}</td>{% endfor %}</tr>
+<tr><th scope="row">{% translate "Runs with gaps" %}</th>{% for s in summaries %}<td>{{ s.runs_with_gaps }}</td>{% endfor %}</tr>
+{% for name, left, right in common %}
+<tr><th scope="row">{{ name }}</th>
+<td>{% if summaries.0.observed_runs %}{{ left }} / {{ summaries.0.observed_runs }} ({% widthratio left summaries.0.observed_runs 100 %}%){% else %}—{% endif %}</td>
+<td>{% if summaries.1.observed_runs %}{{ right }} / {{ summaries.1.observed_runs }} ({% widthratio right summaries.1.observed_runs 100 %}%){% else %}—{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p>{% translate "Rates use runs with current summaries. Large samples include only the most recent runs. Tester IDs cannot be matched across rounds." %}</p>
+{% endif %}
+{% endblock %}

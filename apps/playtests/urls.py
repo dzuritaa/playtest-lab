@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import review, setup_views, views
+from . import comparison, distribution, editor, review, setup_views, views
 
 app_name = "playtests"
 urlpatterns = [
@@ -18,6 +18,13 @@ urlpatterns = [
         setup_views.client_config,
         name="client_config",
     ),
+    path(
+        "setup/projects/<uuid:project_id>/rounds/<uuid:round_id>/distribution/",
+        distribution.manage,
+        name="distribution",
+    ),
+    path("setup/projects/<uuid:project_id>/editor/", editor.pair, name="pair"),
+    path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/compare/", comparison.compare, name="compare"),
     path("operations/", review.operations, name="operations"),
     path("review/projects/<uuid:project_id>/", review.project, name="review_project"),
     path("review/projects/<uuid:project_id>/rounds/<uuid:round_id>/", review.round_detail, name="review_round"),

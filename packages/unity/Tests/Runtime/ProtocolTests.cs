@@ -21,6 +21,83 @@ namespace PlaytestLab.Tests
                     new EventDefinition { name = "jump", fields = new[] { new PropertyDefinition { name = "height", type = "number", min = 0, max = 10 } } } } } };
         }
 
+        [TestCase("https://user:secret@example.org")]
+        [TestCase("http://example.org")]
+        [TestCase("https://example.org/?token=secret")]
+        [TestCase("https://example.org/#secret")]
+        [TestCase("https://example.org/secret")]
+        [TestCase("https://example.org/secret/..")]
+        public void RejectsInsecureOrCredentialBearingOrigins(string origin)
+        {
+            var error = Assert.Throws<ArgumentException>(() => TelemetryProtocol.ServerOrigin(origin));
+            Assert.That(error.Message, Does.Not.Contain("secret"));
+        }
+
+        [Test] public void CheckpointObjectRequiresAnActiveSharedRun()
+        {
+            var game = new GameObject("Playtest controls");
+            var target = new GameObject("Gate");
+            try
+            {
+                var panel = game.AddComponent<PlaytestConsent>();
+                var client = panel.GetComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(Configuration())), Is.True);
+                var point = target.AddComponent<PlaytestCheckpoint>();
+                point.client = client;
+                point.checkpoint = "intro";
+                point.Reach();
+                Assert.That(client.HasConsent, Is.False);
+                Assert.That(client.PendingEvents, Is.Zero);
+                Assert.That(client.SetConsent(true) && client.BeginRun(), Is.True);
+                point.Reach();
+                target.SetActive(false);
+                point.onEnable = true;
+                target.SetActive(true);
+                Assert.That(client.PendingEvents, Is.EqualTo(3));
+                Assert.That(client.SetConsent(false), Is.True);
+                point.Reach();
+                Assert.That(client.PendingEvents, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(target);
+                UnityEngine.Object.DestroyImmediate(game);
+            }
+        }
+
+        [Test] public void InspectorActionsRequireOptInAndStopAfterClearing()
+        {
+            var game = new GameObject("Playtest buttons");
+            try
+            {
+                var actions = game.AddComponent<PlaytestActions>();
+                var client = game.GetComponent<PlaytestClient>();
+                Assert.That(client.Configure(TelemetryProtocol.ConfigurationJson(Configuration())), Is.True);
+                string feedback = null;
+                actions.message.AddListener(value => feedback = value);
+                actions.StartNextRun();
+                actions.Checkpoint("intro");
+                actions.CompleteRun();
+                Assert.That(client.HasConsent, Is.False);
+                Assert.That(client.PendingEvents, Is.Zero);
+                actions.ShareAndStart();
+                actions.Checkpoint("unknown");
+                Assert.That(feedback, Does.Contain("not declared"));
+                actions.Checkpoint("intro");
+                actions.CompleteRun();
+                Assert.That(client.PendingEvents, Is.EqualTo(3));
+                actions.ShowDeletionId();
+                Assert.That(feedback, Is.EqualTo(client.GetDeletionId()));
+                actions.HideMessage();
+                Assert.That(feedback, Is.Empty);
+                actions.StopSharingAndClear();
+                actions.StartNextRun();
+                Assert.That(client.HasConsent, Is.False);
+                Assert.That(client.GetDeletionId(), Is.Null);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(game); }
+        }
+
         [Test] public void PropertiesRespectTheExactDefinitionAndBounds()
         {
             var config = Configuration();
@@ -69,7 +146,9 @@ namespace PlaytestLab.Tests
             var config = Configuration();
             config.definition.events[0].fields = new[] { new PropertyDefinition { name = "won", type = "boolean" },
                 new PropertyDefinition { name = "level", type = "enum", choices = new[] { "one", "two" } } };
+            config.server_url = "https://example.org:443/";
             string json = TelemetryProtocol.ConfigurationJson(config);
+            Assert.That(TelemetryProtocol.ParseConfiguration(json).server_url, Is.EqualTo(config.server_url));
             Assert.That(json, Does.Not.Contain("\"min\""));
             Assert.That(TelemetryProtocol.ParseConfiguration(json).definition.events[0].fields[1].choices.Length, Is.EqualTo(2));
             config.server_url = "https://user:password@example.invalid";

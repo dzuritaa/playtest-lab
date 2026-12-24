@@ -11,9 +11,11 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.registry.models import Project, Studio
+from playtest_lab.definitions import DEFAULT_DEFINITION
 from playtest_lab.label import build_label, label_configuration, label_sha256
 from playtest_lab.manifest import ManifestError, validate_manifest
 
+from .collection import retention_blocked
 from .models import PlaytestBuild, PlaytestProject, PlaytestRound
 from .policy import limits
 
@@ -41,11 +43,45 @@ def create_round(build, *, is_test=True, comments_enabled=False, **values):
 
 
 @transaction.atomic
-def set_collection(round_, action):
+def create_tutorial_round(project):
+    """Match the bundled Unity tutorial without accepting overrides from the form."""
+    build = create_build(project, DEFAULT_DEFINITION, label=_("Unity tutorial"), source_revision="unity-tutorial")
+    return create_round(
+        build,
+        label=_("Connection test"),
+        question=_("Did the game send all three checkpoints and the end of the run?"),
+        closes_at=timezone.now() + timedelta(days=7),
+    )
+
+
+def confirm_human_collection(round_, confirmed_label):
+    if not settings.PLAYTESTS_COLLECTION_ENABLED or not settings.MAINTENANCE_MAX_AGE_MINUTES or retention_blocked():
+        raise ValidationError(_("Collection and current retention maintenance are required for human playtests."))
+    if not round_.build.project.is_enabled or round_.build.project.is_archived:
+        raise ValidationError(_("Enable the project before opening the round."))
+    if round_.browser_origin and round_.browser_origin not in settings.PLAYTESTS_ALLOWED_ORIGINS:
+        raise ValidationError(_("Ask the operator to allow this Web build origin before opening the round."))
+    if not round_.closes_at:
+        raise ValidationError(_("Set a scheduled close before opening the round."))
+    label = round_label(round_)
+    if (
+        not confirmed_label
+        or confirmed_label != label_sha256(label)
+        or label["operator"]["name"] != settings.PLAYTESTS_OPERATOR_NAME
+        or label["operator"]["contact"] != settings.PLAYTESTS_OPERATOR_CONTACT
+        or label["destination"]["server_url"] != settings.PUBLIC_BASE_URL
+    ):
+        raise ValidationError(_("Review the current data label, consent and deletion contact before enabling uploads."))
+
+
+@transaction.atomic
+def set_collection(round_, action, *, confirmed_label=None):
     locked = PlaytestRound.objects.select_for_update().select_related("build__project").get(pk=round_.pk)
     if action == "open":
         if locked.collection_revoked_at is not None or locked.status == "closed":
             raise ValidationError(_("This round is closed or revoked. Create another round to enable uploads."))
+        if not locked.is_test and confirmed_label is not None:
+            confirm_human_collection(locked, confirmed_label)
         if not locked.opened_at:
             locked.open()
         locked.collection_paused = False

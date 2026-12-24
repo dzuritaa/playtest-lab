@@ -24,14 +24,19 @@ namespace PlaytestLab.Samples
             if (client.ConfigurationWarning != null) GUILayout.Label(client.ConfigurationWarning, wrapped);
             if (!decided)
             {
+#if UNITY_EDITOR
+                if (client.LabelUrl == null && GUILayout.Button("Choose Playtest Lab JSON"))
+                    ChooseConfiguration();
+#endif
                 GUILayout.Label("Optional telemetry: this example records tutorial checkpoints and an explicit ending, with random IDs for this round. No player name, account, email or device ID is requested. You can play without sharing, stop collection and clear local records, or export your record.", wrapped);
                 if (!string.IsNullOrEmpty(client.LabelSha256))
                 {
                     string hash = client.LabelSha256;
                     GUILayout.Label("Data label " + hash.Substring(0, 4) + " " + hash.Substring(4, 4) + " " + hash.Substring(8, 4) + " " + hash.Substring(12, 4) + " · " + client.LabelUrl, wrapped);
                 }
+                if (PlaytestClient.SessionOnly) GUILayout.Label("WebGL keeps data only in this session. Export or save your deletion ID before leaving or reloading. Pending uploads will be lost.", wrapped);
                 GUILayout.Label("Playing without sharing clears this round's local records. Save your export or deletion ID first.", wrapped);
-                if (GUILayout.Button("Share this playtest")) Share();
+                if (client.LabelUrl != null && GUILayout.Button("Share this playtest")) Share();
                 if (GUILayout.Button("Play without sharing")) { ClearRecords(); StartTutorial(); }
             }
             else if (!finished)
@@ -53,7 +58,7 @@ namespace PlaytestLab.Samples
                 GUILayout.Label("Tutorial complete.");
                 if (GUILayout.Button("Play again")) StartTutorial();
             }
-            if (decided && !client.HasConsent && GUILayout.Button("Share the next playthrough")) Share();
+            if (decided && client.LabelUrl != null && !client.HasConsent && GUILayout.Button("Share the next playthrough")) Share();
             GUILayout.Label(client.HasConsent ? "Sharing enabled. Pending observations: " + client.PendingEvents : "Sharing off.");
             LocalControls();
             if (!string.IsNullOrEmpty(client.LastError)) GUILayout.Label(client.LastError, wrapped);
@@ -62,14 +67,51 @@ namespace PlaytestLab.Samples
             GUILayout.EndArea();
         }
 
+#if UNITY_EDITOR
+        private void ChooseConfiguration()
+        {
+            string path = UnityEditor.EditorUtility.OpenFilePanel("Choose Playtest Lab JSON", "", "json");
+            if (string.IsNullOrEmpty(path)) return;
+            LoadConfiguration(path);
+            GUIUtility.ExitGUI();
+        }
+
+        private void LoadConfiguration(string path)
+        {
+            try
+            {
+                if (new FileInfo(path).Length > 65536) message = "Configuration too large.";
+                else
+                {
+                    string json = File.ReadAllText(path);
+                    var settings = JsonUtility.FromJson<TelemetryConfiguration>(json);
+                    var points = settings?.definition?.checkpoints;
+                    if (settings == null || !settings.is_test || settings.label_status != "final"
+                        || points == null || points.Length != 3 || points[0] != "intro"
+                        || points[1] != "movement" || points[2] != "finish")
+                        message = "Choose the final JSON from Prepare Unity test. Open the test round before downloading.";
+                    else
+                    {
+                        message = null;
+                        client.Configure(json);
+                    }
+                }
+            }
+            catch (ArgumentException)
+            {
+                message = "Choose a valid Playtest Lab configuration file.";
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                message = "Cannot read this file. Choose the JSON downloaded from the connection page.";
+            }
+        }
+#endif
+
         private void LocalControls()
         {
             GUILayout.Label("Export up to seven days of history or view your deletion ID without sharing. Clearing removes this round's queue, history and ID from this device. Saved exports and earlier uploads remain.", wrapped);
-            if (GUILayout.Button("Export my local record"))
-            {
-                string path = Path.Combine(Application.persistentDataPath, "playtest-export-" + Guid.NewGuid().ToString("N") + ".json");
-                message = client.ExportLocal(path) ? "Export saved to " + path : null;
-            }
+            if (GUILayout.Button("Export my local record")) message = client.ExportRecord();
             if (deletionLabel != client.LabelUrl) deletionId = null;
             if (deletionId == null || !showId)
             {

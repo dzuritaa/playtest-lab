@@ -5,8 +5,10 @@ import logging
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
@@ -14,14 +16,31 @@ from django.views.decorators.http import require_http_methods, require_safe
 from playtest_lab.definitions import DEFAULT_DEFINITION
 from playtest_lab.label import canonical_bytes, label_sha256, short_hash
 
+from .cloud.policy import available, cloud_project, create_owned_game, owned_studio, participant_limit
 from .collection import retention_blocked
-from .configuration import client_configuration, create_build, create_game, create_round, round_label, set_collection
+from .configuration import (
+    client_configuration,
+    create_build,
+    create_game,
+    create_round,
+    create_tutorial_round,
+    round_label,
+    set_collection,
+)
+from .goals import GOALS
 from .models import PlaytestRound, PlaytestRun
 from .permissions import can_configure, is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
 from .review import draw
-from .setup_forms import EventFieldFormSet, GameForm, StandardBuildForm, StandardRoundForm, definition_from_forms
+from .setup_forms import (
+    EventFieldFormSet,
+    GameForm,
+    GameTitleForm,
+    StandardBuildForm,
+    StandardRoundForm,
+    definition_from_forms,
+)
 from .views import private_json
 
 logger = logging.getLogger(__name__)
@@ -34,20 +53,34 @@ def denied():
 @private
 @require_http_methods(["GET", "POST"])
 def new_game(request):
-    if not is_operator(request.user):
+    operator = is_operator(request.user)
+    account = None if operator else owned_studio(request)
+    if not operator and account is None:
         return denied()
-    form = GameForm(request.POST if request.method == "POST" else None)
+    form = (GameForm if operator else GameTitleForm)(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        lab = create_game(
-            form.cleaned_data["title"],
-            studio=form.cleaned_data.get("studio"),
-            studio_name=form.cleaned_data["studio_name"],
-        )
-        return redirect("playtests:new_build", project_id=lab.pk)
+        try:
+            with transaction.atomic():
+                if account:
+                    lab = create_owned_game(request.user, form.cleaned_data["title"])
+                else:
+                    lab = create_game(**form.cleaned_data)
+                if "tutorial" in request.POST:
+                    round_ = create_tutorial_round(lab)
+                    return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("playtests:new_build", project_id=lab.pk)
     return draw(
         request,
         "playtests/setup/form.html",
-        {"form": form, "heading": _("Create a game"), "submit": _("Create game and configure build")},
+        {
+            "form": form,
+            "heading": _("Create a game"),
+            "submit": _("Create game and configure build"),
+            "offer_tutorial": True,
+        },
     )
 
 
@@ -58,7 +91,14 @@ def new_build(request, project_id):
     if not can_configure(request.user, lab):
         return denied()
     previous = lab.builds.filter(adapter="standard-1").order_by("-created_at").first()
+    if request.method == "POST" and "tutorial" in request.POST and not previous:
+        round_ = create_tutorial_round(lab)
+        return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
+    goal = request.GET.get("goal", "")
+    preset = GOALS.get(goal)
     definition = previous.telemetry_definition if previous else DEFAULT_DEFINITION
+    if preset:
+        definition = {"checkpoints": preset["points"], "events": []}
     initial = []
     for event in definition["events"]:
         for field in event["fields"] or [{"name": "", "type": "boolean"}]:
@@ -93,8 +133,22 @@ def new_build(request, project_id):
             except (ValueError, ValidationError) as exc:
                 form.add_error(None, _("Check event definitions: %(error)s") % {"error": str(exc)})
             else:
-                return redirect("playtests:new_round", project_id=lab.pk, build_id=build.pk)
-    return draw(request, "playtests/setup/build.html", {"form": form, "fields": fields, "lab": lab})
+                return redirect(
+                    reverse("playtests:new_round", args=[lab.pk, build.pk], query={"goal": goal} if preset else None)
+                )
+    return draw(
+        request,
+        "playtests/setup/build.html",
+        {
+            "form": form,
+            "fields": fields,
+            "lab": lab,
+            "offer_tutorial": not previous,
+            "goals": GOALS,
+            "goal": goal,
+            "preset": preset,
+        },
+    )
 
 
 @private
@@ -104,7 +158,22 @@ def new_round(request, project_id, build_id):
     if not can_configure(request.user, lab):
         return denied()
     build = get_object_or_404(lab.builds, pk=build_id, adapter="standard-1")
-    form = StandardRoundForm(request.POST if request.method == "POST" else None)
+    preset = GOALS.get(request.GET.get("goal", ""))
+    initial = {}
+    if preset:
+        initial = {"question": preset["question"], "label": build.label}
+    if request.GET.get("players") == "1" and not settings.PLAYTESTS_LOCAL_ONLY:
+        initial["human_playtest"] = True
+        previous = build.rounds.filter(is_test=True).first()
+        if previous:
+            initial.update(question=previous.question, label=_("Player test"))
+    form = StandardRoundForm(
+        request.POST if request.method == "POST" else None,
+        initial=initial,
+        max_participants=settings.PLAYTESTS_CLOUD_MAX_PARTICIPANTS if cloud_project(lab) else None,
+    )
+    if settings.PLAYTESTS_LOCAL_ONLY:
+        del form.fields["human_playtest"]
     if request.method == "POST" and form.is_valid():
         try:
             round_ = create_round(
@@ -113,8 +182,9 @@ def new_round(request, project_id, build_id):
                 question=form.cleaned_data["question"],
                 closes_at=timezone.now() + timedelta(days=form.cleaned_data["days"]),
                 browser_origin=form.cleaned_data["browser_origin"],
-                is_test=not form.cleaned_data["human_playtest"],
+                is_test=not form.cleaned_data.get("human_playtest"),
                 comments_enabled=form.cleaned_data["comments_enabled"],
+                participant_limit=form.cleaned_data.get("participant_limit"),
             )
         except ValidationError as exc:
             form.add_error(None, exc)
@@ -127,7 +197,7 @@ def new_round(request, project_id, build_id):
     )
 
 
-def connection_checks(round_, *, latest, operator, can_open):
+def connection_checks(round_, *, latest, operator, can_open, closed, tutorial):
     """Ordered first-run checklist; the same conditions as ingestion admission, with one next step each."""
     lab = round_.build.project
     server_on = settings.PLAYTESTS_COLLECTION_ENABLED
@@ -147,12 +217,16 @@ def connection_checks(round_, *, latest, operator, can_open):
         )
     else:
         server_hint = ""
-    if round_.collection_revoked_at or round_.status == "closed":
+    if closed:
         round_ok, round_hint = False, _("This round is closed. Create another round to collect again.")
+    elif not round_.closes_at:
+        round_ok, round_hint = False, _("Set a scheduled close before downloading client configuration.")
     elif round_.opened_at and not round_.collection_paused:
         round_ok, round_hint = True, ""
     elif can_open:
         round_ok, round_hint = False, _("Select Open round and enable uploads below.")
+    elif round_.is_test:
+        round_ok, round_hint = False, _("Ask a maintainer or operator to open this test round.")
     else:
         round_ok, round_hint = False, _("An operator opens rounds for human playtesters. Ask them to open this one.")
     checks = [
@@ -178,9 +252,9 @@ def connection_checks(round_, *, latest, operator, can_open):
         {
             "label": _("First upload received"),
             "ok": latest is not None,
-            "hint": _(
-                "Start the Unity example, accept sharing and complete the tutorial. This list updates by itself."
-            ),
+            "hint": _("Start the Unity example, accept sharing and complete the tutorial. This list updates by itself.")
+            if tutorial
+            else _("Play the configured build and opt in to sharing. This list updates by itself."),
         }
     )
     return checks
@@ -192,15 +266,19 @@ def connect(request, project_id, round_id):
     lab = project_for(request.user, project_id)
     round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
     error = None
+    configurable = can_configure(request.user, lab)
+    operator = is_operator(request.user)
+    self_service = not round_.is_test and available(request) and cloud_project(lab)
     if request.method == "POST":
         action = request.POST.get("action")
-        if not can_configure(request.user, lab):
+        if not configurable:
             return denied()
-        if action == "open" and not round_.is_test and not is_operator(request.user):
-            # Real players see the operator on the frozen label: the operator opens human rounds.
+        if action == "open" and not round_.is_test and not (operator or self_service):
             return HttpResponseForbidden(_("An operator opens or resumes rounds for human playtesters."))
         try:
-            set_collection(round_, action)
+            set_collection(
+                round_, action, confirmed_label=request.POST.get("confirmed_label", "") if self_service else None
+            )
         except ValidationError as exc:
             error = exc
         else:
@@ -208,9 +286,20 @@ def connect(request, project_id, round_id):
             logger.info("playtest_collection_changed action=%s round=%s user=%s", action, round_.pk, request.user.pk)
             return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
     latest = PlaytestRun.objects.visible_to(request.user).filter(round=round_).order_by("-last_received_at").first()
-    operator = is_operator(request.user)
-    can_open = can_configure(request.user, lab) and (round_.is_test or operator)
-    checks = connection_checks(round_, latest=latest, operator=operator, can_open=can_open)
+    closed = bool(
+        round_.collection_revoked_at or round_.closed_at or (round_.closes_at and timezone.now() >= round_.closes_at)
+    )
+    can_open = (
+        configurable
+        and (round_.is_test or operator or self_service)
+        and not closed
+        and round_.closes_at is not None
+        and (not round_.opened_at or round_.collection_paused)
+    )
+    tutorial = round_.is_test and round_.build.telemetry_definition["checkpoints"] == DEFAULT_DEFINITION["checkpoints"]
+    checks = connection_checks(
+        round_, latest=latest, operator=operator, can_open=can_open, closed=closed, tutorial=tutorial
+    )
     return draw(
         request,
         "playtests/setup/connect.html",
@@ -220,8 +309,12 @@ def connect(request, project_id, round_id):
             "latest": latest,
             "round_label_sha256": round_.label_sha256
             or (label_sha256(round_label(round_)) if round_.closes_at else None),
-            "can_configure": can_configure(request.user, lab),
+            "can_configure": configurable,
+            "tutorial": tutorial,
             "can_open": can_open,
+            "confirm_privacy": self_service,
+            "participant_limit": participant_limit(round_),
+            "closed": closed,
             "checks": checks,
             "accepting": all(check["ok"] for check in checks[:-1]),
             "ready": all(check["ok"] for check in checks),

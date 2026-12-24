@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Create a studio" %} · Playtest Lab{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block body %}
+<section class="lab-login">
+  <h1>{% translate "Create a studio" %}</h1>
+  {% if throttled %}
+    <p role="alert">{% translate "Too many attempts. Wait a minute before requesting another code." %}</p>
+  {% else %}
+    {% if email %}
+      <p>{% blocktranslate %}Enter the code sent to {{ email }} in this browser within 10 minutes. You will configure your first build next.{% endblocktranslate %}</p>
+      <p>{% translate "Players can see the studio name and game title on the public data label." %}</p>
+    {% else %}
+      <p>{% translate "Verify your email to create your studio and configure your first game." %}</p>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">{% if email %}{% translate "Create studio and configure build" %}{% else %}{% translate "Send verification code" %}{% endif %}</button>
+    </form>
+  {% endif %}
+  {% if email or throttled %}<p><a href="{% url 'cloud:signup' %}">{% translate "Request a new code" %}</a></p>{% endif %}
+  <p><a href="{% url 'login' %}">{% translate "Sign in" %}</a></p>
+</section>
+{% endblock %}

@@ -10,8 +10,11 @@ from apps.registry.validators import prohibit_controls
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition
 
 
-class GameForm(forms.Form):
+class GameTitleForm(forms.Form):
     title = forms.CharField(max_length=160, validators=[prohibit_controls], label=_("Game title"))
+
+
+class GameForm(GameTitleForm):
     studio = forms.ModelChoiceField(Studio.objects.all(), required=False, label=_("Existing studio"))
     studio_name = forms.CharField(
         max_length=160, required=False, validators=[prohibit_controls], label=_("Or create a studio")
@@ -35,7 +38,12 @@ class GameForm(forms.Form):
 
 class StandardBuildForm(forms.Form):
     label = forms.CharField(max_length=120, label=_("Build label"))
-    source_revision = forms.CharField(max_length=128, label=_("Commit or export identifier"))
+    source_revision = forms.CharField(
+        required=False,
+        max_length=128,
+        label=_("Commit or export identifier"),
+        help_text=_("Optional. Leave blank to use the build label."),
+    )
     release_notes = forms.CharField(
         max_length=4000, required=False, widget=forms.Textarea(attrs={"rows": 3}), label=_("Build changes")
     )
@@ -49,6 +57,9 @@ class StandardBuildForm(forms.Form):
         ),
         initial="\n".join(DEFAULT_DEFINITION["checkpoints"]),
     )
+
+    def clean_source_revision(self):
+        return self.cleaned_data["source_revision"] or self.cleaned_data.get("label", "")
 
 
 class EventFieldForm(forms.Form):
@@ -123,3 +134,14 @@ class StandardRoundForm(forms.Form):
         label=_("Store free-text comments"),
         help_text=_("Comments may contain personal details. This setting freezes when the round opens."),
     )
+
+    def __init__(self, *args, max_participants=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if max_participants is not None:
+            self.fields["participant_limit"] = forms.IntegerField(
+                min_value=1,
+                max_value=max_participants,
+                initial=max_participants,
+                label=_("Participant limit"),
+                help_text=_("Each distinct tester ID sharing data counts once, even across multiple runs."),
+            )

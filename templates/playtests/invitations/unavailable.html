@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Invitation unavailable" %}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}">{% endblock %}
+{% block body %}
+<section class="container lab-shell">
+  <h1>{% translate "Invitation unavailable" %}</h1>
+  <p>{% translate "This link is inactive or the round has ended. Ask the organizer for a current invitation." %}</p>
+</section>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% load i18n %}
+{% if invitation.response_count %}
+<section class="lab-section" aria-labelledby="survey-heading">
+  <h2 id="survey-heading">{% translate "Post-game survey" %}</h2>
+  <p>{% blocktranslate count count=invitation.response_count %}{{ count }} response{% plural %}{{ count }} responses{% endblocktranslate %} · {% translate "All invitations for this round. Counts are independent of gameplay records and filters." %}</p>
+  <div class="lab-choice-grid">
+    {% for question, choices in invitation.results %}
+    <section class="lab-card">
+      <h3>{{ question }}</h3>
+      <ul class="lab-distribution">
+      {% for label, count in choices %}
+        <li>
+          <div><span>{{ label }}</span><strong>{{ count }}</strong></div>
+          <div class="lab-track" aria-hidden="true"><progress value="{{ count }}" max="{{ invitation.response_count }}" aria-label="{{ label }}"></progress></div>
+        </li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

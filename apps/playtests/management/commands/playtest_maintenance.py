@@ -5,11 +5,25 @@ import os
 import signal
 from threading import Event
 
+from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
-from django.db import close_old_connections
+from django.db import DatabaseError, close_old_connections
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.playtests import operations, retention, summaries
+
+
+def clear_expired_sessions():
+    # A cycle covers an hour of maximum signup traffic plus expired logins.
+    expired = Session.objects.filter(expire_date__lt=timezone.now())
+    for _batch in range(4):
+        keys = list(expired.order_by("expire_date").values_list("pk", flat=True)[:500])
+        # Recheck expiry when deleting in case a concurrent request renewed a session.
+        expired.filter(pk__in=keys).delete()
+        if len(keys) < 500:
+            break
 
 
 class Command(BaseCommand):
@@ -117,6 +131,12 @@ class Command(BaseCommand):
                 stop.wait(2)
         else:
             self.warning("playtest_summary_rebuild_incomplete")
+        if settings.PLAYTESTS_CLOUD_ENABLED and not stop.is_set():
+            try:
+                clear_expired_sessions()
+            except DatabaseError as exc:
+                failed = True
+                self.warning(f"playtest_session_cleanup_unavailable type={type(exc).__name__}")
         try:
             problems = operations.retention_problems()
             if problems:

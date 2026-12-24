@@ -1,0 +1,16 @@
+{% extends "playtests/base.html" %}{% load i18n %}
+{% block lab_content %}
+<p><a href="{% url 'invitations:manage' lab.pk round.pk %}">{{ lab.project.title }} · {{ round.label }}</a></p>
+<h1>{% translate "Host a desktop build" %}</h1>
+<p>{% translate "Upload a ZIP you have checked and are allowed to distribute. Anyone with the active invitation can download it. Files stay private until you choose the hosted build on the invitation." %}</p>
+<form class="lab-card lab-setup-form" method="post" enctype="multipart/form-data">
+{% csrf_token %}{{ form.non_field_errors }}
+{% if stored %}
+  <p>{% translate "This round has a ZIP. Revoke the link before removing it. Removal cannot be undone." %}</p>
+  <button class="btn btn--secondary" name="action" value="remove">{% translate "Delete this ZIP" %}</button>
+{% elif enabled %}
+  <div class="lab-field">{{ form.archive.as_field_group }}</div>
+  <button class="btn btn--primary">{% translate "Upload and return to invitation" %}</button>
+{% else %}<p>{% translate "Open the round and ask the operator to enable ZIP hosting for this game." %}</p>{% endif %}
+</form>
+{% endblock %}

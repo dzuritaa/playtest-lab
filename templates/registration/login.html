@@ -10,5 +10,6 @@
     {{ form.as_p }}
     <button type="submit">{% translate "Sign in" %}</button>
   </form>
+  {% if cloud_enabled %}<p><a href="{% url 'cloud:signup' %}">{% translate "Create a studio" %}</a></p>{% endif %}
 </section>
 {% endblock %}

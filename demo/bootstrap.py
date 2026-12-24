@@ -17,4 +17,4 @@ password = folder / "postgres-password"
 password.write_text(json.loads(credentials.read_text())["postgres"])
 password.chmod(0o600)
 os.chown(password, 10001, 10001)
-print("DEMO — synthetic data. Disposable credentials stored in the demo volume.")
+print("Local credentials stored in the Docker volume.")

@@ -2,8 +2,27 @@
 {% block lab_content %}
 <p><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a></p>
 <h1 id="setup-heading">{% translate "Configure a new build" %}</h1>
+{% if offer_tutorial %}
+<form method="post" class="lab-card lab-setup-form lab-guide">
+  {% csrf_token %}
+  {% include "playtests/setup/_tutorial.html" %}
+</form>
+<h2>{% translate "Custom build" %}</h2>
+{% endif %}
+<section class="lab-card lab-setup-form lab-guide">
+  <h2>{% translate "What do you want to learn?" %}</h2>
+  <p>{% translate "Choose a starting point before editing. This replaces the unsaved form below. Rename the checkpoints to match your game." %}</p>
+  <div class="lab-goals">
+    {% for key, item in goals.items %}
+      <a class="btn btn--secondary" href="?goal={{ key }}#definition"{% if key == goal %} aria-current="true"{% endif %}>{{ item.question }}</a>
+    {% endfor %}
+    <a class="btn btn--ghost" href="{{ request.path }}#definition">{% translate "Use my own metrics" %}</a>
+  </div>
+</section>
+<div id="definition" class="lab-setup-form">
+{% if preset %}<p class="lab-callout"><strong>{{ preset.question }}</strong><br>{{ preset.hint }}</p>{% endif %}
 <p>{% translate "Definitions are fixed when you save a build. Create another build to change them; existing playtests keep their definitions." %}</p>
-<form method="post" action="{{ request.path }}" aria-labelledby="setup-heading" class="lab-setup-form">
+<form method="post" action="{{ request.path }}{% if preset %}?goal={{ goal }}{% endif %}" aria-labelledby="setup-heading" class="lab-setup-form">
 {% csrf_token %}{{ form.non_field_errors }}
 <div class="lab-card">{% for field in form %}<div class="lab-field">{{ field.as_field_group }}</div>{% endfor %}</div>
 <details{% if fields.is_bound or fields.initial %} open{% endif %}>
@@ -15,4 +34,5 @@
 </details>
 <button type="submit" class="btn btn--primary">{% translate "Save build and create round" %}</button>
 </form>
+</div>
 {% endblock %}

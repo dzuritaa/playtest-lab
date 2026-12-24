@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{{ game.title }} · {% translate "Playtest invitation" %}{% endblock %}
+{% block description %}{% translate "Play the game and share optional feedback with the team." %}{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'css/playtests.css' %}">
+<link rel="stylesheet" href="{% static 'css/invitations.css' %}">
+{% endblock %}
+{% block body %}
+<article class="container lab-shell invitation">
+  <header class="lab-heading">
+    <div>
+      <p class="eyebrow">{{ game.studio }} · {% translate "Playtest invitation" %}</p>
+      <h1>{{ game.title }}</h1>
+      <p>{% blocktranslate count minutes=invitation.minutes %}About {{ minutes }} minute{% plural %}About {{ minutes }} minutes{% endblocktranslate %} · {% translate "Closes" %} {{ invitation.round.closes_at }} UTC</p>
+    </div>
+  </header>
+  {% if invitation.cover %}<img src="{% url 'invitations:cover' invitation.token %}" alt="">{% endif %}
+  <section class="lab-card">
+    <h2>{{ invitation.goal }}</h2>
+    <p>{{ invitation.instructions|linebreaksbr }}</p>
+    <p class="lab-callout">{% translate "You can play without sharing gameplay data. The game asks separately for permission." %}
+      <a href="{% url 'playtests:label' invitation.round_id %}" rel="noreferrer">{% translate "See what the game can collect and how to request deletion" %}</a>
+    </p>
+    {% if invitation.hosted %}
+      <a href="{% url 'invitations:download' invitation.token %}" class="btn btn--primary">{% translate "Download game (ZIP)" %}</a>
+      <p class="lab-muted">{% translate "Only run downloads from teams you trust." %}</p>
+    {% else %}
+      <a href="{{ invitation.external_url }}" target="_blank" rel="noopener noreferrer external" class="btn btn--primary">{% blocktranslate %}Play on {{ destination }} in a new tab{% endblocktranslate %}</a>
+    {% endif %}
+  </section>
+  <section class="lab-section" id="survey" aria-labelledby="survey-heading">
+    <h2 id="survey-heading">{% translate "After you play" %}</h2>
+    {% if submitted %}
+      <p role="status" class="lab-callout">{% translate "Thanks! Your answers were added to the round totals." %}</p>
+    {% elif full %}
+      <p>{% translate "This survey has reached its response limit." %}</p>
+    {% else %}
+      <p>{% translate "This two-question survey is optional. The team keeps only totals for each choice with the project. Answers are separate from gameplay and cannot be removed individually." %}</p>
+      <form method="post" action="#survey" class="lab-card">
+        {% csrf_token %}{{ form.non_field_errors }}
+        {% for field in form %}
+          {% if field.name == "consent" %}
+            <div class="invite-consent">{{ field.errors }}<label>{{ field }} {{ field.label }}</label></div>
+          {% else %}
+            <fieldset>
+              <legend>{{ field.label }}</legend>
+              {{ field.errors }}{{ field }}
+            </fieldset>
+          {% endif %}
+        {% endfor %}
+        <button class="btn btn--primary" type="submit">{% translate "Send answers" %}</button>
+        <p class="lab-muted">{% translate "After you submit, a cookie marks this survey as answered on this browser until the round closes." %}</p>
+      </form>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}

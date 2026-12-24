@@ -16,5 +16,7 @@ urlpatterns = [
     path("accounts/password_change/", auth_views.PasswordChangeView.as_view(), name="password_change"),
     path("accounts/password_change/done/", auth_views.PasswordChangeDoneView.as_view(), name="password_change_done"),
     path("api/playtests/v1/", include("apps.playtests.api_urls")),
+    path("", include("apps.playtests.cloud.urls")),
+    path("", include("apps.playtests.invitations.urls")),
     path("playtests/", include("apps.playtests.urls")),
 ]

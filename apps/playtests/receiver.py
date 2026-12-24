@@ -34,6 +34,22 @@ def finish(response, origin):
     return response
 
 
+def charge_batch(project_id, batch, configured):
+    project_count = consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
+    consume_rate(
+        "global",
+        configured["requests_global_per_minute"],
+        guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
+    )
+    cleanup_rate_windows()
+    consume_rate(
+        f"run:{project_id}:{batch['run_id']}",
+        configured["requests_per_run_per_minute"],
+        burst=True,
+        capacity=configured["requests_per_run_burst"],
+    )
+
+
 @csrf_exempt
 def batches(request):
     started = perf_counter()
@@ -104,19 +120,7 @@ def batches(request):
         check_budget(round_.build.project_id, configured, timezone.now(), batch=batch)
         project_id = round_.build.project_id
         admitted = True
-        project_count = consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
-        consume_rate(
-            "global",
-            configured["requests_global_per_minute"],
-            guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
-        )
-        cleanup_rate_windows()
-        consume_rate(
-            f"run:{project_id}:{batch['run_id']}",
-            configured["requests_per_run_per_minute"],
-            burst=True,
-            capacity=configured["requests_per_run_burst"],
-        )
+        charge_batch(project_id, batch, configured)
         accepted = receive_batch(batch, origin=origin)
         receipt, created = accepted.receipt, accepted.created
         accepted_events = receipt.accepted_events if created else 0

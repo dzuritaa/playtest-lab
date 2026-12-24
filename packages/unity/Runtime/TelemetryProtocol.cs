@@ -66,6 +66,19 @@ namespace PlaytestLab
                 throw new ArgumentException("Closing time needs an explicit time zone.");
             return DateTimeOffset.Parse(config.closes_at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         }
+        internal static string ServerOrigin(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
+                || uri.UserInfo != "" || uri.Query != "" || uri.Fragment != "" || uri.AbsolutePath != "/"
+                || !value.StartsWith(uri.Scheme + "://", StringComparison.OrdinalIgnoreCase)
+                || value.TrimEnd('/').IndexOf('/', uri.Scheme.Length + 3) >= 0
+                || value.IndexOfAny(new[] { '\\', '?', '#', '@' }) >= 0
+                || !(uri.Scheme == "https" || (uri.Scheme == "http"
+                    && (uri.Host == "localhost" || uri.Host == "127.0.0.1" || uri.Host == "[::1]"))))
+                throw new ArgumentException("Use HTTPS, or HTTP on localhost for development.");
+            return uri.GetLeftPart(UriPartial.Authority);
+        }
+
         internal static TelemetryConfiguration ParseConfiguration(string json)
         {
             if (json == null || Encoding.UTF8.GetByteCount(json) > 65536) throw new ArgumentException("Configuration too large.");
@@ -77,11 +90,7 @@ namespace PlaytestLab
                 throw new ArgumentException("Label hash must be 64 lowercase hexadecimal characters.");
             if (!string.IsNullOrEmpty(config.label_status) && config.label_status != "draft" && config.label_status != "final")
                 throw new ArgumentException("Invalid data label status.");
-            var uri = new Uri(config.server_url, UriKind.Absolute);
-            bool local = uri.Host == "localhost" || uri.Host == "127.0.0.1" || uri.Host == "[::1]";
-            if (uri.UserInfo != "" || uri.Query != "" || uri.Fragment != "" || uri.AbsolutePath != "/"
-                || !(uri.Scheme == "https" || (uri.Scheme == "http" && local)))
-                throw new ArgumentException("Use HTTPS, or HTTP on localhost for development.");
+            ServerOrigin(config.server_url); // Preserve the exact public URL for label verification.
             Closing(config);
             var definition = config.definition;
             if (definition == null || definition.version != 1 || definition.checkpoints == null || definition.events == null

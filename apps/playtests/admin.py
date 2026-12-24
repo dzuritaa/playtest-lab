@@ -95,7 +95,14 @@ class PlaytestRoundAdmin(OperatorAdmin):
         if obj:
             fields += ("build", "is_test")
             if obj.opened_at:
-                fields += ("closes_at", "question", "player_profile", "browser_origin", "comments_enabled")
+                fields += (
+                    "closes_at",
+                    "question",
+                    "player_profile",
+                    "browser_origin",
+                    "comments_enabled",
+                    "participant_limit",
+                )
         return fields
 
     def _transition(self, request, queryset, method):

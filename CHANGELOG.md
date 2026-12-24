@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+- Apply migration `0013_cloud_workspace` before using this checkout. New self-service studio signup and ZIP hosting are opt-in. See [Cloud setup](docs/cloud.md).
+- Prepare a build from a design question, invite players by revocable link and review separate survey totals. Compare two builds in the same project without mixing human and synthetic rounds.
+- Pair the Unity Editor with a temporary token, import settings into the scene, test synthetic uploads and add consent and checkpoint components. Unity WebGL and Godot 4 desktop support session-only collection.
+
+- Start an editable local workspace with Docker Compose and prepare the Unity tutorial from a game title. The test starts paused and uses the existing standard telemetry contract.
+- The Unity sample accepts a configuration file in Play mode. Playtest Actions connects existing UnityEvents to consent, checkpoints, completion and local record controls.
+- Local and demo stacks build their shared image once to avoid concurrent image export conflicts.
+
 ## [0.10.0-beta.3] - 2026-12-23
 
 Server `0.10.0b3` and Unity SDK `0.1.3`. Upgrading from beta 2 requires no database migration or summary rebuild. See the [upgrade and rollback notes](docs/versioning.md#upgrading-from-v0100-beta2-to-v0100-beta3).

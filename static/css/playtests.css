@@ -30,6 +30,7 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .lab-setup-form .errorlist { color: var(--danger-text); }
 .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-weight: 700; text-decoration: none; border: 1px solid var(--accent); color: var(--accent); background: var(--white); cursor: pointer; }
+.btn[hidden] { display: none; }
 .btn:disabled { color: var(--ink-60); border-color: var(--line); background: var(--surface-subtle); cursor: not-allowed; }
 .btn--primary { background: var(--action); border-color: var(--action); color: var(--white); }
 .btn--secondary { background: var(--white); border-color: var(--accent); color: var(--accent); }
@@ -148,3 +149,8 @@ section.lab-guide > h2 { margin-top: 0; }
 .lab-guide-status { font-size: 13px; font-weight: 700; color: var(--ink-60); }
 .lab-guide-status--current { color: var(--accent); }
 .lab-guide-status--done { color: var(--ink); }
+
+.lab-goals { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:18px 0; }
+.lab-goals [aria-current] { background:var(--accent); color:var(--white); }
+.lab-goals .btn { max-width:100%; box-sizing:border-box; }
+.lab-distribution .lab-track { margin-bottom:14px; }

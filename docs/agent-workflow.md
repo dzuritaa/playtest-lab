@@ -14,7 +14,7 @@ uv run python manage.py playtest_access create \
   --scope read_configure --days 30 --output /secure/development.token
 ```
 
-The JSON result contains the project ID, credential ID and expiry. The secret is written once into a new mode-0600 file, never stdout or the database. Transfer it privately to the developer. `--project <project-id>` issues another credential for an existing project. Scopes are `read`, `configure`, and `read_configure`; credentials expire and are restricted to exactly one project. `configure` can create standard builds/rounds, open or resume synthetic (`is_test: true`) `standard-1` rounds, pause any `standard-1` round of that project, and export public configuration. Opening or resuming human rounds (`is_test: false`) stays operator-only in the panel or `/admin/`, matching the web `maintainer` role. `read` can inspect round status and aggregate reports.
+The JSON result contains the project ID, credential ID and expiry. The secret is written once into a new mode-0600 file, never stdout or the database. Transfer it privately to the developer. `--project <project-id>` issues another credential for an existing project. Scopes are `read`, `configure`, and `read_configure`; credentials expire and are restricted to exactly one project. `configure` can create standard builds/rounds, open or resume synthetic (`is_test: true`) `standard-1` rounds, pause any `standard-1` round of that project, and export public configuration. Opening or resuming human rounds (`is_test: false`) requires the dashboard or operator admin. `read` can inspect round status and aggregate reports.
 
 Revoke a credential locally:
 
@@ -63,7 +63,7 @@ playtest report <round-id> --json
 playtest round pause <round-id> --json
 ```
 
-For a human round (`is_test: false`), `playtest round open` returns `403 operator_required`: because the public data label names the operator as the players' contact, an operator must open or resume the round in the panel or `/admin/` (after setting `PLAYTESTS_OPERATOR_CONTACT`). Re-export the **FINAL** settings to a new file after the operator opens it.
+For a human round (`is_test: false`), `playtest round open` returns `403 operator_required`: an operator opens managed rounds. On [Cloud projects](cloud.md), a maintainer can also open or resume the round after reviewing the label and confirming the player controls. Re-export the **FINAL** settings to a new file once open.
 
 These commands read `playtest.spec.json` by default; use `--manifest <path>` for another file. Export refuses to overwrite files. Import `configuration.json` into Unity and assign it to `PlaytestClient.Configuration`; instrument your own game following [the SDK guide](../packages/unity/README.md). Only player opt-in enables SDK capture. Opening a round never overrides the server-wide collection switch, a disabled project, retention readiness, or browser origin restrictions. `status` reports round-level acceptance (`collection_error` returns `retention_paused` when uploads are blocked by overdue or failed retention maintenance, and `origin_not_allowlisted` when the round's browser origin is not allowed) and received runs; `doctor` checks `/readyz/` first and, when a hardened proxy restricts `/readyz/` (`403`/`404`), falls back to the round's public `label.json` to verify reachability and round IDs without claiming readiness was verified. A closed/revoked round cannot be reopened; create another round.
 
@@ -80,3 +80,9 @@ With `--json`, successful command results go to stdout and errors to stderr. New
 Useful errors include `manifest_invalid`, `definition_invalid`, `round_window_invalid`, `build_conflict`, `round_conflict`, `authentication_required`, `scope_denied`, `operator_required`, `round_unavailable`, and `storage_unavailable`. The API authenticates only bearer tokens; browser cookies cannot authenticate its calls. A collection ID is public and cannot read or configure anything.
 
 See [Signal Garden](../examples/signal-garden/README.md) for the independent synthetic integration and external pilot acceptance checklist.
+
+## Connecting Unity without a CLI credential
+
+A maintainer can generate a 15-minute `editor` token in the panel. The server checks the issuer's active permissions on every request. **Disconnect Unity** or issuing a replacement invalidates the previous pairing for that user and project. Never put this token in a game, link, screenshot or tracked file.
+
+Under `/api/playtests/v1/projects/<project-id>/rounds/`, use the bearer token to list up to 100 recent open standard rounds with `GET`, read `GET <round-id>/config/`, or send `POST <round-id>/probe/` to an accepting synthetic round. The server generates a run with up to three declared checkpoints. Repeated probes use one synthetic tester slot per round. Browser-only rounds require playing the actual web build. Editor tokens cannot change collection, apply a manifest or read reports.

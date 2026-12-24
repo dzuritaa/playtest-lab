@@ -6,9 +6,12 @@ from pathlib import Path
 import sys
 from urllib.parse import urlsplit
 
-from django.core.exceptions import ImproperlyConfigured
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import validate_email
 import environ
 
+from apps.playtests.origins import valid_origin
 from playtest_lab.label import validate_contact
 from playtest_lab.text import CONTROL
 
@@ -349,6 +352,8 @@ if CONTROL.search(PUBLIC_BASE_URL):
     raise ImproperlyConfigured("PUBLIC_BASE_URL must not contain control or formatting characters.")
 
 # Playtest Lab collection defaults: disabled until explicitly configured.
+PLAYTESTS_BUILD_ROOT = env.str("PLAYTESTS_BUILD_ROOT", default="")
+PLAYTESTS_LOCAL_ONLY = False
 PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])
 PLAYTESTS_OPERATOR_NAME = env.str("PLAYTESTS_OPERATOR_NAME", default="Playtest Lab operator")
@@ -363,6 +368,40 @@ if not 1 <= len(PLAYTESTS_OPERATOR_NAME) <= 120 or CONTROL.search(PLAYTESTS_OPER
     )
 PLAYTESTS_INGESTION_LIMITS = parse_ingestion_limits(env.str("PLAYTESTS_INGESTION_LIMITS", default=""))
 MAINTENANCE_MAX_AGE_MINUTES = resolve_maintenance_max_age(env.str("MAINTENANCE_MAX_AGE_MINUTES", default=""))
+
+# Registration grants limited project management only on an explicitly hosted instance.
+PLAYTESTS_CLOUD_ENABLED = env.bool("PLAYTESTS_CLOUD_ENABLED", default=False)
+PLAYTESTS_CLOUD_MAX_PROJECTS = env.int("PLAYTESTS_CLOUD_MAX_PROJECTS", default=3)
+PLAYTESTS_CLOUD_MAX_PARTICIPANTS = env.int("PLAYTESTS_CLOUD_MAX_PARTICIPANTS", default=100)
+if PLAYTESTS_CLOUD_ENABLED:
+    if (
+        DEBUG
+        or not valid_origin(PUBLIC_BASE_URL)
+        or urlsplit(PUBLIC_BASE_URL).hostname not in ALLOWED_HOSTS
+        or "*" in ALLOWED_HOSTS
+        or not (SECURE_SSL_REDIRECT and SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE)
+    ):
+        raise ImproperlyConfigured(
+            "Cloud requires production HTTPS, secure cookies, SSL redirect and an explicit allowed public hostname."
+        )
+    if not PLAYTESTS_OPERATOR_CONTACT or not MAINTENANCE_MAX_AGE_MINUTES:
+        raise ImproperlyConfigured("Cloud requires PLAYTESTS_OPERATOR_CONTACT and retention checks.")
+    if not 1 <= PLAYTESTS_CLOUD_MAX_PROJECTS <= 1000 or not 1 <= PLAYTESTS_CLOUD_MAX_PARTICIPANTS <= 100000:
+        raise ImproperlyConfigured("Cloud limits must be 1–1000 projects and 1–100000 participants.")
+    EMAIL_HOST = env.str("EMAIL_HOST", default="")
+    EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+    EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
+    EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
+    EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+    EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="")
+    try:
+        validate_email(DEFAULT_FROM_EMAIL)
+    except ValidationError as exc:
+        raise ImproperlyConfigured("Cloud requires a valid DEFAULT_FROM_EMAIL.") from exc
+    if not EMAIL_HOST or not 1 <= EMAIL_PORT <= 65535 or EMAIL_USE_TLS == EMAIL_USE_SSL:
+        raise ImproperlyConfigured("Cloud requires an SMTP host and port with either TLS or SSL enabled.")
 
 LOGGING = {
     "version": 1,
@@ -423,4 +462,7 @@ LOGGING = {
 
 
 def public_base_url(_request):
-    return {"PUBLIC_BASE_URL": PUBLIC_BASE_URL}
+    return {
+        "PUBLIC_BASE_URL": settings.PUBLIC_BASE_URL,
+        "cloud_enabled": settings.PLAYTESTS_CLOUD_ENABLED and not settings.PLAYTESTS_LOCAL_ONLY,
+    }

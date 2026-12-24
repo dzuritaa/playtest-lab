@@ -30,6 +30,7 @@ media
 dist
 playtest.json
 packages/unity
+packages/godot
 tests
 
 # Historical validation evidence (kept in git, excluded from runtime image)
@@ -45,3 +46,6 @@ docs/walkthrough.md
 # Demo-only settings/scripts are bind-mounted by the local demo, never shipped.
 demo
 docker-compose.demo.yml
+docker-compose.local.yml
+
+private-builds/

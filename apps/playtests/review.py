@@ -20,6 +20,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
+from .cloud.policy import available, cloud_project, owned_studio
 from .cohorts import cohort, decorate, standard_aggregate_download
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestProject
@@ -57,6 +58,7 @@ def draw(request, template, context, *, status=200):
         {
             **context,
             "nav_active": "playtests",
+            "local_only": settings.PLAYTESTS_LOCAL_ONLY,
             "operator_name": _operator_name(),
         },
         status=status,
@@ -113,12 +115,23 @@ def filters_for(request, adapter=LEGACY_DEFAULT):
 @require_safe
 def index(request):
     projects = PlaytestProject.objects.visible_to(request.user).select_related("project__studio")
+    if settings.PLAYTESTS_CLOUD_ENABLED:
+        projects = projects.select_related("ingestion_budget")
     page = page_of(projects, request.GET.get("page"), 25)
+    account = owned_studio(request)
+    if settings.PLAYTESTS_CLOUD_ENABLED:
+        today = timezone.now().date()
+        for lab in page.object_list:
+            if hasattr(lab, "ingestion_budget"):
+                lab.limits = limits(lab)
+                lab.current_day = lab.ingestion_budget.quota_day == today
     return draw(
         request,
         "playtests/index.html",
         {
             "projects": page,
+            "account": account,
+            "max_projects": settings.PLAYTESTS_CLOUD_MAX_PROJECTS,
             "operator": is_operator(request.user),
             "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
             "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
@@ -126,7 +139,7 @@ def index(request):
     )
 
 
-def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, operator_name):
+def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, operator_name, self_service=False):
     standard_build = next((build for build in builds if build.adapter == "standard-1"), None)
     standard_rounds = lab_rounds(lab).filter(build__adapter="standard-1")
     latest_round = standard_rounds.order_by("-created_at", "-pk").first()
@@ -136,14 +149,6 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
     has_round = latest_round is not None
     has_run = has_round and lab_runs(user, lab).filter(round__build__adapter="standard-1").exists()
     has_open_round = has_round and standard_rounds.filter(opened_at__isnull=False).exists()
-    has_open_human = has_run and standard_rounds.filter(is_test=False, opened_at__isnull=False).exists()
-    pending_human = (
-        standard_rounds.filter(is_test=False, opened_at__isnull=True, collection_revoked_at__isnull=True)
-        .order_by("-created_at", "-pk")
-        .first()
-        if has_run and not has_open_human
-        else None
-    )
     status_labels = {
         "done": _("Done"),
         "current": _("Next step"),
@@ -178,7 +183,9 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
     steps = [
         step(
             _("Configure a build with checkpoints"),
-            _("Name the build and list the checkpoints you want to measure in your game."),
+            _(
+                "Select Prepare Unity test to set up the sample build and round together, or define your own checkpoints."
+            ),
             done=has_build,
             current=not has_build,
             action_url=reverse("playtests:new_build", args=[lab.pk]),
@@ -195,10 +202,8 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
             action_label=_("Create a synthetic test round"),
         ),
         step(
-            _("Download the configuration and connect the Unity sample"),
-            _(
-                "Download the round's JSON configuration from the connection page, import the Unity package, and assign the file to the client component."
-            ),
+            _("Open the round"),
+            _("Check the public data label, then open the test round to enable uploads."),
             done=has_run or has_open_round,
             current=has_round and not has_open_round and not has_run,
             action_url=connect_url,
@@ -207,37 +212,54 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
             link_label=_("Connection and configuration"),
         ),
         step(
-            _("Open the round, play, and see the first run"),
-            _(
-                "Open the synthetic round on the connection page, play the Unity sample, accept collection, and confirm the first run arrives."
-            ),
+            _("Connect your game and see the first run"),
+            _("Download the final configuration, follow the Unity instructions and check that your first run arrives."),
             done=has_run,
             current=has_open_round and not has_run,
             action_url=connect_url,
             action_label=_("Open connection and configuration"),
         ),
-        step(
-            _("Ask the operator to open a round for human playtesters"),
-            (
-                _("A paused human round is ready. Ask %(operator)s to review and open it.")
-                if pending_human
-                else _(
-                    "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
-                )
-            )
-            % {"operator": operator_name},
-            done=has_open_human,
-            current=has_run and not has_open_human,
-            action_url=(
-                reverse("playtests:connect", args=[lab.pk, pending_human.pk])
-                if pending_human
-                else (reverse("playtests:new_round", args=[lab.pk, standard_build.pk]) if standard_build else None)
-            ),
-            action_label=(
-                _("Open human round connection") if pending_human else _("Create a round for human playtesters")
-            ),
-        ),
     ]
+    if not settings.PLAYTESTS_LOCAL_ONLY:
+        has_open_human = has_run and standard_rounds.filter(is_test=False, opened_at__isnull=False).exists()
+        pending_human = (
+            standard_rounds.filter(is_test=False, opened_at__isnull=True, collection_revoked_at__isnull=True)
+            .order_by("-created_at", "-pk")
+            .first()
+            if has_run and not has_open_human
+            else None
+        )
+        steps.append(
+            step(
+                _("Open a round for human playtesters")
+                if self_service
+                else _("Ask the operator to open a round for human playtesters"),
+                _("Review the data label, confirm consent and enable uploads when the game is ready.")
+                if self_service
+                else (
+                    _("A paused human round is ready. Ask %(operator)s to review and open it.")
+                    if pending_human
+                    else _(
+                        "When your synthetic test works, create a round for human playtesters. %(operator)s reviews and opens it."
+                    )
+                )
+                % {"operator": operator_name},
+                done=has_open_human,
+                current=has_run and not has_open_human,
+                action_url=(
+                    reverse("playtests:connect", args=[lab.pk, pending_human.pk])
+                    if pending_human
+                    else (
+                        reverse("playtests:new_round", args=[lab.pk, standard_build.pk], query={"players": 1})
+                        if standard_build
+                        else None
+                    )
+                ),
+                action_label=(
+                    _("Open human round connection") if pending_human else _("Create a round for human playtesters")
+                ),
+            )
+        )
     return {
         "collapsed": has_round or has_any_rounds,
         "has_build": has_build,
@@ -280,6 +302,7 @@ def project(request, project_id):
         has_any_rounds=has_any_rounds,
         configurable=configurable,
         operator_name=_operator_name(),
+        self_service=configurable and available(request) and cloud_project(lab),
     )
     return draw(
         request,
@@ -338,6 +361,7 @@ def round_detail(request, project_id, round_id):
         str(lab.pk),
         str(round_.pk),
         descriptor(round_.build.adapter).summary_version,
+        page.paginator.count,
         form.cleaned_data,
         limits(),
     ]
@@ -373,6 +397,7 @@ def round_detail(request, project_id, round_id):
         "tester_filter": form.cleaned_data.get("tester"),
         "query": request.GET.urlencode(),
         "can_review": reviewer,
+        "can_configure": can_configure(request.user, lab),
         "notes": notes,
         "decision_form": decision_form
         if decision_form is not None

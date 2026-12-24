@@ -3,6 +3,7 @@
 from functools import wraps
 import hashlib
 import json
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -18,7 +19,12 @@ from .cohorts import cohort
 from .collection import collection_error
 from .configuration import apply_manifest, client_configuration, set_collection
 from .contract import depth, finite_float, reject_constant, unique_keys
+from .contract_limits import ROOT, compact
+from .errors import ContractViolation, IngestionError
+from .ingestion import limits, load_batch, receive_batch
 from .models import PlaytestAccessToken, PlaytestRound, PlaytestRun
+from .permissions import can_configure
+from .receiver import charge_batch
 
 
 def failure(code, status, *, path="/", message="Check credentials, scope and configuration."):
@@ -56,6 +62,8 @@ def endpoint(scope, methods):
                         if token is None:
                             response = failure("authentication_required", 401)
                         elif str(token.project_id) != str(project_id) or not token.permits(scope):
+                            response = failure("scope_denied", 403)
+                        elif token.scope == "editor" and not can_configure(token.issued_to, token.project):
                             response = failure("scope_denied", 403)
                         elif request.method not in methods:
                             response = failure("method_not_allowed", 405)
@@ -124,11 +132,11 @@ def collection(request, project, round_id, action):
     if round_ is None or round_.build.adapter != "standard-1":
         return failure("round_unavailable", 404)
     if action == "open" and not round_.is_test:
-        # Real players see the operator on the frozen label: only an operator opens or resumes human rounds.
+        # Human rounds must be opened in the panel, including on self-service instances.
         return failure(
             "operator_required",
             403,
-            message="An operator opens or resumes rounds for human playtesters.",
+            message="Open or resume a human round from the dashboard with the required permissions.",
         )
     round_ = set_collection(round_, action)
     return JsonResponse(
@@ -167,7 +175,7 @@ def status(request, project, round_id):
     )
 
 
-@endpoint("configure", ("GET",))
+@endpoint("editor", ("GET",))
 def config(request, project, round_id):
     round_ = round_for(project, round_id)
     if round_ is None or round_.build.adapter != "standard-1":
@@ -184,3 +192,77 @@ def report(request, project, round_id):
         runs_for(round_), round_.build.adapter, checkpoints=round_.build.telemetry_definition.get("checkpoints")
     )
     return JsonResponse({"ok": True, "round_id": str(round_.pk), "is_test": round_.is_test, "summary": summary})
+
+
+@endpoint("editor", ("GET",))
+def rounds(request, project):
+    opened = (
+        PlaytestRound.objects.filter(
+            build__project=project,
+            build__adapter="standard-1",
+            opened_at__isnull=False,
+            collection_revoked_at__isnull=True,
+            closed_at__isnull=True,
+            closes_at__gt=timezone.now(),
+        )
+        .select_related("build")
+        .order_by("-created_at", "-pk")[:100]
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "rounds": [
+                {
+                    "round_id": str(item.pk),
+                    "name": f"{item.build.label} · {item.label}",
+                    "is_test": item.is_test,
+                    "browser_origin": item.browser_origin,
+                    "accepts_collection": not item.require_browser_origin
+                    and collection_error(item, project=project) is None
+                    and (not item.browser_origin or item.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS),
+                }
+                for item in opened
+            ],
+        }
+    )
+
+
+@endpoint("editor", ("POST",))
+def probe(request, project, round_id):
+    """The server chooses the destination and events. Never trust a client-side synthetic flag."""
+    round_ = round_for(project, round_id)
+    if round_ is None or round_.build.adapter != "standard-1":
+        return failure("round_unavailable", 404)
+    if not round_.is_test:
+        return failure("synthetic_only", 403)
+    if round_.status != "open" or round_.collection_paused or round_.collection_revoked_at:
+        return failure("round_not_open", 409)
+    if round_.browser_origin and round_.browser_origin not in settings.PLAYTESTS_ALLOWED_ORIGINS:
+        return failure("origin_not_allowlisted", 403)
+    if round_.require_browser_origin:
+        return failure("browser_required", 403, message="Test this round from its configured Web build.")
+    sample = json.loads((ROOT / "standard-1/batch.json").read_text())
+    sample.update(collection_id=str(round_.collection_id), build_id=str(round_.build_id), round_id=str(round_.pk))
+    # The round's random UUID reserves one synthetic identity, regardless of editor retries.
+    sample["tester_id"] = str(round_.pk)
+    for key in ("session_id", "run_id", "batch_id"):
+        sample[key] = str(uuid.uuid4())
+    points = round_.build.telemetry_definition["checkpoints"][:3]
+    events = sample["events"]
+    sample["events"] = [events[0], *events[1 : 1 + len(points)], events[-1]]
+    for event, name in zip(sample["events"][1:], points):
+        event["data"]["name"] = name
+    for sequence, event in enumerate(sample["events"], 1):
+        event.update(event_id=str(uuid.uuid4()), sequence=sequence)
+    try:
+        batch = load_batch(compact(sample))
+        charge_batch(project.pk, batch, limits(project))
+        result = receive_batch(batch)
+    except IngestionError as exc:
+        response = failure(exc.code, exc.status)
+        if exc.retry_after:
+            response["Retry-After"] = str(exc.retry_after)
+        return response
+    except ContractViolation as exc:
+        return failure(exc.code, 422)
+    return JsonResponse({"ok": True, "round_id": str(round_.pk), "accepted_events": result.receipt.accepted_events})

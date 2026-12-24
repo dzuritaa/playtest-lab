@@ -1,0 +1,27 @@
+# Writable loopback workspace. Compose scopes both volumes to this project.
+name: playtest-lab-local
+
+x-local: &local
+  image: playtest-lab-local:local
+  environment:
+    DJANGO_SETTINGS_MODULE: settings_local
+  labels:
+    org.playtest-lab.purpose: "Local synthetic tests"
+
+services:
+  bootstrap:
+    <<: *local
+    extends: {file: docker-compose.demo.yml, service: bootstrap}
+  db:
+    extends: {file: docker-compose.demo.yml, service: db}
+  web:
+    <<: *local
+    extends: {file: docker-compose.demo.yml, service: web}
+    command: ["python", "/demo/start_local.py"]
+  maintenance:
+    <<: *local
+    extends: {file: docker-compose.demo.yml, service: maintenance}
+
+volumes:
+  demo-state:
+  demo-pgdata:

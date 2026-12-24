@@ -42,6 +42,7 @@ RUN if [ "$PLAYTESTS_REFERENCE_GAMES" != "true" ]; then \
 RUN DJANGO_DEBUG=false \
     DJANGO_SECRET_KEY=build-only-collectstatic-0123456789abcdefghijklmnopqrstuvwxyz \
     python manage.py collectstatic --noinput && \
+    install -d -m 0700 -o app -g app /app/private-builds && \
     chown -R app:app /app/staticfiles
 
 USER app

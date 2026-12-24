@@ -23,3 +23,5 @@ packages/unity/**/Logs/
 
 *.token
 playtest.spec.json
+
+private-builds/

@@ -1,5 +1,7 @@
 # Deployment & Operations Notes
 
+For optional [self-service Cloud registration](../docs/cloud.md) and [external player invitations](../docs/invitations.md), use the source checkout with migration 0013. Keep the `builds` volume private and include it in any backup that needs to restore hosted downloads. The bundled Nginx rules exclude signup and invitation paths from access logs and apply larger request sizes only to the dedicated cover and ZIP forms.
+
 ## Versioned prebuilt image
 
 After a tagged distribution workflow has published a server image, set `PLAYTEST_LAB_IMAGE=ghcr.io/dzuritaa/playtest-lab`, `PLAYTEST_LAB_IMAGE_TAG` to that published tag, and `PLAYTEST_LAB_PULL_POLICY=missing` in `.env`. Keep the required server secrets and production HTTPS settings from the existing setup instructions. Then run:
