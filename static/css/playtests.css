@@ -30,6 +30,7 @@ body { margin: 0; font-family: var(--body); color: var(--ink); background: var(-
 .lab-setup-form .errorlist { color: var(--danger-text); }
 .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-weight: 700; text-decoration: none; border: 1px solid var(--accent); color: var(--accent); background: var(--white); cursor: pointer; }
+.btn:disabled { color: var(--ink-60); border-color: var(--line); background: var(--surface-subtle); cursor: not-allowed; }
 .btn--primary { background: var(--action); border-color: var(--action); color: var(--white); }
 .btn--secondary { background: var(--white); border-color: var(--accent); color: var(--accent); }
 .btn--ghost { background: var(--white); border-color: var(--line); color: var(--ink); }

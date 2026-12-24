@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Standard rounds offer a separate aggregate-only JSON download. It omits per-run records and identifiers, retains coverage and sample limits, and requires an unfiltered round. The existing download is labeled **Download per-run details**.
+
 ### Fixed
 
 - Standard round reports now distinguish received endings from complete recordings. The panel, API, CLI and round export use the same `observed_runs` denominator for `complete_runs`, `partial_runs` and `runs_with_gaps`. Existing per-run summaries need no rebuild.

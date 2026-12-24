@@ -20,7 +20,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
-from .cohorts import cohort, decorate
+from .cohorts import cohort, decorate, standard_aggregate_download
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestProject
 from .permissions import can_configure, can_review, is_operator
@@ -457,6 +457,33 @@ def stream_json_array(metadata, key, items):
         yield separator + encoder.encode(item)
         separator = ","
     yield "]}"
+
+
+@private
+@require_safe
+def round_aggregates(request, project_id, round_id):
+    lab = project_for(request.user, project_id)
+    round_ = round_for(lab, round_id)
+    if round_.build.adapter != "standard-1":
+        raise Http404
+    if request.GET:
+        return HttpResponseBadRequest(_("Aggregate downloads require an unfiltered round."))
+    summary = cohort(
+        filtered_runs(request.user, lab, round_, {}),
+        round_.build.adapter,
+        checkpoints=round_.build.telemetry_definition["checkpoints"],
+    )
+    response = JsonResponse(
+        {
+            "report_version": "1.0",
+            "scope": "aggregate_only",
+            "adapter": round_.build.adapter,
+            "is_test": round_.is_test,
+            "summary": standard_aggregate_download(summary),
+        }
+    )
+    response["Content-Disposition"] = 'attachment; filename="playtest-aggregates.json"'
+    return response
 
 
 @private

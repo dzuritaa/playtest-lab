@@ -42,3 +42,40 @@ def cohort(runs, adapter, *, total=None, checkpoints=None):
         aggregation_limit=limit,
     )
     return summary
+
+
+def standard_aggregate_download(summary):
+    """Only explicitly selected aggregate fields may leave the private panel in this file."""
+    counts = (
+        "runs",
+        "testers",
+        "observed_runs",
+        "summary_unavailable",
+        "total_runs",
+        "truncated",
+        "aggregation_limit",
+        "started",
+        "finished",
+        "unfinished",
+        "complete_runs",
+        "partial_runs",
+        "runs_with_gaps",
+    )
+    result = {key: summary[key] for key in counts}
+    for section, fields in (
+        ("outcomes", ("id", "count")),
+        ("event_counts", ("name", "count", "runs")),
+        ("checkpoints", ("name", "runs")),
+        ("transitions", ("name", "observations", "median_ms")),
+    ):
+        result[section] = [{key: row[key] for key in fields} for row in summary[section]]
+
+    result["metrics"] = []
+    for row in summary["metrics"]:
+        metric = {key: row[key] for key in ("name", "count", "sum", "min", "max")}
+        # Rebuild the CLI's lookup from the same declared options instead of copying an open-ended mapping.
+        options = [{"value": item["value"], "count": item["count"]} for item in row["options"]]
+        metric["options"] = options
+        metric["values"] = {item["value"]: item["count"] for item in options}
+        result["metrics"].append(metric)
+    return result

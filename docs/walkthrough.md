@@ -58,6 +58,8 @@ The Unity consent screen was **not rendered or captured** for this walkthrough. 
 
 The three synthetic runs have **two starts, two endings and one complete recording**. One run has both partial coverage and a gap. The third has a start and no confirmed ending. The [coverage counts](standard-telemetry.md#reading-capture-coverage) overlap. The two `relay_attempt` observations tell us which tool was used, but we would need to ask players why they chose it.
 
+Choose **Download aggregates only** to inspect the counts without per-run rows. Choose a tester in the run table and notice that only **Download per-run details** remains available. **View all** restores both [download options](standard-telemetry.md#downloading-round-results).
+
 <details>
 <summary>Full cohort summary, coverage and run table — synthetic data</summary>
 

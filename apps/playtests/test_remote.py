@@ -374,6 +374,31 @@ class IndependentCliTests(RemoteFixture, LiveServerTestCase):
                 {row["name"] for row in report["summary"]["metrics"]},
                 {"relay_attempt.solved", "relay_attempt.rotations", "relay_attempt.tool"},
             )
+            self.client.force_login(get_user_model().objects.create_superuser("operator"))
+            url = f"/playtests/review/projects/{self.project.pk}/rounds/{round_id}/aggregates/"
+            download = self.client.get(url)
+            self.assertEqual(download.status_code, 200)
+            self.assertEqual(
+                download.json(),
+                {
+                    "report_version": "1.0",
+                    "scope": "aggregate_only",
+                    "adapter": "standard-1",
+                    "is_test": True,
+                    "summary": report["summary"],
+                },
+            )
+            # Future fields in the internal summary must not expand the download.
+            expanded = deepcopy(report["summary"])
+            expanded["tester_id"] = batch["tester_id"]
+            for key in ("outcomes", "event_counts", "checkpoints", "transitions", "metrics"):
+                expanded[key][0]["note"] = "private text"
+            for metric in expanded["metrics"]:
+                metric["values"]["private"] = 1
+                for option in metric["options"]:
+                    option["run_id"] = batch["run_id"]
+            with patch("apps.playtests.review.cohort", return_value=expanded):
+                self.assertEqual(self.client.get(url).json(), download.json())
             self.spec["build"]["id"] = str(uuid.uuid4())
             self.spec["build"]["source_revision"] = "signal-garden-2"
             self.spec["build"]["definition"]["events"].append({"name": "hint_requested", "fields": []})

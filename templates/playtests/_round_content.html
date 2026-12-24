@@ -2,11 +2,26 @@
 <div id="lab-round-content">
 {% if round.is_test %}<p class="lab-callout">{% translate "Synthetic test round. These observations are not human playtests." %}</p>{% endif %}
 <form method="get" class="lab-filters" action="{% url 'playtests:review_round' lab.pk round.pk %}" hx-get="{% url 'playtests:review_round' lab.pk round.pk %}" hx-target="#lab-round-content" hx-swap="outerHTML" hx-push-url="true">
-{% for field in filter_form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="lab-filter-field">{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}<button class="btn btn--secondary" type="submit">{% translate "Apply filter" %}</button>
+{% for field in filter_form %}{% if field.is_hidden %}{{ field }}{% else %}<div class="lab-filter-field">{{ field.label_tag }}{{ field }}</div>{% endif %}{% endfor %}
+{% if filter_form.visible_fields %}<button class="btn btn--secondary" type="submit">{% translate "Apply filter" %}</button>{% endif %}
 {% if tester_filter %}<span>{% translate "One tester ID in this round" %}</span><a href="{% url 'playtests:review_round' lab.pk round.pk %}">{% translate "View all" %}</a>{% endif %}
-<a class="btn btn--ghost" href="{% url 'playtests:round_export' lab.pk round.pk %}?{{ query }}">{% translate "Download summary" %}</a></form>
+{% if round.build.adapter == 'standard-1' %}
+  {% if tester_filter %}
+    <button class="btn btn--secondary" type="button" disabled aria-describedby="aggregate-note">{% translate "Download aggregates only" %}</button>
+  {% else %}
+    <a class="btn btn--secondary" href="{% url 'playtests:round_aggregates' lab.pk round.pk %}" aria-describedby="aggregate-note">{% translate "Download aggregates only" %}</a>
+  {% endif %}
+{% endif %}
+<a class="btn btn--ghost" href="{% url 'playtests:round_export' lab.pk round.pk %}{% if query %}?{{ query }}{% endif %}">{% translate "Download per-run details" %}</a>
+</form>
+{% if round.build.adapter == 'standard-1' %}
+<p class="lab-muted" id="aggregate-note">
+{% if tester_filter %}{% translate "Select View all to download aggregates for this round." %}
+{% else %}{% translate "Aggregates omit tester IDs and individual runs. Small samples may still reveal individual behavior. Review the file before sharing it." %}{% endif %}
+</p>
+{% endif %}
 <p class="lab-muted">{% translate "Unexpired runs with received data only. Counts reflect active filters; a tester ID does not identify a person across devices." %}</p>
-{% if summary.truncated %}<p class="lab-callout">{% blocktranslate with limit=summary.aggregation_limit total=summary.total_runs %}Summary capped to the {{ limit }} most recent runs out of {{ total }}. The listing and export include the full selection.{% endblocktranslate %}</p>{% endif %}{% if summary.summary_unavailable %}<p class="lab-callout">{% blocktranslate with count=summary.summary_unavailable %}{{ count }} runs need their summary rebuilt; metrics are incomplete.{% endblocktranslate %}</p>{% endif %}{% if summary_filter_exclusions %}<p class="lab-callout">{% blocktranslate with count=summary_filter_exclusions %}{{ count }} runs in scope were excluded from summary filters because their summaries are unavailable.{% endblocktranslate %}</p>{% endif %}<div class="lab-stats" aria-label="{% translate 'Selection scope' %}">
+{% if summary.truncated %}<p class="lab-callout">{% blocktranslate with limit=summary.aggregation_limit total=summary.total_runs %}Summary capped to the {{ limit }} most recent runs out of {{ total }}. The list and per-run download include the full selection.{% endblocktranslate %}</p>{% endif %}{% if summary.summary_unavailable %}<p class="lab-callout">{% blocktranslate with count=summary.summary_unavailable %}{{ count }} runs need their summary rebuilt; metrics are incomplete.{% endblocktranslate %}</p>{% endif %}{% if summary_filter_exclusions %}<p class="lab-callout">{% blocktranslate with count=summary_filter_exclusions %}{{ count }} runs in scope were excluded from summary filters because their summaries are unavailable.{% endblocktranslate %}</p>{% endif %}<div class="lab-stats" aria-label="{% translate 'Selection scope' %}">
 {% if summary.truncated %}<div><span>{% translate "Runs in selection" %}</span><strong>{{ summary.total_runs }}</strong></div>{% endif %}
 <div><span>{% if summary.truncated %}{% translate "Runs in sample" %}{% else %}{% translate "Distinct runs" %}{% endif %}</span><strong>{{ summary.runs }}</strong></div>
 <div><span>{% translate "Runs with current summaries" %}</span><strong>{{ summary.observed_runs }}</strong></div>

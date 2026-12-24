@@ -108,6 +108,8 @@ class ReviewAccessTests(ReviewFixture):
         response = self.client.get(self.route())
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Observed choices")
+        self.assertNotContains(response, "Download aggregates only")
+        self.assertEqual(self.client.get(self.route("round_aggregates")).status_code, 404)
         self.assertEqual(response.context["summary"]["runs"], 9)
         self.assertEqual(response.context["summary"]["testers"], 4)
         self.assertEqual(response.context["summary"]["finished"], 4)

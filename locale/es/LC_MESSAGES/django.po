@@ -340,8 +340,20 @@ msgstr "Inactivo"
 msgid "Download run"
 msgstr "Descargar recorrido"
 
-msgid "Download summary"
-msgstr "Descargar resumen"
+msgid "Download per-run details"
+msgstr "Descargar detalle por partida"
+
+msgid "Download aggregates only"
+msgstr "Descargar solo agregados"
+
+msgid "Aggregates omit tester IDs and individual runs. Small samples may still reveal individual behavior. Review the file before sharing it."
+msgstr "Los agregados excluyen los ID de testers y las partidas individuales. En muestras pequeñas aún se puede deducir cómo jugó alguien. Revisa el archivo antes de compartirlo."
+
+msgid "Select View all to download aggregates for this round."
+msgstr "Selecciona «Ver todos» para descargar los agregados de esta ronda."
+
+msgid "Aggregate downloads require an unfiltered round."
+msgstr "Para descargar los agregados, quita los filtros de la ronda."
 
 msgid "Draft"
 msgstr "Borrador"
@@ -1130,8 +1142,8 @@ msgid "Sum of latest totals"
 msgstr "Suma de últimos acumulados"
 
 #, python-format
-msgid "Summary capped to the %(limit)s most recent runs out of %(total)s. The listing and export include the full selection."
-msgstr "Resumen acotado a las %(limit)s partidas más recientes de %(total)s. La lista y el export incluyen toda la selección."
+msgid "Summary capped to the %(limit)s most recent runs out of %(total)s. The list and per-run download include the full selection."
+msgstr "Resumen acotado a las %(limit)s partidas más recientes de %(total)s. La lista y la descarga por partida incluyen toda la selección."
 
 msgid "Summary rebuild pending. The received run remains available."
 msgstr "Resumen pendiente de reconstrucción. El recorrido recibido sigue disponible."

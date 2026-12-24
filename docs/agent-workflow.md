@@ -69,6 +69,8 @@ These commands read `playtest.spec.json` by default; use `--manifest <path>` for
 
 Reports use the same bounded aggregation as the panel, hide expired records and keep synthetic and human rounds separate. Check [capture coverage](standard-telemetry.md#reading-capture-coverage) before interpreting metrics. Use `observed_runs` as the denominator and report `complete_runs`, `partial_runs` and `runs_with_gaps` separately. Never divide `finished` by `started` to infer a completion rate. If an older server omits a count, treat it as unknown. Reports cannot establish enjoyment or comprehension.
 
+For offline analysis without a project token, use the panel's [Download aggregates only](standard-telemetry.md#downloading-round-results) file. It omits the CLI response's round ID. Review small groups and sensitive metric names before sharing the file with any third party.
+
 ## Agent contract
 
 Read `schema` before generating a manifest. Validate locally, inspect dry-run, then apply only the intended configuration. Collection is opened with a separate explicit command. Do not mutate identifiers to evade an unexplained conflict. First check which existing resource differs. Keep synthetic checks in `is_test: true` rounds; make a separate round for people.

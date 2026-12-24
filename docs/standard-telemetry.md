@@ -50,6 +50,15 @@ These counts overlap. In [Signal Garden](walkthrough.md#3-read-observations-with
 
 A received event does not prove understanding, frustration or enjoyment. The local export is bounded independently of server retention. Keep its omitted count visible when interpreting it.
 
+### Downloading round results
+
+Anyone with review access to a `standard-1` round can download either JSON file without JavaScript.
+
+- **Download aggregates only** saves `playtest-aggregates.json`. Its `summary` contains the same bounded counts, coverage, transitions and property distributions as an unfiltered `playtest report` on the same data. The other fields are `report_version`, `scope` (`aggregate_only`), `adapter` and `is_test`. It omits individual rows, project and round identifiers, tester IDs, filters, timestamps, comments, credentials and decision notes. Select **View all** first if you are looking at one tester.
+- **Download per-run details** keeps the current filters and includes the full selection of unexpired run summaries, even beyond the aggregation limit. This private file contains tester IDs and timestamps.
+
+Both downloads save locally. Playtest Lab sends neither to an AI service. Check sample size, declared names, rare options and numeric ranges before sharing aggregates. Even without tester IDs, a small sample may reveal how someone played.
+
 ## Developer CLI
 
 For configuration from files, authenticated remote commands and LLM use, follow [the CLI and agent workflow](agent-workflow.md). It covers `init --manifest`, `schema`, `apply --dry-run`, collection controls, status, configuration export and reports.
