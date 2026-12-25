@@ -164,7 +164,11 @@
             "$ref": "urn:playtest-lab:envelope:1.0#/$defs/session_started"
           }
         ],
+        "$comment": "The envelope event reference above validates event_id, sequence and clock. List them here to close the object without evaluating allOf twice.",
         "properties": {
+          "event_id": true,
+          "sequence": true,
+          "clock": true,
           "type": {
             "enum": [
               "run_started",
@@ -186,7 +190,7 @@
           "type",
           "phase"
         ],
-        "unevaluatedProperties": false
+        "additionalProperties": false
       }
     }
   },

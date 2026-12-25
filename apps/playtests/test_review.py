@@ -175,6 +175,8 @@ class ReviewAccessTests(ReviewFixture):
 
     def test_expired_evidence_is_excluded_from_pages_counts_and_exports(self):
         self.client.force_login(self.reader)
+        page = self.client.get(self.route("review_project")).context["rounds"]
+        self.assertEqual({item.pk: item.run_count for item in page}, {self.round.pk: 9, self.follow_round.pk: 1})
         self.assertEqual(self.client.get(self.route("run", run=self.expired)).status_code, 404)
         self.assertEqual(self.client.get(self.route("run_export", run=self.expired)).status_code, 404)
         export = self.client.get(self.route("round_export")).json()
@@ -261,12 +263,12 @@ class ReviewAccessTests(ReviewFixture):
         )
         inserted = False
 
-        def build(run):
+        def build(run, *, version):
             nonlocal inserted
             if not inserted:
                 inserted = True
                 receive_batch(body)
-            return observed_summary(run)
+            return observed_summary(run, version=version)
 
         with patch("apps.playtests.cohorts.observed_summary", side_effect=build):
             response = self.client.get(self.route("round_export"))
@@ -276,6 +278,25 @@ class ReviewAccessTests(ReviewFixture):
 
 
 class DecisionTests(ReviewFixture):
+    def test_follow_up_choices_load_on_demand_with_or_without_htmx(self):
+        self.client.force_login(self.reviewer)
+        page = self.client.get(self.route(), {"difficulty": "normal"})
+        self.assertContains(page, "?difficulty=normal&amp;decision=new#lab-new-decision")
+        self.assertNotContains(page, 'name="follow_up_build"')
+        full = self.client.get(self.route(), {"decision": "new"})
+        self.assertContains(full, 'name="follow_up_build"')
+        self.assertContains(full, 'name="follow_up_round"')
+        self.assertContains(full, 'id="lab-round-content"')
+        headers = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "lab-new-decision"}
+        fragment = self.client.get(self.route(), {"decision": "new"}, **headers)
+        self.assertNotContains(fragment, 'id="lab-round-content"')
+        self.assertContains(fragment, 'name="csrfmiddlewaretoken"')
+        self.assertContains(fragment, f'action="{self.route()}"')
+        self.assertContains(fragment, self.follow_round.label)
+        self.assertNotContains(fragment, self.other_round.label)
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.get(self.route(), {"decision": "new"}, **headers).status_code, 403)
+
     def test_reader_cannot_write_reviewer_can_record_a_follow_up(self):
         self.client.force_login(self.reader)
         self.assertEqual(self.client.post(self.route(), self.note_data()).status_code, 403)

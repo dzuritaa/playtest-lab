@@ -25,7 +25,8 @@ class LocalizationTests(ReviewFixture):
         self.assertContains(en, "Observed choices")
         self.assertContains(en, "Apply filter")
         self.assertContains(en, "Download per-run details")
-        self.assertContains(en, "Save decision")
+        self.assertContains(en, "Record a gameplay decision")
+        self.assertContains(self.client.get(url, {"decision": "new"}, HTTP_ACCEPT_LANGUAGE="en"), "Save decision")
         self.assertContains(en, "Difficulty")
         self.assertContains(en, "First power")
 
@@ -35,7 +36,8 @@ class LocalizationTests(ReviewFixture):
         self.assertContains(es, "Elecciones observadas")
         self.assertContains(es, "Aplicar filtro")
         self.assertContains(es, "Descargar detalle por partida")
-        self.assertContains(es, "Guardar decisión")
+        self.assertContains(es, "Registrar una decisión de gameplay")
+        self.assertContains(self.client.get(url, {"decision": "new"}, HTTP_ACCEPT_LANGUAGE="es"), "Guardar decisión")
         self.assertContains(es, "Dificultad")
         self.assertContains(es, "Primer poder")
 

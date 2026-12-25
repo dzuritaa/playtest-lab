@@ -21,14 +21,14 @@ from django.views.decorators.http import require_http_methods, require_safe
 from . import operations as operations_lib
 from .adapters import LEGACY_DEFAULT, descriptor
 from .cloud.policy import available, cloud_project, owned_studio
-from .cohorts import cohort, decorate, standard_aggregate_download
+from .cohorts import cohort, reports_for, run_report, standard_aggregate_download
 from .forms import DecisionForm, RoundFilterForm
 from .models import PlaytestDecision, PlaytestProject
 from .permissions import can_configure, can_review, is_operator
 from .policy import limits
 from .privacy import private
 from .queries import lab_rounds, lab_runs, project_for
-from .summaries import available_runs, observed_summary
+from .summaries import available_runs
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +141,7 @@ def index(request):
 
 def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, operator_name, self_service=False):
     standard_build = next((build for build in builds if build.adapter == "standard-1"), None)
-    standard_rounds = lab_rounds(lab).filter(build__adapter="standard-1")
+    standard_rounds = lab_rounds(lab).filter(build__adapter="standard-1").values_list("pk", flat=True)
     latest_round = standard_rounds.order_by("-created_at", "-pk").first()
     if has_any_rounds and standard_build is None and latest_round is None:
         return None
@@ -179,7 +179,7 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
             "needs_maintainer": (not configurable) and status == "current",
         }
 
-    connect_url = reverse("playtests:connect", args=[lab.pk, latest_round.pk]) if latest_round else None
+    connect_url = reverse("playtests:connect", args=[lab.pk, latest_round]) if latest_round else None
     steps = [
         step(
             _("Configure a build with checkpoints"),
@@ -247,7 +247,7 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
                 done=has_open_human,
                 current=has_run and not has_open_human,
                 action_url=(
-                    reverse("playtests:connect", args=[lab.pk, pending_human.pk])
+                    reverse("playtests:connect", args=[lab.pk, pending_human])
                     if pending_human
                     else (
                         reverse("playtests:new_round", args=[lab.pk, standard_build.pk], query={"players": 1})
@@ -290,9 +290,20 @@ def project(request, project_id):
             return HttpResponseBadRequest(_("Invalid round."))
         round_ = get_object_or_404(rounds, pk=destination)
         return redirect("playtests:review_round", project_id=lab.pk, round_id=round_.pk)
-    builds = list(lab.builds.all())
-    annotated_rounds = rounds.annotate(run_count=Count("runs", filter=Q(runs__expires_at__gt=timezone.now())))
-    page = page_of(annotated_rounds.order_by("-created_at", "-pk"), request.GET.get("page"))
+    builds = list(lab.builds.only("project_id", "label", "adapter"))
+    rounds = rounds.defer("label_canonical", "build__telemetry_definition").order_by("-created_at", "-pk")
+    page = page_of(rounds, request.GET.get("page"))
+    # Count unexpired runs only for the visible page, after pagination.
+    page_ids = [item.pk for item in page.object_list]
+    counts = dict(
+        lab_runs(request.user, lab)
+        .filter(round_id__in=page_ids)
+        .values("round_id")
+        .annotate(total=Count("pk"))
+        .values_list("round_id", "total")
+    )
+    for item in page.object_list:
+        item.run_count = counts.get(item.pk, 0)
     configurable = can_configure(request.user, lab)
     has_any_rounds = all_rounds.exists() if selected else page.paginator.count > 0
     guide = _first_playtest_guide(
@@ -333,14 +344,28 @@ def _uuid(value):
 @require_http_methods(["GET", "HEAD", "POST"])
 def round_detail(request, project_id, round_id):
     lab = project_for(request.user, project_id)
-    round_ = round_for(lab, round_id)
+    round_ = get_object_or_404(
+        lab_rounds(lab).select_related("invitation").defer("invitation__cover", "label_canonical"), pk=round_id
+    )
     reviewer = can_review(request.user, lab)
     decision_form = None
-    if request.method == "POST":
+    if request.method == "POST" or request.GET.get("decision") == "new":
         if not reviewer:
             return HttpResponseForbidden(_("You do not have permission to record decisions for this game."))
-        decision_form = DecisionForm(request.POST, round_=round_, user=request.user)
-        if decision_form.is_valid():
+        decision_form = DecisionForm(
+            request.POST if request.method == "POST" else None, round_=round_, user=request.user
+        )
+        if (
+            not decision_form.is_bound
+            and request.headers.get("HX-Request") == "true"
+            and request.headers.get("HX-Target") == "lab-new-decision"
+        ):
+            return draw(
+                request,
+                "playtests/_new_decision.html",
+                {"lab": lab, "round": round_, "decision_form": decision_form},
+            )
+        if decision_form.is_bound and decision_form.is_valid():
             decision = decision_form.save(commit=False)
             decision.created_by = request.user
             try:
@@ -376,7 +401,7 @@ def round_detail(request, project_id, round_id):
         )
         cache.set(key, summary, COHORT_CACHE_SECONDS)
     excluded = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
-    page.object_list = [decorate(observed_summary(run), run) for run in page.object_list]
+    page.object_list = list(reports_for(page.object_list, round_.build.adapter))
     notes = page_of(
         PlaytestDecision.objects.filter(round=round_).select_related(
             "evidence_run", "follow_up_build", "follow_up_round"
@@ -399,9 +424,7 @@ def round_detail(request, project_id, round_id):
         "can_review": reviewer,
         "can_configure": can_configure(request.user, lab),
         "notes": notes,
-        "decision_form": decision_form
-        if decision_form is not None
-        else (DecisionForm(round_=round_, user=request.user) if reviewer else None),
+        "decision_form": decision_form,
         "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
         "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
         "notes_next": page_link(request, "notes_page", notes.next_page_number()) if notes.has_next() else None,
@@ -452,7 +475,7 @@ def run_detail(request, project_id, round_id, run_id):
     round_ = round_for(lab, round_id)
     run = get_object_or_404(runs_for(request.user, lab, round_), pk=run_id)
     events = run.events.order_by("sequence")
-    report = decorate(observed_summary(run), run)
+    report = run_report(run)
     page = page_of(events.select_related("session"), request.GET.get("page"))
     context = {
         "lab": lab,
@@ -464,6 +487,8 @@ def run_detail(request, project_id, round_id, run_id):
         "comments": run.comments.all(),
         "related_runs": runs_for(request.user, lab, round_)
         .filter(tester=run.tester)
+        .select_related(None)
+        .only("pk")
         .exclude(pk=run.pk)
         .order_by("pk")[:20],
         "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
@@ -525,7 +550,7 @@ def round_export(request, project_id, round_id):
     runs = runs.filter(pk__lte=last_pk) if last_pk is not None else runs.none()
     summary = cohort(runs, round_.build.adapter, checkpoints=round_.build.telemetry_definition.get("checkpoints"))
     summary["summary_filter_exclusions"] = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
-    reports = (decorate(observed_summary(run), run) for run in runs.iterator(chunk_size=100))
+    reports = reports_for(runs, round_.build.adapter, stream=True)
     metadata = {
         "report_version": "1.0",
         "project_id": str(lab.pk),
@@ -550,7 +575,7 @@ def run_export(request, project_id, round_id, run_id):
     lab = project_for(request.user, project_id)
     round_ = round_for(lab, round_id)
     run = get_object_or_404(runs_for(request.user, lab, round_), pk=run_id)
-    report = decorate(observed_summary(run), run)
+    report = run_report(run)
     events = (
         {"session_id": str(session_id), "event": payload}
         for session_id, payload in run.events.order_by("sequence")

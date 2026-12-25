@@ -300,6 +300,18 @@ class StarterAdapterTests(LabFixture):
 
 
 class BoundedReviewTests(LabFixture):
+    def test_follow_up_labels_take_one_query_per_selector(self):
+        for i in range(4):
+            self.build.rounds.create(label=f"Next {i}", question="Ready?")
+        form = DecisionForm(round_=self.round, user=self.reviewer)
+        with self.assertNumQueries(2):
+            builds = str(form["follow_up_build"])
+            rounds = str(form["follow_up_round"])
+        self.assertIn("Build A · Game A (Studio A)", builds)
+        self.assertIn("Next 3 · Build A · Game A (Studio A)", rounds)
+        self.assertNotIn(str(self.round.pk), rounds)
+        self.assertNotIn(str(self.other_round.pk), rounds)
+
     def test_evidence_widget_never_renders_run_options_and_validates_scope(self):
         from .models import PlaytestTester
 

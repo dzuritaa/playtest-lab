@@ -1,5 +1,7 @@
 """Lab authorization is independent of studio membership."""
 
+REVIEW_ROLES = ("reviewer", "maintainer")
+
 
 def is_active_user(user):
     return bool(user and user.is_authenticated and user.is_active)
@@ -16,7 +18,7 @@ def _has_role(user, project, roles):
 def can_review(user, project):
     if not is_active_user(user):
         return False
-    return is_operator(user) or _has_role(user, project, ("reviewer", "maintainer"))
+    return is_operator(user) or _has_role(user, project, REVIEW_ROLES)
 
 
 def can_configure(user, project):

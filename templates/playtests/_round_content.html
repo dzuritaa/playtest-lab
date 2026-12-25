@@ -41,6 +41,14 @@
 <p>{% if note.evidence_available %}<a href="{% url 'playtests:run' lab.pk round.pk note.evidence_run_id %}">{% translate "Open reference run" %}</a>{% elif note.evidence_attached %}{% translate "Evidence expired or removed" %}{% else %}{% translate "No reference run" %}{% endif %}</p>
 {% if note.follow_up_build %}<p>{% blocktranslate with label=note.follow_up_build.label %}Follow-up build: {{ label }}{% endblocktranslate %}</p>{% endif %}{% if note.follow_up_round %}<p><a href="{% url 'playtests:review_round' lab.pk note.follow_up_round_id %}">{% blocktranslate with label=note.follow_up_round.label %}Follow-up round: {{ label }}{% endblocktranslate %}</a></p>{% endif %}{% if can_review %}<p><a class="btn btn--ghost" href="{% url 'playtests:edit_decision' lab.pk round.pk note.pk %}">{% translate "Edit decision" %}</a></p>{% endif %}</article>{% empty %}<p class="lab-muted">{% translate "No decisions recorded yet." %}</p>{% endfor %}
 {% if notes.has_other_pages %}<nav class="lab-pagination" aria-label="{% translate 'Decision pages' %}">{% if notes_previous %}<a href="{{ notes_previous }}#decisions">{% translate "Previous decisions" %}</a>{% endif %}<span>{{ notes.number }} / {{ notes.paginator.num_pages }}</span>{% if notes_next %}<a href="{{ notes_next }}#decisions">{% translate "More decisions" %}</a>{% endif %}</nav>{% endif %}
-{% if can_review %}<details class="lab-card lab-note-form" {% if decision_form.is_bound %}open{% endif %}><summary>{% translate "Record a gameplay decision" %}</summary><p>{% translate "Describe general findings. Avoid names, emails, UUIDs, and raw payloads; the reference link is cleared when its evidence expires." %}</p>
-<form method="post" action="{% url 'playtests:review_round' lab.pk round.pk %}">{% csrf_token %}{{ decision_form.non_field_errors }}{% for field in decision_form %}<div class="lab-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="btn btn--primary" type="submit">{% translate "Save decision" %}</button></form></details>{% else %}<p class="lab-muted">{% translate "Your access allows reading and downloading. An assigned reviewer can record decisions." %}</p>{% endif %}
+{% if can_review %}
+<div id="lab-new-decision">
+  {% if decision_form %}
+    {% include "playtests/_new_decision.html" %}
+  {% else %}
+    <a id="lab-decision-toggle" class="btn btn--secondary" href="{% querystring decision='new' %}#lab-new-decision"
+       hx-get="?decision=new" hx-target="#lab-new-decision">{% translate "Record a gameplay decision" %}</a>
+  {% endif %}
+</div>
+{% else %}<p class="lab-muted">{% translate "Your access allows reading and downloading. An assigned reviewer can record decisions." %}</p>{% endif %}
 </section></div>

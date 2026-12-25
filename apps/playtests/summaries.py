@@ -26,16 +26,10 @@ logger = logging.getLogger(__name__)
 SAFE_CODE = re.compile(r"^[a-z0-9_]{1,40}$")
 
 
-def current(run):
-    return bool(
-        run.summary
-        and run.rebuild_failed_at is None
-        and run.summary_version == get_adapter(run.round.build.adapter).SUMMARY_VERSION
-    )
-
-
-def observed_summary(run):
-    if current(run):
+def observed_summary(run, *, version=None):
+    if version is None:
+        version = descriptor(run.round.build.adapter).summary_version
+    if run.summary and run.rebuild_failed_at is None and run.summary_version == version:
         return dict(run.summary)
     # An unavailable summary contains no invented gameplay observations.
     return {"summary_unavailable": True, "coverage": run.coverage}

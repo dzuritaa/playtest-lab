@@ -8,9 +8,10 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -115,7 +116,13 @@ class ProjectAccessTests(LabFixture):
         PlaytestRound.objects.create(build=other_build, label="Excluded", question="Question?")
         self.client.force_login(self.reader)
         url = reverse("playtests:review_project", args=[self.lab.pk])
-        response = self.client.get(url, {"build": str(self.build.pk), "page": 1})
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url, {"build": str(self.build.pk), "page": 1})
+        initial_count = len(queries)
+        for i in range(3):
+            create_build(project=self.lab, label=f"Extra {i}", source_revision=f"extra-{i}")
+        with self.assertNumQueries(initial_count):
+            self.client.get(url, {"build": str(self.build.pk), "page": 1})
         page = response.context["rounds"]
         self.assertEqual(len(page), 50)
         self.assertEqual(page.paginator.count, 51)
@@ -165,6 +172,26 @@ class ProjectAccessTests(LabFixture):
         self.assertEqual(export.status_code, 200)
         self.assertIn("attachment", export["Content-Disposition"])
         self.assertNotContains(export, "Build B")
+
+    def test_project_listing_uses_only_the_callers_active_role_in_one_query(self):
+        PlaytestMembership.objects.create(project=self.other_lab, user=self.reader, role="maintainer")
+        PlaytestMembership.objects.create(project=self.third_lab, user=self.reader, role="reviewer", is_active=False)
+        self.client.force_login(self.reader)
+        url = reverse("playtests:projects")
+        # Session, account and the bounded project list, including permissions.
+        with self.assertNumQueries(3):
+            rows = self.client.get(url).json()["projects"]
+        self.assertEqual(
+            [(row["id"], row["can_review"]) for row in rows],
+            [
+                (str(self.lab.pk), False),
+                (str(self.other_lab.pk), True),
+            ],
+        )
+        self.client.force_login(self.operator)
+        rows = self.client.get(url).json()["projects"]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(row["can_review"] for row in rows))
 
     def test_anonymous_inactive_and_revoked_users_lose_access(self):
         self.assertEqual(self.client.get(self.detail()).status_code, 302)

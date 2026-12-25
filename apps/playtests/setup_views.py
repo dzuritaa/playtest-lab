@@ -264,7 +264,9 @@ def connection_checks(round_, *, latest, operator, can_open, closed, tutorial):
 @require_http_methods(["GET", "POST"])
 def connect(request, project_id, round_id):
     lab = project_for(request.user, project_id)
-    round_ = get_object_or_404(lab_rounds(lab), pk=round_id, build__adapter="standard-1")
+    round_ = get_object_or_404(
+        lab_rounds(lab).select_related("build__project__project__studio"), pk=round_id, build__adapter="standard-1"
+    )
     error = None
     configurable = can_configure(request.user, lab)
     operator = is_operator(request.user)
@@ -285,7 +287,13 @@ def connect(request, project_id, round_id):
             # Who changed collection on a shared server; identifiers only, no player data.
             logger.info("playtest_collection_changed action=%s round=%s user=%s", action, round_.pk, request.user.pk)
             return redirect("playtests:connect", project_id=lab.pk, round_id=round_.pk)
-    latest = PlaytestRun.objects.visible_to(request.user).filter(round=round_).order_by("-last_received_at").first()
+    latest = (
+        PlaytestRun.objects.visible_to(request.user)
+        .filter(round=round_)
+        .only("pk")
+        .order_by("-last_received_at")
+        .first()
+    )
     closed = bool(
         round_.collection_revoked_at or round_.closed_at or (round_.closes_at and timezone.now() >= round_.closes_at)
     )
@@ -300,9 +308,10 @@ def connect(request, project_id, round_id):
     checks = connection_checks(
         round_, latest=latest, operator=operator, can_open=can_open, closed=closed, tutorial=tutorial
     )
+    polled = request.method == "GET" and request.headers.get("HX-Request") == "true"
     return draw(
         request,
-        "playtests/setup/connect.html",
+        "playtests/setup/_connection_steps.html" if polled else "playtests/setup/connect.html",
         {
             "lab": lab,
             "round": round_,
@@ -318,7 +327,7 @@ def connect(request, project_id, round_id):
             "checks": checks,
             "accepting": all(check["ok"] for check in checks[:-1]),
             "ready": all(check["ok"] for check in checks),
-            "polled": request.headers.get("HX-Request") == "true",
+            "polled": polled,
             "error": error,
         },
     )

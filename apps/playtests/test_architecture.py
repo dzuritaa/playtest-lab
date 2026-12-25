@@ -407,7 +407,6 @@ class ReviewScalingTests(LabFixture):
 
         with (
             CaptureQueriesContext(connection) as queries,
-            patch("apps.playtests.review.observed_summary", wraps=observed_summary) as individual,
             patch("apps.playtests.cohorts.observed_summary", wraps=observed_summary) as summarize,
         ):
             response = self.client.get(
@@ -418,10 +417,12 @@ class ReviewScalingTests(LabFixture):
         self.assertEqual(response.context["runs"].paginator.count, 1005)
         self.assertTrue(response.context["summary"]["truncated"])
         self.assertEqual(response.context["summary"]["runs"], 1000)
-        self.assertEqual(summarize.call_count, 1000)
-        self.assertEqual(individual.call_count, 50)
+        self.assertEqual(summarize.call_count, 1000 + 50)
         sql = [query["sql"].lower() for query in queries]
-        self.assertTrue(any("limit 50 offset 50" in query for query in sql))
+        reports = [query for query in sql if "playtests_playtestrun" in query and "limit " in query]
+        self.assertTrue(any("limit 50 offset 50" in query for query in reports))
+        self.assertTrue(any("limit 1000" in query for query in reports))
+        self.assertFalse(any("telemetry_definition" in query for query in reports))
         self.assertFalse(any("playtests_playtestevent" in query for query in sql))
 
     def test_stale_summaries_are_explicit_without_event_replay_on_get(self):

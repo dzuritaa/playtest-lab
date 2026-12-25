@@ -248,6 +248,7 @@ class InvitationTests(ProjectFixture):
         self.client.force_login(self.reader)
         detail = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
         self.assertContains(detail, "1 response")
+        self.assertIn("cover", detail.context["round"].invitation.get_deferred_fields())
         self.assertNotContains(detail, self.url)
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(self.manage), "1 response")

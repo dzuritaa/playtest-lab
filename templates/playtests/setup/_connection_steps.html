@@ -1,0 +1,28 @@
+{% load i18n %}
+  <li class="lab-card">
+    <h2 id="lab-checklist-heading">{% translate "Check the connection" %}</h2>
+    <div id="lab-label-card">
+      {% if round_label_sha256 %}
+        <p><a href="{% url 'playtests:label' round.pk %}">{% translate "Data label" %}</a> · {% translate "Anyone with the link can see what the game records. Check it before opening the round." %}</p>
+        <details id="lab-hash-{{ round_label_sha256 }}" hx-preserve><summary>SHA-256</summary><code>{{ round_label_sha256 }}</code></details>
+      {% endif %}
+    </div>
+    {% include "playtests/setup/_checklist.html" %}
+  </li>
+  {% if round.closes_at %}
+  <li class="lab-card">
+    <h2>{% translate "Get the game configuration" %}</h2>
+    <div id="lab-label-status">
+      {% if round.label_status == "draft" %}
+        <p>{% translate "DRAFT — The data label can change until the round opens. After opening, download the FINAL configuration again and replace the draft in Unity before sharing the build." %}</p>
+        <a href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download draft for testing" %}</a>
+      {% else %}
+        <p>{% translate "FINAL — The data label is frozen. Replace any draft in Unity with this configuration." %}</p>
+        <a class="btn {% if accepting and not latest %}btn--primary{% else %}btn--secondary{% endif %}" href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download client configuration" %}</a>
+      {% endif %}
+      <details class="lab-build-notes" id="lab-cli-{{ round.label_status }}" hx-preserve><summary>{% translate "Optional command line checks" %}</summary>
+        <code>playtest init --from playtest-{{ round.label_status }}-{{ round.pk }}.json</code><br><code>playtest doctor</code>
+      </details>
+    </div>
+  </li>
+  {% endif %}

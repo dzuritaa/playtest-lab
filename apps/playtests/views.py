@@ -1,11 +1,12 @@
 """Collection configuration JSON routes; the HTML review interface lives in review.py."""
 
+from django.db.models import F, Q, Value
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_safe
 
-from .models import PlaytestProject
-from .permissions import can_review
+from .models import PlaytestBuild, PlaytestProject
+from .permissions import REVIEW_ROLES, is_operator
 from .privacy import private
 from .queries import lab_rounds, project_for
 
@@ -54,29 +55,30 @@ def round_data(round_):
     }
 
 
-def project_data(project, user):
-    return {
-        "id": str(project.pk),
-        "title": project.project.title,
-        "studio": project.project.studio.name,
-        "is_enabled": project.is_enabled,
-        "is_archived": project.is_archived,
-        "can_review": can_review(user, project),
-    }
+def project_data(user):
+    # For non-operators visible_to already joins the user's unique active membership.
+    visible = PlaytestProject.objects.visible_to(user)
+    review = Value(True) if is_operator(user) else Q(memberships__role__in=REVIEW_ROLES)
+    return visible.values(
+        "id",
+        "is_enabled",
+        "is_archived",
+        title=F("project__title"),
+        studio=F("project__studio__name"),
+        can_review=review,
+    )
 
 
 @private
 @require_safe
 def projects(request):
-    visible = PlaytestProject.objects.visible_to(request.user).select_related("project__studio")
-    # Configuration-only bounded listing. The review interface is review.
-    return private_json({"projects": [project_data(item, request.user) for item in visible[:100]]})
+    return private_json({"projects": list(project_data(request.user)[:100])})
 
 
 @private
 @require_safe
 def project(request, project_id):
-    return private_json(project_data(project_for(request.user, project_id), request.user))
+    return private_json(get_object_or_404(project_data(request.user), pk=project_id))
 
 
 @private
@@ -100,14 +102,15 @@ def round_detail(request, project_id, round_id):
 @private
 @require_safe
 def export(request, project_id):
-    lab = project_for(request.user, project_id)
+    lab = get_object_or_404(project_data(request.user), pk=project_id)
+    builds = PlaytestBuild.objects.filter(project_id=lab["id"])
     return private_json(
         {
-            "project": project_data(lab, request.user),
-            "builds": [build_data(item) for item in lab.builds.order_by("created_at")[:100]],
-            "rounds": [round_data(item) for item in lab_rounds(lab).order_by("created_at")[:100]],
+            "project": lab,
+            "builds": [build_data(item) for item in builds.order_by("created_at")[:100]],
+            "rounds": [round_data(item) for item in lab_rounds(lab["id"]).order_by("created_at")[:100]],
             "scope": "configuration_only",
             "limit_per_collection": 100,
         },
-        attachment=f"playtest-project-{lab.pk}.json",
+        attachment=f"playtest-project-{project_id}.json",
     )

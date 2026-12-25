@@ -10,7 +10,9 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -80,6 +82,27 @@ class FirstGameTests(TestCase):
 
 
 class DefinitionTests(SimpleTestCase):
+    def test_custom_events_use_their_own_schema_and_current_build_definition(self):
+        definition = {
+            **DEFAULT_DEFINITION,
+            "events": [
+                {"name": "jump", "fields": [{"name": "high", "type": "boolean"}]},
+                {"name": "land", "fields": []},
+            ],
+        }
+        event: dict[str, Any] = {"type": "custom_event", "data": {"name": "jump", "properties": {"high": True}}}
+        validate_events(definition, [event])
+        names: tuple[object, ...] = ("land", "unknown", None, [])
+        for name in names:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "event_properties_invalid"):
+                validate_events(definition, [{**event, "data": {**event["data"], "name": name}}])
+        definition["events"][0]["fields"] = []
+        with self.assertRaisesRegex(ValueError, "event_properties_invalid"):
+            validate_events(definition, [event])
+        definition["events"].append({"name": "land", "fields": []})
+        with self.assertRaisesRegex(ValueError, "duplicate_event_name"):
+            validate_events(definition, [])
+
     def test_closed_definitions_and_property_types(self):
         definition: dict[str, Any] = {
             **deepcopy(DEFAULT_DEFINITION),
@@ -256,6 +279,9 @@ class StandardTests(ProjectFixture):
             polled = self.client.get(connect, HTTP_HX_REQUEST="true")
             self.assertContains(polled, "Server collection is disabled.")
             self.assertNotContains(polled, 'role="alert"')
+            for element in ("lab-checklist", "lab-label-status", "lab-label-card"):
+                self.assertContains(polled, f'id="{element}"')
+            self.assertNotContains(polled, "Connect your game")
         rounds.update(browser_origin="")
         ready_wait = self.client.get(connect)
         self.assertContains(ready_wait, 'hx-select-oob="#lab-label-status,#lab-label-card"')
@@ -336,7 +362,10 @@ class StandardTests(ProjectFixture):
         data = self.client.get(export).json()
         self.assertEqual(len(data["runs"]), 3)
         self.assertEqual(data["summary"], {**summary, "summary_filter_exclusions": 0})
-        download = self.client.get(reverse("playtests:round_aggregates", args=args)).json()
+        with CaptureQueriesContext(connection) as queries:
+            download = self.client.get(reverse("playtests:round_aggregates", args=args)).json()
+        self.assertFalse(any("playtests_playtesttester" in query["sql"] for query in queries))
+        self.assertEqual(download["summary"]["testers"], 2)
         self.assertFalse(download["is_test"])
         self.assertEqual(download["summary"], summary)
 
@@ -380,6 +409,15 @@ class StandardTests(ProjectFixture):
             self.assertNotIn(tester.encode(), rejected.content)
         detail = self.client.get(reverse("playtests:round_export", args=args), {"tester": tester}).json()
         self.assertEqual(detail["runs"][0]["tester_id"], tester)
+
+    def test_standard_event_is_closed_and_validates_shared_fields_before_admission(self):
+        changes: tuple[dict[str, Any], ...] = ({"extra": 0}, {"clock": {}}, {"event_id": "invalid"}, {"sequence": 0})
+        for change in changes:
+            with self.subTest(change=change):
+                batch = deepcopy(self.body)
+                batch["events"][0].update(change)
+                self.assertEqual(self.post(batch).status_code, 422)
+        self.assertFalse(PlaytestRateWindow.objects.exists())
 
     def test_undeclared_event_rejected_without_writing_a_run(self):
         self.body["events"][1]["data"]["name"] = "not_declared"

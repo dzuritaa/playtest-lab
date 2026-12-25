@@ -91,10 +91,18 @@ class DecisionForm(forms.ModelForm):
             label=self.Meta.labels["evidence_run"],
             widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
         )
-        self.fields["follow_up_build"].queryset = PlaytestBuild.objects.filter(project_id=round_.build.project_id)
-        self.fields["follow_up_round"].queryset = PlaytestRound.objects.filter(
-            build__project_id=round_.build.project_id
-        ).exclude(pk=round_.pk)
+        # Both option labels include the game and studio via the models' __str__.
+        self.fields["follow_up_build"].queryset = (
+            PlaytestBuild.objects.filter(project_id=round_.build.project_id)
+            .select_related("project__project__studio")
+            .only("label", "project__project__title", "project__project__studio__name")
+        )
+        self.fields["follow_up_round"].queryset = (
+            PlaytestRound.objects.filter(build__project_id=round_.build.project_id)
+            .exclude(pk=round_.pk)
+            .select_related("build__project__project__studio")
+            .only("label", "build__label", "build__project__project__title", "build__project__project__studio__name")
+        )
 
     def clean_evidence_run(self):
         pk = self.cleaned_data["evidence_run"]

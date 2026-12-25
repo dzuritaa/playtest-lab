@@ -88,9 +88,9 @@ def validate_definition(value):
 
 
 @lru_cache(maxsize=128)
-def property_validator(encoded):
+def property_validators(encoded):
     definition = validate_definition(json.loads(encoded))
-    choices = []
+    validators = {}
     for event in definition["events"]:
         properties = {}
         for field in event["fields"]:
@@ -102,15 +102,20 @@ def property_validator(encoded):
                 if kind == "boolean"
                 else {"type": kind, "minimum": field["min"], "maximum": field["max"]}
             )
-        choices.append(closed({"name": {"const": event["name"]}, "properties": closed(properties)}))
-    return Draft202012Validator({"oneOf": choices} if choices else False)
+        name = event["name"]
+        validators[name] = Draft202012Validator(closed({"name": {"const": name}, "properties": closed(properties)}))
+    return validators
 
 
 def validate_events(definition, events):
-    validate_definition(definition)
-    validator = property_validator(json.dumps(definition, sort_keys=True, allow_nan=False))
+    # The cache validates the complete definition on a miss, including unique event names.
+    validators = property_validators(json.dumps(definition, sort_keys=True, allow_nan=False))
     for event in events:
         if event["type"] == "checkpoint" and event["data"]["name"] not in definition["checkpoints"]:
             raise ValueError("checkpoint_not_declared")
         if event["type"] == "custom_event":
-            require_valid(validator, event["data"], "event_properties_invalid")
+            data = event["data"]
+            name = data.get("name") if isinstance(data, dict) else None
+            validator = validators.get(name) if isinstance(name, str) else None
+            if validator is None or not validator.is_valid(data):
+                raise ValueError("event_properties_invalid at / (oneOf)")

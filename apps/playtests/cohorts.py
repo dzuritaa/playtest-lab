@@ -2,16 +2,42 @@
 
 from django.utils.translation import gettext as _
 
+from .adapters import descriptor
 from .policy import limits
 from .reporting import cohort_for
 from .summaries import available_runs, observed_summary
 
 
-def decorate(report, run):
+def reports_for(runs, adapter, *, stream=False):
+    # Each selection belongs to one round. Never fetch its build definition per run.
+    rows = runs.values_list(
+        "pk",
+        "tester__client_id",
+        "summary",
+        "summary_version",
+        "rebuild_failed_at",
+        "coverage",
+        "first_received_at",
+        "expires_at",
+        "last_received_at",
+        named=True,
+    )
+    version = descriptor(adapter).summary_version
+    label = _("Tester %(id)s")
+    for row in rows.iterator(chunk_size=100) if stream else rows:
+        yield decorate(observed_summary(row, version=version), row, row.tester__client_id, label)
+
+
+def run_report(run):
+    return decorate(observed_summary(run), run, run.tester.client_id, _("Tester %(id)s"))
+
+
+def decorate(report, run, tester_id, label):
+    tester_id = str(tester_id)
     report.update(
         id=run.pk,
-        tester_id=str(run.tester.client_id),
-        tester_label=_("Tester %(id)s") % {"id": str(run.tester.client_id)[:8]},
+        tester_id=tester_id,
+        tester_label=label % {"id": tester_id[:8]},
         first_received_at=run.first_received_at,
         expires_at=run.expires_at,
         last_received_at=run.last_received_at,
@@ -22,7 +48,20 @@ def decorate(report, run):
 def cohort(runs, adapter, *, total=None, checkpoints=None):
     limit = limits()["cohort_limit"]
     # Aggregation is an explicit bounded sample; pagination/exports still span all runs.
-    reports = [decorate(observed_summary(run), run) for run in runs[:limit]]
+    if adapter == "standard-1":
+        # Standard aggregates only count distinct testers. Within a round the FK
+        # is unique per client ID, so no tester join, labels or timestamps are needed.
+        version = descriptor(adapter).summary_version
+        rows = runs[:limit].values_list(
+            "tester_id", "summary", "summary_version", "rebuild_failed_at", "coverage", named=True
+        )
+        reports = []
+        for row in rows:
+            report = observed_summary(row, version=version)
+            report["tester_id"] = row.tester_id
+            reports.append(report)
+    else:
+        reports = list(reports_for(runs[:limit], adapter))
     observations = [report for report in reports if not report.get("summary_unavailable")]
     summary = cohort_for(adapter, observations)
     if checkpoints is not None:
