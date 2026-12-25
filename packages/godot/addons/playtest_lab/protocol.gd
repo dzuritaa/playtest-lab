@@ -1,5 +1,6 @@
+@tool
 extends RefCounted
-## Validation for a final standard-1 configuration and the server's receipt.
+## Validation for a final standard-1 configuration, custom events and the server's receipt.
 
 const ID := "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z"
 const NAME := "^[a-z][a-z0-9_]{0,47}\\z"
@@ -94,6 +95,44 @@ static func valid_definition(value: Variant) -> bool:
             seen[event.name][field.name] = true
             fields += 1
     return fields <= 96
+
+
+static func valid_custom_event(definition: Dictionary, event_name: String, properties: Dictionary) -> bool:
+    for event in definition.events:
+        if event.name != event_name:
+            continue
+        if properties.size() != event.fields.size():
+            return false
+        # Dictionary lookups also match StringName keys. Require JSON strings before lookup.
+        for key in properties:
+            if not key is String:
+                return false
+        for field in event.fields:
+            var value: Variant = properties.get(field.name)
+            match field.type:
+                "boolean":
+                    if not value is bool:
+                        return false
+                "enum":
+                    if not value is String or value not in field.choices:
+                        return false
+                "number", "integer":
+                    if not number(value) or value < field.min or value > field.max:
+                        return false
+                    if field.type == "integer" and value != floorf(value):
+                        return false
+        return true
+    return false
+
+
+static func read_config(path: String) -> Dictionary:
+    var file := FileAccess.open(path, FileAccess.READ)
+    if not file or file.get_length() > 65536:
+        return {}
+    var document := JSON.new()
+    if document.parse(file.get_as_text()) != OK or not valid_config(document.data):
+        return {}
+    return document.data
 
 
 static func valid_config(value: Variant) -> bool:

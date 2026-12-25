@@ -1,15 +1,18 @@
 extends ScrollContainer
 ## A playable checkpoint walkthrough. Playing without sharing follows the same path.
 
-const Client := preload("res://playtest_client.gd")
+const Client := preload("res://addons/playtest_lab/playtest_client.gd")
 const OFFLINE := ["intro", "movement", "finish"]
 @export_file("*.json") var configuration_path := "res://playtest.json"
-var client := Client.new()
+var client: Client
 var panel := VBoxContainer.new()
 var status: Label
 var share := Button.new()
 var private_play := Button.new()
 var advance := Button.new()
+var route_button := Button.new()
+var route: Label
+var record_route := false
 var stop := Button.new()
 var save := Button.new()
 var show_id := Button.new()
@@ -37,7 +40,10 @@ func _button(button: Button, text: String, action: Callable) -> void:
 
 
 func _ready() -> void:
-    add_child(client)
+    client = get_node_or_null("/root/PlaytestLab") as Client
+    if not client:
+        client = Client.new()
+        add_child(client)
     var configured := client.load_configuration(configuration_path)
     steps = client.checkpoints() if configured else OFFLINE.duplicate()
     var margin := MarginContainer.new()
@@ -50,6 +56,9 @@ func _ready() -> void:
 
     _label("Playtest Lab    /    Godot", 26)
     _label("Follow the checkpoints with or without sharing. If you agree, the game sends run starts, checkpoints, outcomes, relative times and random IDs. Detailed records expire after six calendar months.")
+    record_route = client.accepts_event("route_opened", {"before_first_checkpoint": true})
+    if record_route:
+        _label("If you share, the game also records each time you open the route and whether you have reached a checkpoint yet.")
     if configured:
         _label("Data label code    " + client.label_code())
         var link := LinkButton.new()
@@ -61,7 +70,9 @@ func _ready() -> void:
     _button(share, "I agree to share this session and play", _start.bind(true))
     share.disabled = not configured
     _button(advance, "", _advance)
-    advance.hide()
+    _button(route_button, "Show route", _toggle_route)
+    route = _label("  →  ".join(steps))
+    route.hide()
     _button(show_id, "Show my deletion ID", _show_id)
     _button(save, "Export my local record", _save)
     _button(stop, "Stop sharing and clear this session", _stop)
@@ -81,6 +92,13 @@ func _start(sharing: bool) -> void:
         return
     active = true
     index = 0
+    _refresh()
+
+
+func _toggle_route() -> void:
+    route.visible = not route.visible
+    if route.visible and record_route and client.is_sharing():
+        client.custom_event("route_opened", {"before_first_checkpoint": index == 0})
     _refresh()
 
 
@@ -106,6 +124,10 @@ func _refresh() -> void:
     private_play.visible = not active and client.deletion_id().is_empty()
     share.visible = not active and (client.is_sharing() or client.deletion_id().is_empty())
     share.text = "Play another run and share" if client.is_sharing() else "I agree to share this session and play"
+    if not active:
+        route.hide()
+    route_button.visible = active and not steps.is_empty()
+    route_button.text = "Hide route" if route.visible else "Show route"
     advance.visible = active
     advance.text = "Reach checkpoint    /    " + steps[index] if index < steps.size() else "Finish run"
     for button in [show_id, save, stop]:

@@ -1,16 +1,16 @@
 {% extends "playtests/base.html" %}{% load i18n %}
 {% block lab_content %}
 <p><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a></p>
-<h1>{% translate "Connect the Unity Editor" %}</h1>
+<h1>{% translate "Connect Unity or Godot" %}</h1>
 <section class="lab-card lab-setup-form">
-<p>{% translate "In Unity, open Tools → Playtest Lab. Copy these values, connect and select an open round." %}</p>
+<p>{% translate "Open Tools → Playtest Lab in Unity or Project → Tools → Playtest Lab in Godot. Copy these values, connect and select an open round." %}</p>
 <div class="lab-field"><label for="lab-server">{% translate "Server URL" %}</label><input id="lab-server" readonly value="{{ PUBLIC_BASE_URL }}"></div>
 <div class="lab-field"><label for="lab-project">{% translate "Project ID" %}</label><input id="lab-project" readonly value="{{ lab.pk }}"></div>
 {% if secret %}<div class="lab-field"><label for="lab-token">{% translate "Temporary token" %}</label><input id="lab-token" readonly autocomplete="off" value="{{ secret }}"></div>{% endif %}
 <p>{% translate "This private token lasts 15 minutes. It can import settings and send synthetic tests. Never put it in your game or share it with players." %}</p>
 <form method="post">{% csrf_token %}
   {% if active %}<p>{% blocktranslate with expiry=active.expires_at|date:"H:i T" %}Your connection expires at {{ expiry }}. A new token replaces the previous one.{% endblocktranslate %}</p>
-    <button name="action" value="disconnect" class="btn btn--secondary">{% translate "Disconnect Unity" %}</button>
+    <button name="action" value="disconnect" class="btn btn--secondary">{% translate "Revoke editor token" %}</button>
   {% endif %}
   {% if not secret %}<button name="action" value="pair" class="btn btn--primary">{% translate "Generate temporary token" %}</button>{% endif %}
 </form>

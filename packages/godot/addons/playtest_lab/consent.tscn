@@ -1,0 +1,177 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="consent.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+content_margin_left = 22.0
+content_margin_top = 22.0
+content_margin_right = 22.0
+content_margin_bottom = 22.0
+bg_color = Color(0.08627, 0.14118, 0.18039, 1.0)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0, 0, 0, 0.24)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.16078, 0.27059, 0.32549, 1.0)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.21176, 0.36863, 0.41569, 1.0)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+draw_center = false
+border_color = Color(0.52157, 0.89412, 0.81176, 1.0)
+border_width_top = 2
+border_width_bottom = 2
+border_width_left = 2
+border_width_right = 2
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="Theme" id="Theme"]
+Button/colors/font_color = Color(1.0, 1.0, 1.0, 1.0)
+Button/styles/normal = SubResource("Button")
+Button/styles/hover = SubResource("Hover")
+Button/styles/focus = SubResource("Focus")
+Button/styles/pressed = SubResource("Hover")
+Label/colors/font_color = Color(0.82745, 0.87059, 0.89804, 1.0)
+VBoxContainer/constants/separation = 12
+
+[node name="PlaytestConsent" type="CanvasLayer"]
+layer = 99
+script = ExtResource("1")
+
+[node name="Shade" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02353, 0.07451, 0.11373, 0.85098)
+theme = SubResource("Theme")
+
+[node name="Center" type="CenterContainer" parent="Shade"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Shade/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("Card")
+
+[node name="Scroll" type="ScrollContainer" parent="Shade/Center/Card"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(464, 400)
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Body" type="VBoxContainer" parent="Shade/Center/Card/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Brand" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52157, 0.89412, 0.81176, 1.0)
+theme_override_font_sizes/font_size = 14
+text = "PLAYTEST LAB"
+
+[node name="Title" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 1.0, 1.0, 1.0)
+theme_override_font_sizes/font_size = 26
+text = "Share this playtest?"
+autowrap_mode = 3
+
+[node name="Description" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="LabelLink" type="LinkButton" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 2
+theme_override_colors/font_color = Color(0.52157, 0.89412, 0.81176, 1.0)
+
+[node name="Info" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="Privacy" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="Status" type="Label" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 0.85882, 0.6, 1.0)
+autowrap_mode = 3
+
+[node name="Private" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Play without sharing"
+
+[node name="Share" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Share and play"
+
+[node name="Back" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back to game"
+
+[node name="ShowID" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Export" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Record" type="LineEdit" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+editable = false
+visible = false
+
+[node name="Stop" type="Button" parent="Shade/Center/Card/Scroll/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1.0, 0.79216, 0.74118, 1.0)
+
+[node name="Badge" type="Button" parent="."]
+offset_left = 12.0
+offset_top = 12.0
+visible = false
+theme = SubResource("Theme")
+text = "Playtest Lab"

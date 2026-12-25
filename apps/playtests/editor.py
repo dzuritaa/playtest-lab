@@ -1,4 +1,4 @@
-"""Temporary Unity Editor pairing. No project secrets appear in build settings."""
+"""Temporary game editor pairing. No project secrets appear in build settings."""
 
 from datetime import timedelta
 import hashlib
@@ -40,7 +40,7 @@ def pair(request, project_id):
                 project=lab,
                 scope="editor",
                 issued_to=request.user,
-                label="Unity Editor",
+                label="Game editor",
                 digest=hashlib.sha256(secret.encode()).hexdigest(),
                 expires_at=timezone.now() + timedelta(minutes=15),
             )

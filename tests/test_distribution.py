@@ -10,13 +10,64 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
-from scripts import build_reference_packages
+from scripts import build_godot_sdk, build_reference_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class DistributionTests(unittest.TestCase):
+    def test_godot_sdk_installs_without_sample_or_round_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            with ZipFile(build_godot_sdk.build(target)) as archive:
+                self.assertCountEqual(
+                    archive.namelist(),
+                    [
+                        f"addons/playtest_lab/{name}"
+                        for name in (
+                            "playtest_client.gd",
+                            "protocol.gd",
+                            "autoload.gd",
+                            "autoload.gd.uid",
+                            "plugin.cfg",
+                            "plugin.gd",
+                            "editor_connection.gd",
+                            "consent.tscn",
+                            "consent.gd",
+                            "trigger.gd",
+                            "checkpoint.gd",
+                            "finish.gd",
+                            "README.md",
+                            "LICENSE",
+                        )
+                    ],
+                )
+                archive.extractall(target)
+            if shutil.which("godot"):
+                (target / "project.godot").write_text("config_version=5\n")
+                (target / "check.gd").write_text(
+                    """extends SceneTree
+const Client := preload("res://addons/playtest_lab/playtest_client.gd")
+func _initialize() -> void:
+    var client := Client.new()
+    root.add_child(client)
+    assert(not client.load_configuration() and not client.is_sharing())
+    print("SDK READY")
+    quit()
+"""
+                )
+                result = subprocess.run(
+                    ["godot", "--headless", "--path", folder, "--script", "res://check.gd"],
+                    env={**os.environ, "HOME": folder, "XDG_DATA_HOME": folder},
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("SDK READY", result.stdout, result.stderr)
+
     def test_isolated_core_starts_and_optional_packages_restore_historical_contracts(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder)

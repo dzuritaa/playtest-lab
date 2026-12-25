@@ -1,7 +1,7 @@
 extends Node
 ## Session-only standard-1 client for desktop Godot games. Add as a child before opting in.
 
-const Protocol := preload("res://protocol.gd")
+const Protocol := preload("protocol.gd")
 const MAX_EVENTS := 1024
 const BATCH_SIZE := 16
 const MAX_AGE_MS := 604800000
@@ -33,14 +33,9 @@ func _ready() -> void:
 func load_configuration(path := "res://playtest.json") -> bool:
     if not _tester.is_empty():
         return _fail("Stop sharing and clear this session before changing rounds.")
-    _config = {}
-    var file := FileAccess.open(path, FileAccess.READ)
-    if not file or file.get_length() > 65536:
-        return _fail("Add the final playtest.json to the project to enable sharing.")
-    var document := JSON.new()
-    if document.parse(file.get_as_text()) != OK or not Protocol.valid_config(document.data):
-        return _fail("Use the final standard-1 configuration downloaded after opening the round.")
-    _config = document.data
+    _config = Protocol.read_config(path)
+    if _config.is_empty():
+        return _fail("Add the final standard-1 playtest.json downloaded after opening the round.")
     last_error = ""
     return true
 
@@ -63,6 +58,10 @@ func is_sharing() -> bool:
     return _sharing
 
 
+func has_active_run() -> bool:
+    return _sharing and not _run.is_empty()
+
+
 func deletion_id() -> String:
     return _tester
 
@@ -76,12 +75,20 @@ func _fail(message: String) -> bool:
     return false
 
 
+func is_test_round() -> bool:
+    return not _config.is_empty() and _config.is_test
+
+
+func can_begin_run() -> bool:
+    return is_inside_tree() and OS.has_feature("pc") and _run.is_empty() and _open() and _event_count < MAX_EVENTS
+
+
 func _open() -> bool:
     return not _config.is_empty() and Time.get_unix_time_from_system() < Protocol.timestamp(_config.closes_at)
 
 
 func opt_in() -> bool:
-    if not _tester.is_empty() or not is_inside_tree() or not OS.has_feature("pc") or not _open():
+    if not _tester.is_empty() or not can_begin_run():
         return _fail("Start a fresh desktop session with an open round before sharing.")
     _tester = Protocol.new_id()
     _sharing = true
@@ -92,7 +99,7 @@ func opt_in() -> bool:
 
 
 func begin_run() -> bool:
-    if not _sharing or not _run.is_empty() or not _open():
+    if not _sharing or not can_begin_run():
         return _fail("Opt in before starting a run in an open round.")
     _run = Protocol.new_id()
     _session = Protocol.new_id()
@@ -106,6 +113,18 @@ func checkpoint(checkpoint_name: String) -> bool:
     if _config.is_empty() or checkpoint_name not in _config.definition.checkpoints:
         return _fail("Use a checkpoint declared in the build.")
     return _record("checkpoint", {"name": checkpoint_name})
+
+
+## Checks only the build definition. Does not require consent or record anything.
+func accepts_event(event_name: String, properties: Dictionary = {}) -> bool:
+    return not _config.is_empty() and Protocol.valid_custom_event(_config.definition, event_name, properties)
+
+
+func custom_event(event_name: String, properties: Dictionary = {}) -> bool:
+    if not accepts_event(event_name, properties):
+        return _fail("Use a declared event with exactly the properties and values allowed by the build.")
+    # Valid properties are scalars. Keep a snapshot even if the game reuses the dictionary.
+    return _record("custom_event", {"name": event_name, "properties": properties.duplicate()})
 
 
 func finish_run(outcome := "completed") -> bool:
@@ -181,7 +200,7 @@ func _process(_delta: float) -> void:
     add_child(_http)
     _http.request_completed.connect(_received.bind(_http))
     var endpoint: String = _config.server_url.trim_suffix("/") + "/api/playtests/v1/batches/"
-    var err := _http.request(endpoint, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(_history[_sent]))
+    var err := _http.request(endpoint, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(_history[_sent], "", true, true))
     if err != OK:
         _received(HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray(), _http)
 

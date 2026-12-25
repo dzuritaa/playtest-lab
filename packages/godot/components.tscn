@@ -1,0 +1,90 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/playtest_lab/consent.tscn" id="1"]
+[ext_resource type="Script" path="res://addons/playtest_lab/checkpoint.gd" id="2"]
+[ext_resource type="Script" path="res://addons/playtest_lab/finish.gd" id="3"]
+
+[node name="Relay" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.055, 0.104, 0.145, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Steps" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(340, 0)
+theme_override_constants/separation = 18
+
+[node name="Brand" type="Label" parent="Center/Steps"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52, 0.89, 0.81, 1)
+theme_override_font_sizes/font_size = 14
+text = "PLAYTEST LAB    /    GODOT"
+
+[node name="Title" type="Label" parent="Center/Steps"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Signal relay"
+
+[node name="Intro" type="Button" parent="Center/Steps"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+text = "01    Power up the relay"
+
+[node name="PlaytestCheckpoint" type="Node" parent="Center/Steps/Intro"]
+script = ExtResource("2")
+trigger_signal = "pressed"
+checkpoint_name = "intro"
+
+[node name="Movement" type="Button" parent="Center/Steps"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+text = "02    Rotate the antenna"
+
+[node name="PlaytestCheckpoint" type="Node" parent="Center/Steps/Movement"]
+script = ExtResource("2")
+trigger_signal = "pressed"
+checkpoint_name = "movement"
+
+[node name="Finish" type="Button" parent="Center/Steps"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+text = "03    Transmit the signal"
+
+[node name="PlaytestCheckpoint" type="Node" parent="Center/Steps/Finish"]
+script = ExtResource("2")
+trigger_signal = "pressed"
+checkpoint_name = "finish"
+
+[node name="PlaytestFinish" type="Node" parent="Center/Steps/Finish"]
+script = ExtResource("3")
+trigger_signal = "pressed"
+outcome = "completed"
+
+[node name="Replay" type="Button" parent="Center/Steps"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+text = "Signal sent    /    Play again"
+
+[node name="PlaytestConsent" parent="." instance=ExtResource("1")]
+visible = false
+
+[connection signal="pressed" from="Center/Steps/Intro" to="Center/Steps/Intro" method="hide"]
+[connection signal="pressed" from="Center/Steps/Intro" to="Center/Steps/Movement" method="show"]
+[connection signal="pressed" from="Center/Steps/Movement" to="Center/Steps/Movement" method="hide"]
+[connection signal="pressed" from="Center/Steps/Movement" to="Center/Steps/Finish" method="show"]
+[connection signal="pressed" from="Center/Steps/Finish" to="Center/Steps/Finish" method="hide"]
+[connection signal="pressed" from="Center/Steps/Finish" to="Center/Steps/Replay" method="show"]
+[connection signal="pressed" from="Center/Steps/Replay" to="PlaytestConsent" method="prompt"]
+[connection signal="play_requested" from="PlaytestConsent" to="Center/Steps/Replay" method="hide"]
+[connection signal="play_requested" from="PlaytestConsent" to="Center/Steps/Intro" method="show"]

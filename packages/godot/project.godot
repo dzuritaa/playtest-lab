@@ -4,10 +4,16 @@ config_version=5
 config/name="Playtest Lab Godot"
 run/main_scene="res://main.tscn"
 
+[autoload]
+PlaytestLab="*res://addons/playtest_lab/autoload.gd"
+
 [display]
 window/size/viewport_width=840
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/playtest_lab/plugin.cfg")
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

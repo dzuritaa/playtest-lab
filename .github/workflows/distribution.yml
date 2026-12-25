@@ -13,6 +13,8 @@ on:
       - "apps/playtests/adapters/**"
       - "pyproject.toml"
       - "uv.lock"
+      - "packages/godot/**"
+      - "scripts/build_godot_sdk.py"
       - "scripts/build_cli.py"
       - "scripts/build_reference_packages.py"
       - "scripts/playtest.py"
@@ -41,6 +43,7 @@ jobs:
       - run: uv run --python ${{ env.PYTHON_VERSION }} python -m unittest discover -s tests -v
       - run: uv run --python ${{ env.PYTHON_VERSION }} --with pyinstaller==6.17.0 python scripts/build_cli.py
       - run: uv run --python ${{ env.PYTHON_VERSION }} python scripts/build_reference_packages.py
+      - run: uv run --python ${{ env.PYTHON_VERSION }} python scripts/build_godot_sdk.py
       - name: Smoke-test executable (Unix)
         if: runner.os != 'Windows'
         run: |

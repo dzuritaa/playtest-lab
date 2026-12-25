@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Apply migration `0013_cloud_workspace` before using this checkout. New self-service studio signup and ZIP hosting are opt-in. See [Cloud setup](docs/cloud.md).
 - Prepare a build from a design question, invite players by revocable link and review separate survey totals. Compare two builds in the same project without mixing human and synthetic rounds.
 - Pair the Unity Editor with a temporary token, import settings into the scene, test synthetic uploads and add consent and checkpoint components. Unity WebGL and Godot 4 desktop support session-only collection.
-
+- Install the [Godot 4 desktop SDK](packages/godot/README.md) (`0.2.0`) by building `dist/playtest-godot.zip` from the checkout (`scripts/build_godot_sdk.py`) or copying `addons/playtest_lab`. Pair the editor with a 15-minute in-memory token (**Revoke editor token** in the panel) or import a final JSON, send a synthetic test and optionally add the `PlaytestLab` autoload. Use the **Scene components** tab to add EN/ES consent controls (`PlaytestConsent`) and signal-wired checkpoints and run endings, try the **Signal relay** no-code example (`components.tscn`), or record declared custom events from GDScript.
 - Start an editable local workspace with Docker Compose and prepare the Unity tutorial from a game title. The test starts paused and uses the existing standard telemetry contract.
 - The Unity sample accepts a configuration file in Play mode. Playtest Actions connects existing UnityEvents to consent, checkpoints, completion and local record controls.
 - Local and demo stacks build their shared image once to avoid concurrent image export conflicts.

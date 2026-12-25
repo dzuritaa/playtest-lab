@@ -13,9 +13,9 @@
   {% if round.closes_at %}
   <li class="lab-card">
     <h2>{% translate "Connect your game" %}</h2>
+    {% if can_configure %}<p><a href="{% url 'playtests:pair' lab.pk %}">{% translate "Connect Unity or Godot" %}</a> · {% translate "Import a round directly, or use the downloaded JSON." %}</p>{% endif %}
     <h3>Unity 6</h3>
     <p>{% translate "In Package Manager, choose Install package from disk and select packages/unity/package.json from Playtest Lab." %}</p>
-    {% if can_configure %}<p><a href="{% url 'playtests:pair' lab.pk %}">{% translate "Connect the Unity Editor" %}</a> · {% translate "Import a round directly, or use the downloaded JSON." %}</p>{% endif %}
     {% if local_only %}<p>{% translate "If Unity blocks local HTTP, set Allow downloads over HTTP to Allowed in Development Builds Only in Player Settings." %}</p>{% endif %}
     {% if tutorial %}
       <p>{% translate "Under Samples, import Tutorial playtest. Open TutorialPlaytest.unity and press Play. Select Choose Playtest Lab JSON and open the downloaded file." %}</p>
@@ -29,7 +29,7 @@
     </details>
     <details class="lab-build-notes">
       <summary>Godot 4 · {% translate "Desktop" %}</summary>
-      <p>{% translate "Save the final JSON as packages/godot/playtest.json. Open packages/godot/project.godot and press F5 to test your checkpoints. Wait for uploads before closing." %}</p>
+      <p>{% translate "Enable Playtest Lab in Project Settings → Plugins. Open Project → Tools → Playtest Lab and import the round or the final JSON. In the example project, press F5 and wait for uploads before closing." %}</p>
     </details>
     <p><a href="{% url 'playtests:review_round' lab.pk round.pk %}">{% translate "Review this round" %}</a></p>
   </li>

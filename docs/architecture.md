@@ -14,7 +14,7 @@ The panel calls `create_tutorial_round` in `apps/playtests/configuration.py` to 
 
 [Cloud](cloud.md) adds a verified owner-to-studio link for provisioning. Project membership still controls access. The owner starts with a maintainer membership on each game they create. Only a human confirmation in the dashboard can activate self-service human rounds. The server validates the label fingerprint under the round lock. The existing per-project budget update serializes admission for the last participant slot.
 
-The Unity Editor uses a short-lived, project-scoped bearer token. It imports public configuration and can send synthetic runs through the existing receiver logic. WebGL and Godot desktop store the session in memory. All clients use the same standard contract. The [player invitation](invitations.md) is a separate signed capability. It exposes player instructions, one game destination and an optional survey. The survey stores counters separately from telemetry. Private ZIP files live outside the web root.
+The Unity and Godot editor plugins use a short-lived, project-scoped bearer token. They import public configuration and can send synthetic runs through the existing receiver logic. WebGL and Godot desktop store the session in memory. All clients use the same standard contract. The [player invitation](invitations.md) is a separate signed capability. It exposes player instructions, one game destination and an optional survey. The survey stores counters separately from telemetry. Private ZIP files live outside the web root.
 
 ## Module map
 

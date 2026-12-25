@@ -2331,11 +2331,11 @@ msgstr ""
 "Programar el cierre hace pública esta etiqueta para cualquiera que tenga el "
 "enlace de la ronda."
 
-msgid "DRAFT — The data label can change until the round opens. After opening, download the FINAL configuration again and replace the draft in Unity before sharing the build."
-msgstr "BORRADOR — La etiqueta de datos puede cambiar hasta que se abra la ronda. Una vez abierta, vuelve a descargar la configuración FINAL y reemplaza el borrador en Unity antes de compartir el juego."
+msgid "DRAFT — The data label can change until the round opens. Once the round opens, import the FINAL configuration into your game before sharing the build."
+msgstr "BORRADOR — La etiqueta de datos puede cambiar hasta que se abra la ronda. Una vez abierta, importa la configuración FINAL en tu juego antes de compartirlo."
 
-msgid "FINAL — The data label is frozen. Replace any draft in Unity with this configuration."
-msgstr "FINAL — La etiqueta de datos ya está fija. Reemplaza cualquier borrador en Unity con esta configuración."
+msgid "FINAL — The data label is frozen. Use this configuration in your game."
+msgstr "FINAL — La etiqueta de datos ya está fija. Usa esta configuración en tu juego."
 
 msgid "Uploads are paused because retention maintenance failed or is overdue. Check playtest_status --check and restore the maintenance service. Uploads resume automatically after recovery."
 msgstr "Los envíos están en pausa porque la purga de datos falló o está atrasada. Ejecuta playtest_status --check y restablece el servicio de mantenimiento. Los envíos se reanudarán automáticamente cuando se resuelva el problema."
@@ -2744,8 +2744,8 @@ msgstr "Confirma que aceptas compartir tus respuestas."
 msgid "Confirm your Playtest Lab email"
 msgstr "Confirma tu correo de Playtest Lab"
 
-msgid "Connect the Unity Editor"
-msgstr "Conectar el editor de Unity"
+msgid "Connect Unity or Godot"
+msgstr "Conectar Unity o Godot"
 
 msgid "Controls"
 msgstr "Controles"
@@ -2777,8 +2777,8 @@ msgstr "Eliminar este ZIP"
 msgid "Desktop build (.zip, up to 256 MiB)"
 msgstr "Build de escritorio (.zip, hasta 256 MiB)"
 
-msgid "Disconnect Unity"
-msgstr "Desconectar Unity"
+msgid "Revoke editor token"
+msgstr "Revocar token del editor"
 
 msgid "Download game (ZIP)"
 msgstr "Descargar juego (ZIP)"
@@ -2832,8 +2832,8 @@ msgstr "Revisé la etiqueta de datos y el contacto para solicitar el borrado. Lo
 msgid "Import a round directly, or use the downloaded JSON."
 msgstr "Importa una ronda directamente o usa el JSON descargado."
 
-msgid "In Unity, open Tools → Playtest Lab. Copy these values, connect and select an open round."
-msgstr "En Unity, abre Tools → Playtest Lab. Copia estos valores, conéctate y elige una ronda abierta."
+msgid "Open Tools → Playtest Lab in Unity or Project → Tools → Playtest Lab in Godot. Copy these values, connect and select an open round."
+msgstr "Abre Tools → Playtest Lab en Unity o Proyecto → Herramientas → Playtest Lab en Godot. Copia estos valores, conéctate y elige una ronda abierta."
 
 msgid "Invalid verification code."
 msgstr "Código de verificación incorrecto."
@@ -3153,8 +3153,8 @@ msgstr "Enlace copiado"
 msgid "Mark the start and end of each challenge. Compare how many runs finished each challenge with how many reached it."
 msgstr "Marca el inicio y el final de cada desafío. Compara cuántas partidas lo completaron con cuántas llegaron hasta él."
 
-msgid "Save the final JSON as packages/godot/playtest.json. Open packages/godot/project.godot and press F5 to test your checkpoints. Wait for uploads before closing."
-msgstr "Guarda el JSON final como packages/godot/playtest.json. Abre packages/godot/project.godot y pulsa F5 para probar los puntos de control. Espera a que terminen los envíos antes de cerrar."
+msgid "Enable Playtest Lab in Project Settings → Plugins. Open Project → Tools → Playtest Lab and import the round or the final JSON. In the example project, press F5 and wait for uploads before closing."
+msgstr "Activa Playtest Lab en Configuración del proyecto → Plugins. Abre Proyecto → Herramientas → Playtest Lab e importa la ronda o el JSON final. En el proyecto de ejemplo, pulsa F5 y espera a que terminen los envíos antes de cerrar."
 
 msgid "Select an object and a checkpoint, then choose Add checkpoint to selection. Connect Reach() to a UnityEvent and CompleteRun() to the end of the game."
 msgstr "Selecciona un objeto y un punto de control. Pulsa Add checkpoint to selection. Conecta Reach() a un UnityEvent y CompleteRun() al final del juego."

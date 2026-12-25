@@ -81,8 +81,8 @@ Useful errors include `manifest_invalid`, `definition_invalid`, `round_window_in
 
 See [Signal Garden](../examples/signal-garden/README.md) for the independent synthetic integration and external pilot acceptance checklist.
 
-## Connecting Unity without a CLI credential
+## Connecting Unity or Godot without a CLI credential
 
-A maintainer can generate a 15-minute `editor` token in the panel. The server checks the issuer's active permissions on every request. **Disconnect Unity** or issuing a replacement invalidates the previous pairing for that user and project. Never put this token in a game, link, screenshot or tracked file.
+A maintainer can generate a 15-minute `editor` token in the panel. The server checks the issuer's active permissions on every request. **Revoke editor token** or issuing a replacement invalidates the previous pairing for that user and project. Never put this token in a game, link, screenshot or tracked file.
 
 Under `/api/playtests/v1/projects/<project-id>/rounds/`, use the bearer token to list up to 100 recent open standard rounds with `GET`, read `GET <round-id>/config/`, or send `POST <round-id>/probe/` to an accepting synthetic round. The server generates a run with up to three declared checkpoints. Repeated probes use one synthetic tester slot per round. Browser-only rounds require playing the actual web build. Editor tokens cannot change collection, apply a manifest or read reports.
