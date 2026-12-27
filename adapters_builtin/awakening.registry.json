@@ -369,7 +369,10 @@
       "schema": "../contracts/playtests/awakening-8/batch.schema.json",
       "fixtures": "../contracts/playtests/awakening-8/fixtures/manifest.json",
       "rulesets": [
-        "alignment-10"
+        "alignment-10",
+        "alignment-11",
+        "alignment-12",
+        "alignment-13"
       ],
       "status": "active",
       "templates": {

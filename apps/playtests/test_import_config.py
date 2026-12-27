@@ -16,7 +16,7 @@ from django.test import TestCase, override_settings
 from apps.registry.models import Project, Studio
 
 from .adapters import ADAPTERS
-from .contract import LIMITS, compact
+from .contract import LIMITS, ROOT, compact
 from .models import (
     PlaytestBudget,
     PlaytestBuild,
@@ -155,6 +155,32 @@ class ImportPlaytestConfigTests(TestCase):
         self.assertEqual(response.json()["accepted_events"], 32)
         self.assertEqual(response["Access-Control-Allow-Origin"], ORIGIN)
         self.assertTrue(response.json()["run_expires_at"].endswith("Z"))
+
+    def test_awakening_8_import_preserves_build_rulesets_and_accepts_new_runs(self):
+        rulesets = {uid(2): "alignment-11", uid(3): "alignment-12", BUILD: "alignment-13"}
+
+        def use_v8(records):
+            for record in records:
+                if record["model"] == "playtests.playtestbuild":
+                    record["fields"].update(adapter="awakening-8", ruleset=rulesets[record["pk"]])
+
+        path = self.edited_export(use_v8)
+        self.run_import("--apply", path=path)
+        builds = PlaytestBuild.objects.filter(adapter="awakening-8")
+        self.assertEqual({str(build.pk): build.ruleset for build in builds}, rulesets)
+        self.assertFalse(PlaytestRound.objects.filter(collection_paused=False).exists())
+
+        body = json.loads((ROOT / "awakening-8/fixtures/page.json").read_text())
+        body.update(collection_id=COLLECTION, build_id=BUILD, round_id=ROUND, coverage="from_start")
+        body["events"] = body["events"][:2]
+        start, session = body["events"]
+        start.update(type="run_started", phase="placing", game_month=0)
+        start["data"]["ruleset"] = rulesets[BUILD]
+        session.update(phase="placing", game_month=0, data={"mode": "new"})
+        PlaytestRound.objects.filter(pk=ROUND).update(collection_paused=False)
+        response = self.post(body)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["accepted_events"], 2)
 
     def test_retired_adapter_runs_can_be_imported_for_historical_review(self):
         retired = replace(ADAPTERS["awakening-6"], status="retired")

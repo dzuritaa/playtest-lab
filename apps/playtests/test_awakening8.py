@@ -35,6 +35,7 @@ class AwakeningReceiverTests(ProjectFixture):
             closes_at=timezone.now() + timedelta(days=1),
         )
         self.batch = json.loads((ROOT / adapter / "fixtures" / fixture).read_text())
+        self.batch["events"][0]["data"]["ruleset"] = ruleset
         self.batch.update(
             collection_id=str(self.round.collection_id), build_id=str(build.pk), round_id=str(self.round.pk)
         )
@@ -61,6 +62,32 @@ class AwakeningReceiverTests(ProjectFixture):
         review = self.client.get(reverse("playtests:review_round", args=[self.lab.pk, self.round.pk]))
         self.assertContains(review, f'href="{detail}"', count=1)
         return self.client.get(detail)
+
+    def test_corrected_rules_keep_the_page_contract(self):
+        self.prepare(ruleset="alignment-11")
+        self.receive_and_rebuild()
+
+    def test_procession_rules_keep_the_page_contract(self):
+        self.prepare(ruleset="alignment-12")
+        self.receive_and_rebuild()
+
+    def test_census_transfers_keep_the_page_contract(self):
+        self.prepare(ruleset="alignment-13")
+        action = self.batch["events"][-1]["data"]
+        action.update(action="yield_names", region="europe")
+        action["spent"].update(influence=0, followers=1)
+        response = self.receive_and_rebuild()
+        self.assertContains(response, "Page opened · census · Latin America")
+        self.assertContains(response, "yield_names · Europe")
+
+    def test_other_supported_ruleset_is_rejected_for_this_build(self):
+        self.prepare(ruleset="alignment-13")
+        self.batch["events"][0]["data"]["ruleset"] = "alignment-12"
+        set_collection(self.round, "open")
+        response = self.post()
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {"error": "unsupported_version"})
+        self.assertFalse(PlaytestRun.objects.exists())
 
     def test_browser_retry_and_page_detail(self):
         self.prepare()
@@ -101,7 +128,6 @@ class AwakeningReceiverTests(ProjectFixture):
 
     def test_existing_alignment_9_build_still_accepts_v7(self):
         self.prepare("awakening-7", "alignment-9", "whisper.json")
-        self.batch["events"][0]["data"]["ruleset"] = "alignment-9"
         self.assertContains(self.receive_and_rebuild(), "whisper · Latin America")
 
     def test_first_power_keeps_recorded_action_ids_and_unknowns_separate(self):

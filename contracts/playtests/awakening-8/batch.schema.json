@@ -96,7 +96,10 @@
                   },
                   "ruleset": {
                     "enum": [
-                      "alignment-10"
+                      "alignment-10",
+                      "alignment-11",
+                      "alignment-12",
+                      "alignment-13"
                     ]
                   }
                 },
@@ -137,7 +140,10 @@
                   },
                   "ruleset": {
                     "enum": [
-                      "alignment-10"
+                      "alignment-10",
+                      "alignment-11",
+                      "alignment-12",
+                      "alignment-13"
                     ]
                   }
                 },
