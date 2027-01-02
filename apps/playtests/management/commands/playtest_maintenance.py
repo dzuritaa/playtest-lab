@@ -12,7 +12,7 @@ from django.db import DatabaseError, close_old_connections, connection
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.playtests import operations, retention, summaries
+from apps.playtests import distribution, operations, retention, summaries
 
 MAINTENANCE_ADVISORY_LOCK_KEY = 84729164501928374
 
@@ -196,6 +196,11 @@ class Command(BaseCommand):
             except DatabaseError as exc:
                 failed = True
                 self.warning(f"playtest_session_cleanup_unavailable type={type(exc).__name__}")
+            try:
+                distribution.cleanup_expired_archives()
+            except DatabaseError as exc:
+                failed = True
+                self.warning(f"playtest_archive_cleanup_unavailable type={type(exc).__name__}")
         try:
             problems = operations.retention_problems()
             if problems:

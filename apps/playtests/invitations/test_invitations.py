@@ -38,12 +38,31 @@ def png(*, width=1, color=2, interlace=0, data=zlib.compress(b"\x00\x80\x80\x80"
     )
 
 
+def indexed_png(*, width=1, palette=b"\x10\x20\x30\x40\x50\x60", trns=b"", data=zlib.compress(b"\x00\x00")):
+    chunks = [SIGNATURE, _chunk(b"IHDR", pack(">IIBBBBB", width, 1, 8, 3, 0, 0, 0))]
+    if palette is not None:
+        chunks.append(_chunk(b"PLTE", palette))
+    if trns:
+        chunks.append(_chunk(b"tRNS", trns))
+    chunks.extend([_chunk(b"tEXt", b"private"), _chunk(b"IDAT", data), _chunk(b"IEND", b"")])
+    return b"".join(chunks)
+
+
 class CoverTests(SimpleTestCase):
+    def test_accepts_indexed_png_and_strips_ancillary_chunks(self):
+        cleaned = clean_cover(SimpleUploadedFile("cover.png", indexed_png(trns=b"\xff\x80")))
+        self.assertIn(b"PLTE", cleaned)
+        self.assertIn(b"tRNS", cleaned)
+        self.assertNotIn(b"tEXt", cleaned)
+
     def test_rejects_unsupported_malformed_and_oversized_images(self):
         for invalid in (
             b"<svg/>",
             png(width=1921),
+            png(color=0),
             png(color=3),
+            indexed_png(palette=b"\x10\x20"),
+            indexed_png(trns=b"\xff\x80\x00"),
             png(interlace=1),
             png(data=b"errors"),
             png(data=zlib.compress(bytes(100000))),

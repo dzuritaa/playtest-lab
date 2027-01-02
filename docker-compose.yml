@@ -131,6 +131,7 @@ services:
     environment:
       <<: *app-env
       DJANGO_CONN_MAX_AGE: "0"
+      PLAYTESTS_BUILD_ROOT: /app/private-builds
       MAINTENANCE_INTERVAL_SECONDS: ${MAINTENANCE_INTERVAL_SECONDS:-3600}
       PURGE_LIMIT: ${PURGE_LIMIT:-25}
       PURGE_BATCH_SIZE: ${PURGE_BATCH_SIZE:-1}
@@ -139,6 +140,8 @@ services:
       SUMMARY_LIMIT: ${SUMMARY_LIMIT:-100}
       SUMMARY_TIME_BUDGET: ${SUMMARY_TIME_BUDGET:-15}
       SUMMARY_MAX_PASSES: ${SUMMARY_MAX_PASSES:-20}
+    volumes:
+      - builds:/app/private-builds
     healthcheck:
       test: ["CMD", "python", "manage.py", "playtest_status", "--check-only"]
       interval: 60s

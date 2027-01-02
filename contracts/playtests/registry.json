@@ -22,7 +22,30 @@
         "Events",
         "Checkpoints"
       ],
-      "filters": []
+      "filters": [
+        {
+          "name": "outcome",
+          "label": "Outcome",
+          "summary_key": "outcome",
+          "choices": [
+            ["", "All outcomes"],
+            ["completed", "Completed"],
+            ["failed", "Failed"],
+            ["abandoned", "Abandoned"],
+            ["unknown", "Unfinished"]
+          ]
+        },
+        {
+          "name": "coverage",
+          "label": "Coverage",
+          "summary_key": "coverage",
+          "choices": [
+            ["", "All coverage"],
+            ["from_start", "From start"],
+            ["partial", "Partial"]
+          ]
+        }
+      ]
     }
   }
 }

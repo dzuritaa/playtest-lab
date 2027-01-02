@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Bad request" %} · Playtest Lab{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block body %}
+<section class="lab-login">
+  <h1>{% translate "Bad request" %}</h1>
+  <div class="lab-card">
+    <p>{% translate "The server could not process this request. Check the address or form values and try again." %}</p>
+  </div>
+  <p><a class="btn btn--secondary" href="{% url 'playtests:index' %}">{% translate "Return to Playtest Lab" %}</a></p>
+</section>
+{% endblock %}

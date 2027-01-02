@@ -270,16 +270,16 @@ def main(argv=None):
     controls = []
     for action in ("open", "pause"):
         control = round_sub.add_parser(action)
-        control.add_argument("round_id")
+        control.add_argument("round_id", nargs="?", help="Round UUID; defaults to round.id in --manifest.")
         controls.append(control)
     status = sub.add_parser("status", help="Inspect authenticated round status and first received run.")
-    status.add_argument("round_id")
+    status.add_argument("round_id", nargs="?", help="Round UUID; defaults to round.id in --manifest.")
     report = sub.add_parser("report", help="Read a bounded aggregate report, with coverage disclosures.")
-    report.add_argument("round_id")
+    report.add_argument("round_id", nargs="?", help="Round UUID; defaults to round.id in --manifest.")
     config = sub.add_parser("config", help="Export public client settings.")
     config_sub = config.add_subparsers(dest="action", required=True)
     export = config_sub.add_parser("export")
-    export.add_argument("round_id")
+    export.add_argument("round_id", nargs="?", help="Round UUID; defaults to round.id in --manifest.")
     export.add_argument("--output", required=True)
     export.add_argument("--force", action="store_true", help="Overwrite an existing output file.")
     for command in (apply, status, report, export, *controls):
@@ -340,8 +340,9 @@ def main(argv=None):
                     payload=manifest,
                 )
             else:
+                raw_round_id = args.round_id or (manifest.get("round") or {}).get("id")
                 try:
-                    identifier = str(uuid.UUID(args.round_id))
+                    identifier = str(uuid.UUID(str(raw_round_id or "")))
                 except ValueError as exc:
                     raise ManifestError("round_id_invalid") from exc
                 suffix = (

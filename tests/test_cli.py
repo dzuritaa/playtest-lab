@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from playtest_lab.cli import main
 from playtest_lab.definitions import DEFAULT_DEFINITION
+from playtest_lab.manifest import new_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -535,3 +536,30 @@ class CliTests(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertIn("Exported configuration to", out)
             self.assertIn("FINAL: the data label is frozen.", err)
+
+    def test_round_id_defaults_to_manifest_round_id(self):
+        manifest_path = self.folder / "playtest.spec.json"
+        manifest = new_manifest("https://playtests.example.invalid", self.config["collection_id"])
+        manifest_round_id = manifest["round"]["id"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        token = self.folder / "agent.token"
+        token.write_text("ptl_" + "a" * 43)
+        payload = {
+            "ok": True,
+            "round_id": manifest_round_id,
+            "status": "open",
+            "paused": False,
+            "is_test": True,
+            "accepts_collection": True,
+            "collection_error": None,
+            "runs": 1,
+        }
+        with patch("playtest_lab.remote_client.build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = json.dumps(
+                payload
+            ).encode()
+            status, out, err = self.call("status", "--manifest", manifest_path, "--token-file", token)
+            self.assertEqual((status, err), (0, ""))
+            self.assertEqual(json.loads(out)["round_id"], manifest_round_id)
+            requested_url = opener.return_value.open.call_args.args[0].full_url
+            self.assertIn(f"/rounds/{manifest_round_id}/status/", requested_url)

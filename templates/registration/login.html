@@ -3,7 +3,11 @@
 {% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
 {% block body %}
 <section class="lab-login">
-  <h1>Playtest Lab</h1>
+  <div class="lab-topline">
+    <span>Playtest Lab</span>
+    {% include "playtests/_lang_switcher.html" %}
+  </div>
+  <h1>{% translate "Sign in" %}</h1>
   <p class="lab-muted">{% translate "Private playtest review access." %}</p>
   <form method="post" class="lab-card lab-setup-form">
     {% csrf_token %}
@@ -13,6 +17,6 @@
     {% endfor %}
     <button type="submit" class="btn btn--primary">{% translate "Sign in" %}</button>
   </form>
-  {% if cloud_enabled %}<p><a href="{% url 'cloud:signup' %}">{% translate "Create a studio" %}</a></p>{% endif %}
+  {% if cloud_enabled %}<p><a href="{% url 'cloud:signup' %}">{% translate "Create a studio" %}</a> · <a href="{% url 'password_reset' %}">{% translate "Forgot your password?" %}</a></p>{% endif %}
 </section>
 {% endblock %}

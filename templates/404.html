@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Page not found" %} · Playtest Lab{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block body %}
+<section class="lab-login">
+  <h1>{% translate "Page not found" %}</h1>
+  <div class="lab-card">
+    <p>{% translate "This page does not exist, or the playtest link has expired." %}</p>
+  </div>
+  <p><a class="btn btn--secondary" href="{% url 'playtests:index' %}">{% translate "Return to Playtest Lab" %}</a></p>
+</section>
+{% endblock %}

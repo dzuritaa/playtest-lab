@@ -3,7 +3,14 @@
 {% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
 {% block body %}
 <section class="lab-login">
+  <div class="lab-topline">
+    <a href="{% url 'login' %}">Playtest Lab</a>
+    {% include "playtests/_lang_switcher.html" %}
+  </div>
   <h1>{% translate "Create a studio" %}</h1>
+  {% if expired %}
+    <p role="alert" class="lab-callout">{% translate "Your verification code expired after 10 minutes. Enter your email to request a new code." %}</p>
+  {% endif %}
   {% if throttled %}
     <p role="alert" class="lab-callout">{% translate "Too many attempts. Wait a minute before requesting another code." %}</p>
   {% else %}

@@ -131,7 +131,7 @@ def new_build(request, project_id):
                     **{key: form.cleaned_data[key] for key in ("label", "source_revision", "release_notes")},
                 )
             except (ValueError, ValidationError) as exc:
-                form.add_error(None, _("Check event definitions: %(error)s") % {"error": str(exc)})
+                form.add_error(None, _("Check checkpoints and custom events: %(error)s") % {"error": str(exc)})
             else:
                 return redirect(
                     reverse("playtests:new_round", args=[lab.pk, build.pk], query={"goal": goal} if preset else None)

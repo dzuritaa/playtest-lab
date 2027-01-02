@@ -165,3 +165,4 @@ section.lab-guide > h2 { margin-top: 0; }
 .lab-copy-row .btn { flex: none; }
 .lab-login a:not(.btn) { color: var(--accent); text-underline-offset: .18em; }
 .lab-login :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.lab-divider { border: 0; border-top: 1px solid var(--line); margin: 1.25rem 0; }

@@ -2,15 +2,20 @@
 
 from datetime import timedelta
 import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.playtests.cloud.forms import StudioForm
 from apps.playtests.configuration import DEFAULT_DEFINITION
+from apps.playtests.distribution import cleanup_expired_archives
+from apps.playtests.forms import RoundFilterForm
 from apps.playtests.models import (
     PlaytestAccessToken,
     PlaytestBuild,
@@ -27,7 +32,9 @@ User = get_user_model()
 
 class UxImprovementsTests(TestCase):
     def setUp(self):
-        self.operator = User.objects.create_user(username="ux-op", password="secret-password", is_staff=True)
+        self.operator = User.objects.create_user(
+            username="ux-op", password="secret-password", is_staff=True, is_superuser=True
+        )
         self.studio = Studio.objects.create(slug="ux-studio", name="UX Studio")
         self.project = Project.objects.create(studio=self.studio, slug="ux-game", title="UX Game")
         self.lab = PlaytestProject.objects.create(project=self.project, is_enabled=True)
@@ -156,3 +163,100 @@ class UxImprovementsTests(TestCase):
         self.assertEqual(body["rounds"], [])
         self.assertEqual(body["paused_rounds"], 1)
         self.assertIn("Open a paused round", body["hint"])
+
+    def test_new_build_shows_friendly_field_errors_for_checkpoints_and_events(self):
+        url = reverse("playtests:new_build", args=[self.lab.pk])
+        bad_cp = self.client.post(
+            url,
+            {
+                "label": "0.2.0",
+                "checkpoints": "Nivel 1\nintro",
+                "events-TOTAL_FORMS": "1",
+                "events-INITIAL_FORMS": "0",
+            },
+        )
+        self.assertContains(bad_cp, "Invalid checkpoint")
+        self.assertNotContains(bad_cp, "definition_invalid at checkpoints")
+
+        bad_bounds = self.client.post(
+            url,
+            {
+                "label": "0.2.0",
+                "checkpoints": "intro\nfinish",
+                "events-TOTAL_FORMS": "1",
+                "events-INITIAL_FORMS": "0",
+                "events-0-event": "boss_fight",
+                "events-0-field": "attempts",
+                "events-0-kind": "integer",
+                "events-0-minimum": "10",
+                "events-0-maximum": "2",
+            },
+        )
+        self.assertContains(bad_bounds, "Maximum must be greater than or equal to minimum.")
+
+    def test_new_game_form_places_primary_submit_before_tutorial_button(self):
+        response = self.client.get(reverse("playtests:new_game"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertLess(html.index("Create game and configure build"), html.index('name="tutorial"'))
+
+    @override_settings(
+        PLAYTESTS_CLOUD_ENABLED=True,
+        PLAYTESTS_LOCAL_ONLY=False,
+        PUBLIC_BASE_URL="https://playtests.example.invalid",
+        PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid",
+        MAINTENANCE_MAX_AGE_MINUTES=1500,
+    )
+    def test_cloud_password_reset_and_expired_signup_notice(self):
+        self.client.logout()
+        reset_page = self.client.get(reverse("password_reset"), secure=True)
+        self.assertEqual(reset_page.status_code, 200)
+        self.assertContains(reset_page, "Reset password")
+        login_page = self.client.get(reverse("login"), secure=True)
+        self.assertContains(login_page, reverse("password_reset"))
+
+        session = self.client.session
+        session["playtests_signup"] = {
+            "email": "dev@example.invalid",
+            "digest": "expired",
+            "expires": timezone.now().timestamp() - 5,
+        }
+        session.save()
+        expired_redirect = self.client.get(reverse("cloud:verify"), secure=True)
+        self.assertEqual(expired_redirect.status_code, 302)
+        self.assertEqual(expired_redirect.url, reverse("cloud:signup") + "?expired=1")
+        expired = self.client.get(expired_redirect.url, secure=True)
+        self.assertContains(expired, "verification code expired after 10 minutes")
+
+    def test_standard_round_filters_and_error_templates(self):
+        form = RoundFilterForm(adapter="standard-1")
+        self.assertIn("outcome", form.fields)
+        self.assertIn("coverage", form.fields)
+        for name in ("400.html", "403.html", "404.html", "500.html"):
+            rendered = render_to_string(name)
+            self.assertIn("Playtest Lab", rendered)
+
+    @override_settings(PLAYTESTS_OPERATOR_CONTACT="mailto:playtests@example.invalid")
+    def test_cleanup_expired_archives_removes_old_closed_zips_only(self):
+        old_round = PlaytestRound.objects.create(
+            build=self.build,
+            label="Old closed",
+            question="Done?",
+            is_test=False,
+            collection_paused=True,
+            opened_at=timezone.now() - timedelta(days=42),
+            closed_at=timezone.now() - timedelta(days=40),
+            closes_at=timezone.now() - timedelta(days=35),
+        )
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / str(self.lab.pk)
+            root.mkdir(parents=True)
+            old_zip = root / f"{old_round.pk}.zip"
+            live_zip = root / f"{self.draft_round.pk}.zip"
+            old_zip.write_bytes(b"PK\x03\x04old")
+            live_zip.write_bytes(b"PK\x03\x04live")
+            with override_settings(PLAYTESTS_BUILD_ROOT=tmp, PLAYTESTS_LOCAL_ONLY=False):
+                removed = cleanup_expired_archives(grace_days=30)
+            self.assertEqual(removed, 1)
+            self.assertFalse(old_zip.exists())
+            self.assertTrue(live_zip.exists())

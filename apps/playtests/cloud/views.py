@@ -3,11 +3,13 @@
 import secrets
 
 from django.contrib.auth import get_user_model, login
+from django.contrib.auth import views as auth_views
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext as _
@@ -70,7 +72,11 @@ def signup(request):
             "expires": timezone.now().timestamp() + 600,
         }
         return redirect("cloud:verify")
-    return render(request, "playtests/cloud/signup.html", {"form": form})
+    return render(
+        request,
+        "playtests/cloud/signup.html",
+        {"form": form, "expired": request.GET.get("expired") == "1"},
+    )
 
 
 @never_cache
@@ -82,9 +88,11 @@ def verify(request):
     if request.user.is_authenticated:
         return redirect("playtests:index")
     pending = request.session.get(PENDING)
-    if not pending or pending["expires"] <= timezone.now().timestamp():
-        request.session.pop(PENDING, None)
+    if not pending:
         return redirect("cloud:signup")
+    if pending["expires"] <= timezone.now().timestamp():
+        request.session.pop(PENDING, None)
+        return redirect(reverse("cloud:signup") + "?expired=1")
     email = pending["email"]
     form = StudioForm(request.POST if request.method == "POST" else None, instance=User(username=email, email=email))
     if request.method == "POST":
@@ -115,3 +123,30 @@ def verify(request):
                         return redirect("playtests:new_build", project_id=lab.pk)
                 form.add_error(None, _("This address already has an account. Sign in or contact the operator."))
     return render(request, "playtests/cloud/signup.html", {"form": form, "email": email})
+
+
+def _cloud_only(view):
+    def wrapped(request, *args, **kwargs):
+        if not available(request):
+            raise Http404
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+cloud_password_reset = _cloud_only(
+    auth_views.PasswordResetView.as_view(
+        template_name="registration/password_reset_form.html",
+        email_template_name="registration/password_reset_email.html",
+        subject_template_name="registration/password_reset_subject.txt",
+    )
+)
+cloud_password_reset_done = _cloud_only(
+    auth_views.PasswordResetDoneView.as_view(template_name="registration/password_reset_done.html")
+)
+cloud_password_reset_confirm = _cloud_only(
+    auth_views.PasswordResetConfirmView.as_view(template_name="registration/password_reset_confirm.html")
+)
+cloud_password_reset_complete = _cloud_only(
+    auth_views.PasswordResetCompleteView.as_view(template_name="registration/password_reset_complete.html")
+)

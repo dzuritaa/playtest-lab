@@ -1,5 +1,6 @@
 """Private, opt-in round archives. Never extract uploads or serve them under a media URL."""
 
+from datetime import timedelta
 import os
 from pathlib import Path
 import stat
@@ -9,13 +10,15 @@ from zipfile import BadZipFile, ZipFile
 from django import forms
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
-from .models import PlaytestInvitation, PlaytestProject
+from .models import PlaytestInvitation, PlaytestProject, PlaytestRound
 from .permissions import can_configure
 from .privacy import private
 from .queries import lab_rounds, project_for
@@ -76,6 +79,33 @@ def stored_archive(round_):
 
 def has_download(round_):
     return _enabled(round_.build.project) and stored_archive(round_)
+
+
+def cleanup_expired_archives(*, grace_days: int = 30) -> int:
+    """Remove hosted ZIP files for rounds closed, revoked or expired past the grace window."""
+    if not settings.PLAYTESTS_BUILD_ROOT or settings.PLAYTESTS_LOCAL_ONLY:
+        return 0
+    root = Path(settings.PLAYTESTS_BUILD_ROOT)
+    if not root.is_dir():
+        return 0
+    cutoff = timezone.now() - timedelta(days=grace_days)
+    expired_rounds = (
+        PlaytestRound.objects.filter(
+            Q(closed_at__lte=cutoff) | Q(collection_revoked_at__lte=cutoff) | Q(closes_at__lte=cutoff)
+        )
+        .values_list("build__project_id", "pk")
+        .iterator(chunk_size=200)
+    )
+    removed = 0
+    for project_id, round_id in expired_rounds:
+        archive_path = root / str(project_id) / f"{round_id}.zip"
+        try:
+            if archive_path.is_file():
+                archive_path.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 def download(request, round_):

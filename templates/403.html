@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load i18n static %}
+{% block title %}{% translate "Access denied" %} · Playtest Lab{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'css/playtests.css' %}" />{% endblock %}
+{% block body %}
+<section class="lab-login">
+  <h1>{% translate "Access denied" %}</h1>
+  <div class="lab-card">
+    <p>{% translate "You do not have permission to view this page or perform this action." %}</p>
+  </div>
+  <p><a class="btn btn--secondary" href="{% url 'playtests:index' %}">{% translate "Return to Playtest Lab" %}</a></p>
+</section>
+{% endblock %}

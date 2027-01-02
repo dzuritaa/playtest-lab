@@ -5,7 +5,7 @@ A maintainer or operator can publish one link per open human `standard-1` round.
 1. Open the round and enable uploads. If the round has a browser origin, the operator must include it in `PLAYTESTS_ALLOWED_ORIGINS`.
 2. Write a short player goal, duration in minutes (1–240) and instructions. The page uses the game and studio from the round’s published data label. The private design question and player profile stay out of the invitation. The interface follows the browser’s English or Spanish preference. Write the player-facing content in the language of your group.
 3. Choose one destination. An external HTTPS link opens in a new tab and shows its host. For a hosted ZIP, enable hosting for the project, upload the archive and explicitly select the hosted build. Uploading a ZIP alone leaves an external invitation unchanged. Only distribute builds you have permission to share.
-4. Optionally add a noninterlaced 8-bit RGB or RGBA PNG up to 512 KiB and 1920 × 1080 pixels. The server drops ancillary chunks, including EXIF and text. Keep essential instructions in the text fields.
+4. Optionally add a noninterlaced 8-bit RGB, RGBA or indexed PNG up to 512 KiB and 1920 × 1080 pixels. The server drops ancillary chunks, including EXIF and text. Keep essential instructions in the text fields.
 5. Create the link, preview it and copy the full address. Anyone with the link can forward it. Previewing the page does not generate a tester or survey answer. Submitting the survey from the preview counts as a real response.
 
 ## Closing or replacing a link
@@ -28,4 +28,4 @@ Prefer an external HTTPS game page for the first study. The operator may enable 
 
 A maintainer can upload one desktop ZIP per open round, up to 256 MiB each and 1 GiB per project. The server checks the archive directory, rejects unsafe paths, encrypted entries and links, and limits declared contents to 20,000 entries and 2 GiB. It never unpacks or runs the build. These checks cannot detect malicious executables. Review the build and the distributor before enabling this feature.
 
-Use **Manage hosted ZIP** to delete a file, including after closing a round. Revoke an active hosted link first. To replace a file, delete it, upload the replacement and create a new invitation. Disabling hosting disables downloads but keeps the files. The operator must plan disk capacity, backup and deletion separately from telemetry retention.
+Use **Manage hosted ZIP** to delete a file, including after closing a round. Revoke an active hosted link first. To replace a file, delete it, upload the replacement and create a new invitation. Disabling hosting disables downloads but keeps the files. Scheduled maintenance also deletes hosted ZIPs for rounds closed, revoked or expired for more than 30 days. The operator must still plan disk capacity and backups separately from telemetry retention.

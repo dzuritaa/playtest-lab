@@ -1,5 +1,6 @@
 """Native forms for standard telemetry; configuration never imports user code."""
 
+import re
 from typing import Any
 
 from django import forms
@@ -8,6 +9,9 @@ from django.utils.translation import gettext_lazy as _
 from apps.registry.models import Studio
 from apps.registry.validators import prohibit_controls
 from playtest_lab.definitions import DEFAULT_DEFINITION, validate_definition
+
+IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+IDENTIFIER_ERROR = _("Use lowercase letters, numbers and underscores, starting with a letter (for example: level_1).")
 
 
 class GameTitleForm(forms.Form):
@@ -61,10 +65,41 @@ class StandardBuildForm(forms.Form):
     def clean_source_revision(self):
         return self.cleaned_data["source_revision"] or self.cleaned_data.get("label", "")
 
+    def clean_checkpoints(self):
+        raw = self.cleaned_data.get("checkpoints", "")
+        names = [line.strip() for line in raw.splitlines() if line.strip()]
+        if len(names) > 32:
+            raise forms.ValidationError(_("Use at most 32 checkpoints."))
+        seen = set()
+        for name in names:
+            if not IDENTIFIER_RE.match(name):
+                raise forms.ValidationError(
+                    _(
+                        "Invalid checkpoint '%(name)s'. Start with a lowercase letter and use only lowercase letters, numbers and underscores (for example: level_1)."
+                    )
+                    % {"name": name[:48]}
+                )
+            if name in seen:
+                raise forms.ValidationError(_("Duplicate checkpoint '%(name)s'.") % {"name": name})
+            seen.add(name)
+        return "\n".join(names)
+
 
 class EventFieldForm(forms.Form):
-    event = forms.RegexField(r"^[a-z][a-z0-9_]{0,47}$", max_length=48, required=False, label=_("Event name"))
-    field = forms.RegexField(r"^[a-z][a-z0-9_]{0,47}$", max_length=48, required=False, label=_("Property name"))
+    event = forms.RegexField(
+        r"^[a-z][a-z0-9_]{0,47}$",
+        max_length=48,
+        required=False,
+        label=_("Event name"),
+        error_messages={"invalid": IDENTIFIER_ERROR},
+    )
+    field = forms.RegexField(
+        r"^[a-z][a-z0-9_]{0,47}$",
+        max_length=48,
+        required=False,
+        label=_("Property name"),
+        error_messages={"invalid": IDENTIFIER_ERROR},
+    )
     kind = forms.ChoiceField(
         choices=[
             ("boolean", _("Boolean")),
@@ -82,13 +117,40 @@ class EventFieldForm(forms.Form):
         data = super().clean()
         if not data.get("event") and data.get("field"):
             self.add_error("event", _("Enter an event name."))
-        if data.get("event") and data.get("field") and data.get("kind") in ("number", "integer"):
-            for name in ("minimum", "maximum"):
-                value = data.get(name)
-                if value is None:
-                    self.add_error(name, _("Set both numeric bounds."))
-                elif data["kind"] == "integer" and not float(value).is_integer():
-                    self.add_error(name, _("Use a whole number for integer bounds."))
+        if data.get("event") and data.get("field"):
+            kind = data.get("kind")
+            if kind in ("number", "integer"):
+                for name in ("minimum", "maximum"):
+                    value = data.get(name)
+                    if value is None:
+                        self.add_error(name, _("Set both numeric bounds."))
+                    elif kind == "integer" and not float(value).is_integer():
+                        self.add_error(name, _("Use a whole number for integer bounds."))
+                low, high = data.get("minimum"), data.get("maximum")
+                if low is not None and high is not None and low > high:
+                    self.add_error("maximum", _("Maximum must be greater than or equal to minimum."))
+            elif kind == "enum":
+                options = [value.strip() for value in (data.get("choices") or "").split(",") if value.strip()]
+                if not options:
+                    self.add_error("choices", _("Enter at least one option, separated by commas."))
+                elif len(options) > 16:
+                    self.add_error("choices", _("Use at most 16 options."))
+                else:
+                    seen = set()
+                    for option in options:
+                        if not IDENTIFIER_RE.match(option):
+                            self.add_error(
+                                "choices",
+                                _(
+                                    "Invalid option '%(name)s'. Start with a lowercase letter and use only lowercase letters, numbers and underscores."
+                                )
+                                % {"name": option[:48]},
+                            )
+                            break
+                        if option in seen:
+                            self.add_error("choices", _("Duplicate option '%(name)s'.") % {"name": option})
+                            break
+                        seen.add(option)
         return data
 
 
