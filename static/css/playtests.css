@@ -154,3 +154,14 @@ section.lab-guide > h2 { margin-top: 0; }
 .lab-goals [aria-current] { background:var(--accent); color:var(--white); }
 .lab-goals .btn { max-width:100%; box-sizing:border-box; }
 .lab-distribution .lab-track { margin-bottom:14px; }
+.lab-topline-actions, .lab-card-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.lab-card-actions { margin-top: 12px; }
+.lab-lang { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 14px; color: var(--ink-60); }
+.lab-lang-btn { appearance: none; background: transparent; border: 0; padding: 4px 6px; border-radius: 6px; font: inherit; font-weight: 600; color: var(--ink-60); cursor: pointer; }
+.lab-lang-btn:hover { color: var(--ink); background: var(--surface-subtle); }
+.lab-lang-btn[aria-current="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.lab-copy-row { display: flex; align-items: stretch; gap: 8px; }
+.lab-copy-row input { flex: 1; min-width: 0; }
+.lab-copy-row .btn { flex: none; }
+.lab-login a:not(.btn) { color: var(--accent); text-underline-offset: .18em; }
+.lab-login :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

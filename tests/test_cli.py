@@ -336,3 +336,202 @@ class CliTests(unittest.TestCase):
             self.assertEqual(status, 3)
             self.assertNotIn(secret, err)
             self.assertEqual(json.loads(err)["error"]["code"], "remote_request_failed")
+
+    def test_remote_distinguishes_http_5xx_from_transport_errors(self):
+        from email.message import Message
+        from urllib.error import HTTPError, URLError
+
+        from playtest_lab.manifest import new_manifest
+        from playtest_lab.remote_client import HINTS, RemoteError, request
+
+        manifest = new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")
+        token = self.folder / "agent.token"
+        token.write_text("ptl_" + "a" * 43)
+
+        for status_code in (500, 502, 504):
+            with self.subTest(status_code=status_code), patch("playtest_lab.remote_client.build_opener") as opener:
+                opener.return_value.open.side_effect = HTTPError(
+                    "https://example.invalid",
+                    status_code,
+                    "internal-traceback",
+                    Message(),
+                    io.BytesIO(b"<html>502</html>"),
+                )
+                with self.assertRaises(RemoteError) as error:
+                    request(manifest, "status/", token_file=token)
+                self.assertTrue(error.exception.retryable)
+                self.assertEqual(error.exception.code, "remote_request_failed")
+                self.assertIn(HINTS["server_error"], str(error.exception))
+                self.assertNotIn("internal-traceback", str(error.exception))
+                self.assertNotIn("<html>", str(error.exception))
+
+        for transport_exc in (URLError("dns-secret"), TimeoutError("timed out"), ConnectionError("reset")):
+            with (
+                self.subTest(exc=type(transport_exc).__name__),
+                patch("playtest_lab.remote_client.build_opener") as opener,
+            ):
+                opener.return_value.open.side_effect = transport_exc
+                with self.assertRaises(RemoteError) as error:
+                    request(manifest, "status/", token_file=token)
+                self.assertTrue(error.exception.retryable)
+                self.assertEqual(error.exception.code, "server_unreachable")
+                self.assertIn(HINTS["server_unreachable"], str(error.exception))
+                self.assertNotIn("dns-secret", str(error.exception))
+
+    def test_config_export_preserves_existing_file_and_supports_force(self):
+        from playtest_lab.manifest import new_manifest
+
+        manifest_path = self.folder / "playtest.spec.json"
+        manifest = new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")
+        manifest_path.write_text(json.dumps(manifest))
+        token = self.folder / "agent.token"
+        token.write_text("ptl_" + "a" * 43)
+        output = self.folder / "playtest.json"
+        output.write_text('{"keep": true}\n')
+        round_id = self.config["round_id"]
+        exported_cfg = {**self.config, "label_status": "final"}
+        api_payload = json.dumps({"ok": True, "configuration": exported_cfg}).encode()
+
+        with patch("playtest_lab.remote_client.build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = api_payload
+            status, out, err = self.call(
+                "config",
+                "export",
+                round_id,
+                "--manifest",
+                manifest_path,
+                "--token-file",
+                token,
+                "--output",
+                output,
+            )
+            self.assertEqual((status, out), (1, ""))
+            self.assertEqual(
+                json.loads(err)["error"],
+                "output_exists: pass --force or choose another --output; existing files are preserved",
+            )
+            self.assertEqual(json.loads(output.read_text()), {"keep": True})
+
+            status, out, err = self.call(
+                "config",
+                "export",
+                round_id,
+                "--manifest",
+                manifest_path,
+                "--token-file",
+                token,
+                "--output",
+                output,
+                "--force",
+            )
+            self.assertEqual((status, err), (0, ""))
+            self.assertEqual(json.loads(out)["output"], str(output))
+            self.assertEqual(json.loads(output.read_text()), exported_cfg)
+
+    def test_human_summaries_without_json_and_multi_engine_help(self):
+        from playtest_lab.manifest import new_manifest
+
+        def call_human(*args):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                result = main(list(map(str, args)))
+            return result, out.getvalue(), err.getvalue()
+
+        help_out = io.StringIO()
+        with redirect_stdout(help_out), self.assertRaises(SystemExit) as exited:
+            main(["--help"])
+        self.assertEqual(exited.exception.code, 0)
+        self.assertIn("Unity, Godot, or standard playtest", help_out.getvalue())
+
+        # init
+        init_out = self.folder / "human-playtest.json"
+        status, out, err = call_human("init", "--from", self.source, "--output", init_out, "--dry-run")
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("Dry run: would write", out)
+        status, out, err = call_human("init", "--from", self.source, "--output", init_out)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("Wrote", out)
+
+        # validate (batch and manifest)
+        batch = self.folder / "batch.json"
+        batch.write_text(json.dumps(self.batch))
+        status, out, err = call_human("validate", batch, "--config", self.source)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("Valid:", out)
+        self.assertIn("nothing uploaded", out)
+
+        manifest_path = self.folder / "playtest.spec.json"
+        manifest = new_manifest("https://example.invalid", "00000000-0000-4000-8000-000000000001")
+        manifest_path.write_text(json.dumps(manifest))
+        status, out, err = call_human("validate", manifest_path)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("Valid manifest", out)
+
+        # apply, status, report, config
+        token = self.folder / "agent.token"
+        token.write_text("ptl_" + "a" * 43)
+        round_id = self.config["round_id"]
+        responses = [
+            {
+                "ok": True,
+                "dry_run": False,
+                "build": {"id": "b1", "action": "create"},
+                "round": {"id": "r1", "action": "create_paused"},
+            },
+            {
+                "ok": True,
+                "round_id": round_id,
+                "status": "open",
+                "paused": False,
+                "is_test": True,
+                "accepts_collection": True,
+                "collection_error": None,
+                "runs": 3,
+                "latest_received_at": "2026-01-01T00:00:00Z",
+            },
+            {
+                "ok": True,
+                "round_id": round_id,
+                "is_test": True,
+                "summary": {
+                    "observed_runs": 3,
+                    "complete_runs": 1,
+                    "partial_runs": 1,
+                    "runs_with_gaps": 1,
+                    "checkpoints": [{"name": "intro", "runs": 2}],
+                },
+            },
+            {"ok": True, "configuration": {**self.config, "label_status": "final"}},
+        ]
+        with patch("playtest_lab.remote_client.build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.side_effect = [
+                json.dumps(item).encode() for item in responses
+            ]
+            status, out, err = call_human("apply", manifest_path, "--token-file", token)
+            self.assertEqual((status, err), (0, ""))
+            self.assertIn("Applied: build b1 (create), round r1 (create_paused).", out)
+
+            status, out, err = call_human("status", round_id, "--manifest", manifest_path, "--token-file", token)
+            self.assertEqual((status, err), (0, ""))
+            self.assertIn("accepting uploads; 3 runs", out)
+
+            status, out, err = call_human("report", round_id, "--manifest", manifest_path, "--token-file", token)
+            self.assertEqual((status, err), (0, ""))
+            self.assertIn("3 observed (1 complete, 1 partial, 1 with gaps)", out)
+            self.assertIn("intro=2", out)
+
+            exported_path = self.folder / "exported.json"
+            status, out, err = call_human(
+                "config",
+                "export",
+                round_id,
+                "--manifest",
+                manifest_path,
+                "--token-file",
+                token,
+                "--output",
+                exported_path,
+            )
+            self.assertEqual(status, 0)
+            self.assertIn("Exported configuration to", out)
+            self.assertIn("FINAL: the data label is frozen.", err)

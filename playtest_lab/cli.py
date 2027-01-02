@@ -154,9 +154,78 @@ def _run_doctor(config):
     }
 
 
+def _format_human(command, result):
+    if "message" in result:
+        return result["message"]
+    if command == "init":
+        verb = "Dry run: would write" if result.get("dry_run") else "Wrote"
+        return f"{verb} {safe_text(result['output'])}"
+    if command == "validate":
+        if result.get("kind") == "manifest":
+            return "Valid manifest (nothing uploaded)."
+        events = result.get("events", 0)
+        batches = result.get("batches", 0)
+        event_word = "event" if events == 1 else "events"
+        batch_word = "batch" if batches == 1 else "batches"
+        notes = []
+        if result.get("runs_with_gaps"):
+            gaps = result["runs_with_gaps"]
+            notes.append(f"{gaps} {'run' if gaps == 1 else 'runs'} with gaps")
+        if result.get("history_omitted"):
+            notes.append(f"{result['history_omitted']} history omitted")
+        suffix = f"; {', '.join(notes)}" if notes else ""
+        return f"Valid: {events} {event_word} in {batches} {batch_word}{suffix} (nothing uploaded)."
+    if command == "apply":
+        prefix = "Dry run: " if result.get("dry_run") else "Applied: "
+        build = result.get("build") or {}
+        round_info = result.get("round") or {}
+        return (
+            f"{prefix}build {safe_text(build.get('id', ''))} ({safe_text(build.get('action', ''))}), "
+            f"round {safe_text(round_info.get('id', ''))} ({safe_text(round_info.get('action', ''))})."
+        )
+    if command == "round":
+        state = "paused" if result.get("paused") else safe_text(result.get("status", "updated"))
+        return f"Round {safe_text(result.get('round_id', ''))}: {state}."
+    if command == "status":
+        kind = "test" if result.get("is_test") else "human"
+        state = "paused" if result.get("paused") else safe_text(result.get("status", "unknown"))
+        collecting = "accepting uploads" if result.get("accepts_collection") else "not accepting uploads"
+        if result.get("collection_error"):
+            collecting += f" ({safe_text(result['collection_error'])})"
+        runs = result.get("runs", 0)
+        run_word = "run" if runs == 1 else "runs"
+        latest = result.get("latest_received_at")
+        tail = f"; latest {safe_text(latest)}" if latest else ""
+        return (
+            f"Round {safe_text(result.get('round_id', ''))} ({kind}): {state}, {collecting}; {runs} {run_word}{tail}."
+        )
+    if command == "report":
+        kind = "test" if result.get("is_test") else "human"
+        summary = result.get("summary") or {}
+        observed = summary.get("observed_runs", summary.get("total_runs", 0))
+        complete = summary.get("complete_runs", 0)
+        partial = summary.get("partial_runs", 0)
+        gaps = summary.get("runs_with_gaps", 0)
+        lines = [
+            f"Report for round {safe_text(result.get('round_id', ''))} ({kind}): "
+            f"{observed} observed ({complete} complete, {partial} partial, {gaps} with gaps)."
+        ]
+        checkpoints = summary.get("checkpoints") or []
+        if checkpoints:
+            cp_text = ", ".join(f"{safe_text(cp.get('name', ''))}={cp.get('runs', 0)}" for cp in checkpoints[:10])
+            lines.append(f"Checkpoints: {cp_text}")
+        if summary.get("truncated"):
+            lines.append("Note: aggregate report is bounded/truncated; use --json for full disclosures.")
+        return "\n".join(lines)
+    if command == "config":
+        return f"Exported configuration to {safe_text(result['output'])}."
+    return json.dumps(result)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="playtest", description="Configure and diagnose a Unity playtest without a Python or Django project."
+        prog="playtest",
+        description="Configure and diagnose a Unity, Godot, or standard playtest without a Python or Django project.",
     )
     parser.add_argument("--json", action="store_true", help="Machine-readable results; diagnostics go to stderr.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -173,7 +242,7 @@ def main(argv=None):
     validate = sub.add_parser(
         "validate", help="Validate a batch locally against the exact build definition. Nothing is uploaded."
     )
-    validate.add_argument("batch", help="JSON batch or Unity local export, or - for stdin.")
+    validate.add_argument("batch", help="JSON batch or local game export, or - for stdin.")
     validate.add_argument(
         "--config",
         help="Public settings JSON; defaults to playtest.json for a batch, or settings embedded in a local export.",
@@ -212,6 +281,7 @@ def main(argv=None):
     export = config_sub.add_parser("export")
     export.add_argument("round_id")
     export.add_argument("--output", required=True)
+    export.add_argument("--force", action="store_true", help="Overwrite an existing output file.")
     for command in (apply, status, report, export, *controls):
         if command is not apply:
             command.add_argument("--manifest", default="playtest.spec.json")
@@ -287,9 +357,15 @@ def main(argv=None):
                 )
                 if args.command == "config":
                     configuration = validate_config(result.get("configuration"))
-                    with Path(args.output).open("x", encoding="utf-8") as stream:
-                        json.dump(configuration, stream, indent=2, allow_nan=False)
-                        stream.write("\n")
+                    mode = "w" if args.force else "x"
+                    try:
+                        with Path(args.output).open(mode, encoding="utf-8") as stream:
+                            json.dump(configuration, stream, indent=2, allow_nan=False)
+                            stream.write("\n")
+                    except FileExistsError:
+                        raise ValueError(
+                            "output_exists: pass --force or choose another --output; existing files are preserved"
+                        ) from None
                     result = {"ok": True, "command": "config", "output": args.output, **label_notice(configuration)}
         elif args.command == "init":
             if args.manifest:
@@ -341,7 +417,7 @@ def main(argv=None):
         return 1
     if not args.json and "label_status" in result:
         print(result.get("warning", "FINAL: the data label is frozen."), file=sys.stderr)
-    print(json.dumps(result) if args.json else result.get("message", json.dumps(result)))
+    print(json.dumps(result) if args.json else _format_human(args.command, result))
     return 0
 
 

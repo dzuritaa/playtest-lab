@@ -240,7 +240,7 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
         step(
             _("Configure a build with checkpoints"),
             _(
-                "Select Prepare Unity test to set up the sample build and round together, or define your own checkpoints."
+                "Select Prepare sample test (Unity / Godot) to set up the sample build and round together, or define your own checkpoints."
             ),
             done=has_build,
             current=not has_build,
@@ -269,7 +269,9 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
         ),
         step(
             _("Connect your game and see the first run"),
-            _("Download the final configuration, follow the Unity instructions and check that your first run arrives."),
+            _(
+                "Download the final configuration, follow the Unity or Godot instructions and check that your first run arrives."
+            ),
             done=has_run,
             current=has_open_round and not has_run,
             action_url=connect_url,
@@ -404,8 +406,18 @@ def round_detail(request, project_id, round_id):
     if request.method == "POST" or request.GET.get("decision") == "new":
         if not reviewer:
             return HttpResponseForbidden(_("You do not have permission to record decisions for this game."))
+        initial = None
+        if request.method != "POST":
+            evidence_run = request.GET.get("evidence_run", "").strip()
+            if evidence_run.isdigit():
+                run_pk = int(evidence_run)
+                if runs_for(request.user, lab, round_).filter(pk=run_pk).exists():
+                    initial = {"evidence_run": run_pk}
         decision_form = DecisionForm(
-            request.POST if request.method == "POST" else None, round_=round_, user=request.user
+            request.POST if request.method == "POST" else None,
+            initial=initial,
+            round_=round_,
+            user=request.user,
         )
         if (
             not decision_form.is_bound
@@ -525,6 +537,7 @@ def run_detail(request, project_id, round_id, run_id):
         "report": report,
         "events": page,
         "comments": run.comments.all(),
+        "can_review": can_review(request.user, lab),
         "related_runs": runs_for(request.user, lab, round_)
         .filter(tester=run.tester)
         .select_related(None)

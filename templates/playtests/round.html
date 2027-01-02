@@ -22,7 +22,7 @@
     {% include "playtests/_new_decision.html" %}
   {% else %}
     <a id="lab-decision-toggle" class="btn btn--secondary" href="{% querystring decision='new' %}#lab-new-decision"
-       hx-get="?decision=new" hx-target="#lab-new-decision">{% translate "Record a gameplay decision" %}</a>
+       hx-get="{% querystring decision='new' %}" hx-target="#lab-new-decision">{% translate "Record a gameplay decision" %}</a>
   {% endif %}
 </div>
 {% else %}<p class="lab-muted">{% translate "Your access allows reading and downloading. An assigned reviewer can record decisions." %}</p>{% endif %}

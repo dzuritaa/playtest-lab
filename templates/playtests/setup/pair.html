@@ -1,18 +1,42 @@
-{% extends "playtests/base.html" %}{% load i18n %}
+{% extends "playtests/base.html" %}{% load i18n static %}
 {% block lab_content %}
-<p><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a></p>
+<nav class="lab-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a>
+  {% if round_back_url %}<span aria-hidden="true">/</span><a href="{{ round_back_url }}">{% translate "Back to round setup" %}</a>{% endif %}
+</nav>
 <h1>{% translate "Connect Unity or Godot" %}</h1>
 <section class="lab-card lab-setup-form">
 <p>{% translate "Open Tools → Playtest Lab in Unity or Project → Tools → Playtest Lab in Godot. Copy these values, connect and select an open round." %}</p>
-<div class="lab-field"><label for="lab-server">{% translate "Server URL" %}</label><input id="lab-server" readonly value="{{ PUBLIC_BASE_URL }}"></div>
-<div class="lab-field"><label for="lab-project">{% translate "Project ID" %}</label><input id="lab-project" readonly value="{{ lab.pk }}"></div>
-{% if secret %}<div class="lab-field"><label for="lab-token">{% translate "Temporary token" %}</label><input id="lab-token" readonly autocomplete="off" value="{{ secret }}"></div>{% endif %}
+<div class="lab-field">
+  <label for="lab-server">{% translate "Server URL" %}</label>
+  <div class="lab-copy-row">
+    <input id="lab-server" readonly value="{{ PUBLIC_BASE_URL }}" dir="ltr">
+    <button type="button" class="btn btn--secondary" hidden data-copy-target="lab-server" data-copy-result="pair-copy-result" data-copied="{% translate 'Server URL copied.' %}" data-manual="{% translate 'Copy the selected Server URL manually.' %}">{% translate "Copy" %}</button>
+  </div>
+</div>
+<div class="lab-field">
+  <label for="lab-project">{% translate "Project ID" %}</label>
+  <div class="lab-copy-row">
+    <input id="lab-project" readonly value="{{ lab.pk }}" dir="ltr">
+    <button type="button" class="btn btn--secondary" hidden data-copy-target="lab-project" data-copy-result="pair-copy-result" data-copied="{% translate 'Project ID copied.' %}" data-manual="{% translate 'Copy the selected Project ID manually.' %}">{% translate "Copy" %}</button>
+  </div>
+</div>
+{% if secret %}<div class="lab-field">
+  <label for="lab-token">{% translate "Temporary token" %}</label>
+  <div class="lab-copy-row">
+    <input id="lab-token" readonly autocomplete="off" value="{{ secret }}" dir="ltr">
+    <button type="button" class="btn btn--secondary" hidden data-copy-target="lab-token" data-copy-result="pair-copy-result" data-copied="{% translate 'Temporary token copied.' %}" data-manual="{% translate 'Copy the selected token manually.' %}">{% translate "Copy" %}</button>
+  </div>
+</div>{% endif %}
+<p id="pair-copy-result" class="lab-muted" role="status"></p>
+<script src="{% static 'js/copy-invitation.js' %}" defer></script>
 <p>{% translate "This private token lasts 15 minutes. It can import settings and send synthetic tests. Never put it in your game or share it with players." %}</p>
 <form method="post">{% csrf_token %}
-  {% if active %}<p>{% blocktranslate with expiry=active.expires_at|date:"H:i T" %}Your connection expires at {{ expiry }}. A new token replaces the previous one.{% endblocktranslate %}</p>
+  {% if active %}<p>{% translate "Your connection expires at" %} <time datetime="{{ active.expires_at|date:'c' }}">{{ active.expires_at|date:"H:i" }} UTC</time> ({% blocktranslate with remaining=active.expires_at|timeuntil %}in {{ remaining }}{% endblocktranslate %}). {% translate "A new token replaces the previous one." %}</p>
     <button name="action" value="disconnect" class="btn btn--secondary">{% translate "Revoke editor token" %}</button>
   {% endif %}
   {% if not secret %}<button name="action" value="pair" class="btn btn--primary">{% translate "Generate temporary token" %}</button>{% endif %}
 </form>
+{% if round_back_url %}<p><a href="{{ round_back_url }}">{% translate "Back to round setup" %}</a></p>{% endif %}
 </section>
 {% endblock %}

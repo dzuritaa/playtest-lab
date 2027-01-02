@@ -3,19 +3,33 @@
 from datetime import timedelta
 import hashlib
 import secrets
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import PlaytestAccessToken
 from .permissions import can_configure
 from .privacy import private
-from .queries import project_for
+from .queries import lab_rounds, project_for
 from .review import draw
+
+
+def _round_back_url(request, lab):
+    raw = (request.GET.get("round") or "").strip()
+    if not raw:
+        return ""
+    try:
+        round_uuid = uuid.UUID(raw)
+    except ValueError:
+        return ""
+    round_id = lab_rounds(lab).filter(pk=round_uuid).values_list("pk", flat=True).first()
+    return reverse("playtests:connect", args=[lab.pk, round_id]) if round_id else ""
 
 
 @private
@@ -51,5 +65,6 @@ def pair(request, project_id):
             "lab": lab,
             "secret": secret,
             "active": tokens.filter(expires_at__gt=timezone.now()).first(),
+            "round_back_url": _round_back_url(request, lab),
         },
     )

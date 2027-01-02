@@ -5,12 +5,30 @@ import json
 from pathlib import Path
 import re
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 
 BANNER = (
-    '<aside role="note"><h1>DEMO — synthetic data</h1>'
-    "<p>Fabricated Signal Garden observations. No human playtests. Read-only local evaluation.</p></aside>"
+    '<aside class="lab-callout" role="note">'
+    "<p><strong>DEMO — synthetic data</strong> · "
+    "Fabricated Signal Garden observations. No human playtests. Read-only local evaluation.</p>"
+    "</aside>"
 )
+
+READ_ONLY_HTML = (
+    "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Read-only demo</title></head>"
+    "<body><main><aside class='lab-callout' role='note'>"
+    "<p><strong>Read-only demo.</strong> Changes cannot be saved in this evaluation instance. "
+    "<a href='/playtests/'>Return to Playtest Lab</a>.</p>"
+    "</aside></main></body></html>"
+)
+
+ALLOWED_POST_PATHS = {
+    "/accounts/login/",
+    "/accounts/logout/",
+    "/admin/login/",
+    "/admin/logout/",
+    "/i18n/setlang/",
+}
 
 
 class DemoGuard:
@@ -36,8 +54,15 @@ class DemoGuard:
                     and PlaytestRound.objects.filter(pk=batch["round_id"], is_test=True).exists()
                 ):
                     return JsonResponse({"error": "demo_synthetic_only"}, status=403)
-            elif request.path not in {"/accounts/login/", "/accounts/logout/", "/admin/login/", "/admin/logout/"}:
-                return JsonResponse({"error": "demo_read_only"}, status=403)
+            elif request.path not in ALLOWED_POST_PATHS:
+                wants_json = (
+                    request.path.startswith("/api/")
+                    or request.content_type == "application/json"
+                    or "application/json" in request.headers.get("Accept", "")
+                )
+                if wants_json:
+                    return JsonResponse({"error": "demo_read_only"}, status=403)
+                return HttpResponse(READ_ONLY_HTML, status=403, content_type="text/html; charset=utf-8")
         response = self.get_response(request)
         response["X-Playtest-Lab-Demo"] = "synthetic-data-only"
         if not response.streaming and response.get("Content-Type", "").startswith("text/html"):

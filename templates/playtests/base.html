@@ -8,14 +8,17 @@
   <div class="container">
     <div class="lab-topline">
       <a href="{% url 'playtests:index' %}">Playtest Lab</a>
-      {% if user.is_authenticated %}
-      <nav class="lab-account" aria-label="{% translate 'Account' %}">
-        <a href="{% url 'password_change' %}">{% translate "Change password" %}</a>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="btn btn--ghost">{% translate "Sign out" %}</button></form>
-      </nav>
-      {% else %}
-      <span>{% translate "Private access" %}</span>
-      {% endif %}
+      <div class="lab-topline-actions">
+        {% include "playtests/_lang_switcher.html" %}
+        {% if user.is_authenticated %}
+        <nav class="lab-account" aria-label="{% translate 'Account' %}">
+          <a href="{% url 'password_change' %}">{% translate "Change password" %}</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="btn btn--ghost">{% translate "Sign out" %}</button></form>
+        </nav>
+        {% else %}
+        <span>{% translate "Private access" %}</span>
+        {% endif %}
+      </div>
     </div>
     {% if local_only %}<p class="lab-callout">{% translate "Local workspace. Use fictional data on this computer only. For playtesters, use a server with HTTPS and a deletion contact." %}</p>{% endif %}
     {% block lab_content %}{% endblock %}

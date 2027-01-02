@@ -46,6 +46,8 @@ namespace PlaytestLab
     internal static class TelemetryProtocol
     {
         private static readonly Regex Identifier = new Regex(@"\A[a-z][a-z0-9_]{0,47}\z");
+        private static readonly Regex ClosingZone = new Regex(@"(Z|[+-]\d{2}:\d{2})\z");
+        private static readonly Regex LabelSha = new Regex(@"\A[0-9a-f]{64}\z");
         [Serializable] private sealed class JsonString { public string value; }
         [Serializable] private sealed class ErrorBody { public string error; }
         [Serializable] private sealed class Clock
@@ -62,7 +64,7 @@ namespace PlaytestLab
         private static bool IsName(string value) => value != null && Identifier.IsMatch(value);
         internal static DateTimeOffset Closing(TelemetryConfiguration config)
         {
-            if (config.closes_at == null || !Regex.IsMatch(config.closes_at, @"(Z|[+-]\d{2}:\d{2})\z"))
+            if (config.closes_at == null || !ClosingZone.IsMatch(config.closes_at))
                 throw new ArgumentException("Closing time needs an explicit time zone.");
             return DateTimeOffset.Parse(config.closes_at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         }
@@ -86,7 +88,7 @@ namespace PlaytestLab
             if (config == null || config.format_version != 1 || config.adapter != "standard-1"
                 || !IsId(config.build_id) || !IsId(config.round_id) || !IsId(config.collection_id))
                 throw new ArgumentException("Invalid Playtest Lab configuration.");
-            if (!string.IsNullOrEmpty(config.label_sha256) && !Regex.IsMatch(config.label_sha256, @"\A[0-9a-f]{64}\z"))
+            if (!string.IsNullOrEmpty(config.label_sha256) && !LabelSha.IsMatch(config.label_sha256))
                 throw new ArgumentException("Label hash must be 64 lowercase hexadecimal characters.");
             if (!string.IsNullOrEmpty(config.label_status) && config.label_status != "draft" && config.label_status != "final")
                 throw new ArgumentException("Invalid data label status.");
@@ -138,6 +140,49 @@ namespace PlaytestLab
                 return string.IsNullOrEmpty(parsed?.error) ? null : parsed.error;
             }
             catch (ArgumentException) { return null; }
+        }
+        internal static string DescribeUploadError(long status, string errorCode, bool retryable)
+        {
+            switch (errorCode)
+            {
+                case "collection_paused":
+                    return "Collection is paused (collection_paused). Local records retained for retry.";
+                case "origin_denied":
+                    return "Web origin rejected (origin_denied). Match the round's HTTPS origin in the server allowlist.";
+                case "schema_invalid":
+                    return "Batch rejected (schema_invalid). Validate the configuration and local export with the CLI.";
+                case "rate_limited":
+                case "quota_exceeded":
+                    return "Upload rate limited (" + errorCode + "). Local records retained for retry.";
+                case "collection_disabled":
+                    return "Server collection is disabled (collection_disabled). Ask the operator to check server settings.";
+                case "collection_unavailable":
+                    return "Collection not found (collection_unavailable). Check the round configuration.";
+                case "content_conflict":
+                    return "Batch content conflict (content_conflict). Export your record for inspection.";
+                case "session_conflict":
+                    return "Session conflict (session_conflict). Export your record for inspection.";
+                case "clock_reversal":
+                    return "Session clock reversal (clock_reversal). Export your record for inspection.";
+                case "payload_too_large":
+                    return "Batch exceeds the upload limit (payload_too_large).";
+                case "unsupported_media_type":
+                    return "Unsupported upload format (unsupported_media_type).";
+                case "unsupported_version":
+                    return "Unsupported SDK protocol version (unsupported_version). Update the Playtest Lab SDK.";
+                case "storage_unavailable":
+                    return "Server storage unavailable (storage_unavailable). Local records retained for retry.";
+                case "invalid_json":
+                    return "Malformed upload JSON (invalid_json).";
+                case "method_not_allowed":
+                    return "Upload method rejected (method_not_allowed). Check server URL and SDK version.";
+                default:
+                    if (retryable)
+                        return status == 0
+                            ? "Server unreachable. Local records retained for retry."
+                            : "Upload deferred (HTTP " + status + "). Local records retained for retry.";
+                    return "Upload rejected (HTTP " + status + "). Validate the configuration and local export before retrying.";
+            }
         }
         internal static string CustomData(TelemetryDefinition definition, string name, TelemetryProperty[] properties)
         {

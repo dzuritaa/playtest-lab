@@ -4,8 +4,21 @@ extends RefCounted
 
 const ID := "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z"
 const NAME := "^[a-z][a-z0-9_]{0,47}\\z"
+const ORIGIN := "^(https?)://([a-zA-Z0-9.-]+|\\[::1\\])(?::([0-9]{1,5}))?/?\\z"
+const TIMESTAMP := "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)\\z"
+const LABEL_SHA := "^[0-9a-f]{64}\\z"
 const CONFIG_KEYS := ["format_version", "adapter", "build_id", "round_id", "collection_id",
         "is_test", "server_url", "closes_at", "label_status", "label_sha256", "definition"]
+
+static var _regex_cache: Dictionary = {}
+
+
+static func _regex(pattern: String) -> RegEx:
+    var compiled: RegEx = _regex_cache.get(pattern)
+    if compiled == null:
+        compiled = RegEx.create_from_string(pattern)
+        _regex_cache[pattern] = compiled
+    return compiled
 
 
 static func new_id() -> String:
@@ -17,7 +30,7 @@ static func new_id() -> String:
 
 
 static func matches(value: Variant, pattern: String) -> bool:
-    return value is String and RegEx.create_from_string(pattern).search(value) != null
+    return value is String and _regex(pattern).search(value) != null
 
 
 static func exact_keys(value: Variant, keys: Array) -> bool:
@@ -27,8 +40,7 @@ static func exact_keys(value: Variant, keys: Array) -> bool:
 static func valid_origin(value: Variant) -> bool:
     if not value is String or value.length() > 2048:
         return false
-    var pattern := "^(https?)://([a-zA-Z0-9.-]+|\\[::1\\])(?::([0-9]{1,5}))?/?\\z"
-    var parts := RegEx.create_from_string(pattern).search(value)
+    var parts := _regex(ORIGIN).search(value)
     if not parts:
         return false
     var port := parts.get_string(3)
@@ -39,7 +51,7 @@ static func valid_origin(value: Variant) -> bool:
 
 static func timestamp(value: Variant) -> int:
     # The Django server emits timestamps in UTC.
-    if not matches(value, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|\\+00:00)\\z"):
+    if not matches(value, TIMESTAMP):
         return -1
     var seconds := Time.get_unix_time_from_datetime_string(value.left(19))
     return seconds if Time.get_datetime_string_from_unix_time(seconds) == value.left(19) else -1
@@ -144,7 +156,7 @@ static func valid_config(value: Variant) -> bool:
     return (number(value.format_version) and value.format_version == 1
             and value.adapter is String and value.adapter == "standard-1" and value.is_test is bool
             and value.label_status is String and value.label_status == "final"
-            and matches(value.label_sha256, "^[0-9a-f]{64}\\z") and valid_origin(value.server_url)
+            and matches(value.label_sha256, LABEL_SHA) and valid_origin(value.server_url)
             and timestamp(value.closes_at) > 0 and valid_definition(value.definition))
 
 

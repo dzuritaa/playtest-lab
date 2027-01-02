@@ -3217,3 +3217,85 @@ msgstr "Vale visitará %(region)s en el mes %(month)s"
 
 msgid "Diverted trail"
 msgstr "Pista desviada"
+
+msgid "A new token replaces the previous one."
+msgstr "Un token nuevo reemplaza al anterior."
+
+msgid "Acquire a PostgreSQL session advisory lock per cycle so multiple replicas do not overlap."
+msgstr "Adquirir un bloqueo consultivo de sesión de PostgreSQL por ciclo para que varias réplicas no se superpongan."
+
+msgid "Back to round setup"
+msgstr "Volver a la configuración de la ronda"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy the selected Project ID manually."
+msgstr "Copia manualmente el ID del proyecto seleccionado."
+
+msgid "Copy the selected Server URL manually."
+msgstr "Copia manualmente la URL del servidor seleccionada."
+
+msgid "Copy the selected token manually."
+msgstr "Copia manualmente el token seleccionado."
+
+msgid "DRAFT — Open the round in step 1 first to unlock the FINAL configuration. Unity and Godot only accept FINAL configurations."
+msgstr "BORRADOR — Abre primero la ronda en el paso 1 para desbloquear la configuración FINAL. Unity y Godot solo aceptan configuraciones FINAL."
+
+msgid "Download draft JSON (CLI / playtest doctor only)"
+msgstr "Descargar JSON borrador (solo CLI / playtest doctor)"
+
+msgid "Download the final configuration, follow the Unity or Godot instructions and check that your first run arrives."
+msgstr "Descarga la configuración final, sigue las instrucciones para Unity o Godot y comprueba que llegue la primera partida."
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Open round to unlock FINAL configuration"
+msgstr "Abre la ronda para desbloquear la configuración FINAL"
+
+msgid "Optional 2-question survey"
+msgstr "Encuesta opcional de 2 preguntas"
+
+msgid "Prepare sample test (Unity / Godot)"
+msgstr "Preparar prueba de ejemplo (Unity / Godot)"
+
+msgid "Project ID copied."
+msgstr "ID del proyecto copiado."
+
+msgid "Record a decision for this run"
+msgstr "Registrar una decisión para esta partida"
+
+msgid "Sample tutorial (Unity / Godot)"
+msgstr "Tutorial de ejemplo (Unity / Godot)"
+
+msgid "Select Create a game, enter a title and choose Prepare sample test (Unity / Godot). You can try the tutorial without writing code."
+msgstr "Selecciona Crear un juego, escribe un título y elige Preparar prueba de ejemplo (Unity / Godot). Puedes probar el tutorial sin escribir código."
+
+msgid "Select Prepare sample test (Unity / Godot) to set up the sample build and round together, or define your own checkpoints."
+msgstr "Selecciona Preparar prueba de ejemplo (Unity / Godot) para preparar la build y la ronda de ejemplo juntas, o define tus propios puntos de control."
+
+msgid "Server URL copied."
+msgstr "URL del servidor copiada."
+
+msgid "Start the Unity or Godot sample, accept sharing and complete the tutorial. This list updates by itself."
+msgstr "Inicia el ejemplo de Unity o Godot, acepta compartir y completa el tutorial. Esta lista se actualiza sola."
+
+msgid "Stopping sharing clears local unsent data in the game; in web builds or session-only games, closing the window also clears it. Earlier uploads stay on the server until deletion or expiry."
+msgstr "Dejar de compartir borra los datos locales pendientes en el juego; en builds web o juegos de solo sesión, cerrar la ventana también los borra. Los envíos anteriores permanecen en el servidor hasta su eliminación o vencimiento."
+
+msgid "Technical verification"
+msgstr "Verificación técnica"
+
+msgid "Temporary token copied."
+msgstr "Token temporal copiado."
+
+msgid "The sample test creates a sample build and a paused seven-day round with three checkpoints and comments off (works with Unity and Godot). The game and studio names appear on the public data label."
+msgstr "La prueba de ejemplo crea una build de ejemplo y una ronda pausada de siete días con tres puntos de control y sin comentarios (funciona con Unity y Godot). El nombre del juego y del estudio aparecen en la etiqueta pública de datos."
+
+msgid "Your connection expires at"
+msgstr "Tu conexión vence a las"
+
+#, python-format
+msgid "in %(remaining)s"
+msgstr "en %(remaining)s"

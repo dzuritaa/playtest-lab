@@ -92,7 +92,7 @@ class EventFieldForm(forms.Form):
         return data
 
 
-EventFieldFormSet = forms.formset_factory(EventFieldForm, extra=3, max_num=128, validate_max=True, absolute_max=128)
+EventFieldFormSet = forms.formset_factory(EventFieldForm, extra=1, max_num=128, validate_max=True, absolute_max=128)
 
 
 def definition_from_forms(form, fields):

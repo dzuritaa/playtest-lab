@@ -1,9 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -13,6 +13,11 @@ namespace PlaytestLab
     public sealed class PlaytestClient : MonoBehaviour
     {
         public TextAsset configuration;
+        [SerializeField] private bool dontDestroyOnLoad;
+        [SerializeField] private int flushEventCount = 16;
+        [SerializeField] private float flushIntervalSeconds = 5f;
+        [SerializeField] private float persistIntervalSeconds = 5f;
+
         public string LabelSha256 => string.IsNullOrEmpty(config?.label_sha256) ? null : config.label_sha256;
         public string LabelUrl => config == null ? null : config.server_url.TrimEnd('/') + "/playtests/labels/" + config.round_id + "/";
         public string ConfigurationWarning => config?.label_status == "draft" && !config.is_test
@@ -20,8 +25,10 @@ namespace PlaytestLab
             : null;
         public static bool SessionOnly => Application.platform == RuntimePlatform.WebGLPlayer;
         public bool HasConsent { get; private set; }
+        public bool HasActiveRun => HasConsent && runId != null;
         public string LastError { get; private set; }
-        public int PendingEvents => journal == null ? 0 : CountPending();
+        public int PendingEvents => journal == null ? 0 : pendingEventCount;
+
         private const int MaxPending = 512, MaxHistory = 1024, MaxDiskBytes = 8 * 1024 * 1024;
         private static PlaytestClient owner;
         private TelemetryConfiguration config;
@@ -30,9 +37,16 @@ namespace PlaytestLab
         private FileStream storageLock;
         private UnityWebRequest request;
         private Coroutine sender;
-        private int sequence, missing;
-        private bool focused = true, applicationPaused, gameplayPaused, blocked;
+        private int sequence, missing, pendingEventCount;
+        private bool focused = true, applicationPaused, gameplayPaused, blocked, journalDirty, flushRequested;
         private double lastTick, activeSeconds, backgroundSeconds, excludedSeconds;
+        private double lastPersistTime, oldestUnsealedAt = -1;
+
+        private readonly object writeLock = new object();
+        private string pendingWritePath;
+        private byte[] pendingWriteBytes;
+        private Exception lastWriteException;
+        private Task writerTask;
 
         [Serializable] private sealed class Receipt { public string receipt_id, batch_id; public int accepted_events; }
 
@@ -40,6 +54,7 @@ namespace PlaytestLab
         {
             if (owner != null && owner != this) { enabled = false; LastError = "Another Playtest Lab client is active."; return; }
             owner = this;
+            if (dontDestroyOnLoad && Application.isPlaying) DontDestroyOnLoad(gameObject);
             if (configuration != null) Configure(configuration.text);
         }
 
@@ -72,13 +87,14 @@ namespace PlaytestLab
             if (config == null || owner != this || !enabled) { LastError = "Configure the active client first."; return null; }
             if (journal != null) return journal;
             if (SessionOnly) { LastError = "No record in this session. Check a saved export for tester_id."; return null; }
+            WaitForWriter();
             // Never attach a returning player's record to the sender or create a new identity.
             try
             {
                 AcquireLock();
-                var record = LoadJournal();
+                var record = LoadJournal(out _);
                 if (record == null) { LastError = "No local record for this round. Check a saved export for tester_id."; return null; }
-                if (PruneExpired(record)) SaveJournal(record);
+                if (PruneExpired(record, true, out _)) SaveJournalSync(record);
                 LastError = null;
                 return record;
             }
@@ -102,15 +118,24 @@ namespace PlaytestLab
 #else
             try
             {
+                WaitForWriter();
+                lock (writeLock) { lastWriteException = null; pendingWriteBytes = null; pendingWritePath = null; }
+                int loadedPending = 0;
                 if (!SessionOnly)
                 {
                     AcquireLock();
-                    journal = LoadJournal();
+                    journal = LoadJournal(out loadedPending);
                 }
                 journal ??= new Journal { tester_id = Guid.NewGuid().ToString("D"), build_id = config.build_id, collection_id = config.collection_id };
-                PruneExpired(journal);
+                pendingEventCount = loadedPending;
+                if (PruneExpired(journal, true, out int removedPending))
+                    pendingEventCount = Math.Max(0, pendingEventCount - removedPending);
                 blocked = false;
-                if (!SessionOnly) SaveJournal(journal);
+                flushRequested = false;
+                oldestUnsealedAt = -1;
+                if (!SessionOnly) SaveJournalSync(journal);
+                journalDirty = false;
+                lastPersistTime = Time.realtimeSinceStartupAsDouble;
                 HasConsent = true;
                 LastError = null;
                 sender = StartCoroutine(SendLoop());
@@ -156,13 +181,60 @@ namespace PlaytestLab
             bool saved = Emit("run_finished", "{\"outcome\":" + TelemetryProtocol.Quote(outcome) + "}");
             // A dropped finish stays unknown. The next run always receives a new identifier.
             runId = null;
+            if (saved) flushRequested = true;
             return saved;
+        }
+
+        /// <summary>Request an immediate upload flush for buffered events.</summary>
+        public void FlushNow()
+        {
+            if (HasConsent && !blocked) flushRequested = true;
+        }
+
+        /// <summary>Synchronously persist any pending journal snapshot to disk.</summary>
+        internal bool FlushStorage()
+        {
+            WaitForWriter();
+            if (!CheckBackgroundWriteError()) return false;
+            if (SessionOnly || journal == null || !journalDirty) return true;
+            try
+            {
+                SaveJournalSync(journal);
+                journalDirty = false;
+                lastPersistTime = Time.realtimeSinceStartupAsDouble;
+                return true;
+            }
+            catch (Exception)
+            {
+                HandlePersistFailure();
+                return false;
+            }
         }
 
         public void SetGameplayPaused(bool paused) { Tick(); gameplayPaused = paused; }
         private void OnApplicationFocus(bool value) { Tick(); focused = value; }
-        private void OnApplicationPause(bool value) { Tick(); applicationPaused = value; }
-        private void Update() { if (HasConsent && runId != null) Tick(); }
+        private void OnApplicationPause(bool value)
+        {
+            Tick();
+            applicationPaused = value;
+            if (value && HasConsent && !SessionOnly) FlushStorage();
+        }
+        private void OnApplicationQuit()
+        {
+            if (HasConsent && !SessionOnly) FlushStorage();
+        }
+        private void OnDisable()
+        {
+            if (owner == this && HasConsent && !SessionOnly) FlushStorage();
+        }
+        private void Update()
+        {
+            if (!HasConsent) return;
+            if (!CheckBackgroundWriteError()) return;
+            if (runId != null) Tick();
+            if (!SessionOnly && journalDirty && Time.realtimeSinceStartupAsDouble - lastPersistTime >= Mathf.Max(0.5f, persistIntervalSeconds))
+                ScheduleJournalPersist();
+        }
         private void Tick()
         {
             if (runId == null) return;
@@ -176,6 +248,7 @@ namespace PlaytestLab
         private bool Emit(string kind, string data)
         {
             if (!HasConsent || blocked || runId == null) return false;
+            if (!CheckBackgroundWriteError()) return false;
             Tick();
             if (sequence >= 19999 || activeSeconds + backgroundSeconds + excludedSeconds > 604799)
             { LastError = "Run exceeded protocol limits. Start a new run."; runId = null; return false; }
@@ -189,7 +262,7 @@ namespace PlaytestLab
             string payload = TelemetryProtocol.Event(sequence + 1, kind, data, (long)Math.Round(activeSeconds * 1000), (long)Math.Round(backgroundSeconds * 1000), (long)Math.Round(excludedSeconds * 1000));
             if (Encoding.UTF8.GetByteCount(payload) > 2048) { missing++; LastError = "Event exceeds the protocol size limit."; return false; }
             AppendPayload(payload);
-            return PersistOrStop();
+            return true;
         }
 
         private void AppendEvent(string kind, string data)
@@ -204,14 +277,14 @@ namespace PlaytestLab
             {
                 last = new PendingBatch { batch_id = Guid.NewGuid().ToString("D"), run_id = runId, session_id = sessionId, created_unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() };
                 journal.pending.Add(last);
+                if (journal.pending.Count == 1) oldestUnsealedAt = Time.realtimeSinceStartupAsDouble;
             }
             last.events.Add(payload);
+            pendingEventCount++;
             if (journal.history.Count == MaxHistory) { journal.history.RemoveAt(0); journal.history_omitted++; }
             journal.history.Add(new LocalEvent { run_id = runId, session_id = sessionId, payload = payload, created_unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() });
+            journalDirty = true;
         }
-
-        private int CountPending()
-        { int count = 0; foreach (var batch in journal.pending) count += batch.events.Count; return count; }
 
         private void AcquireLock()
         {
@@ -221,11 +294,16 @@ namespace PlaytestLab
         private void CloseJournal()
         {
             journal = null;
+            pendingEventCount = 0;
+            journalDirty = false;
+            flushRequested = false;
+            oldestUnsealedAt = -1;
             storageLock?.Dispose();
             storageLock = null;
         }
-        private Journal LoadJournal()
+        private Journal LoadJournal(out int count)
         {
+            count = 0;
             try { if (new FileInfo(storage).Length > MaxDiskBytes) throw new IOException("Journal too large."); }
             catch (FileNotFoundException) { return null; }
             var value = JsonUtility.FromJson<Journal>(File.ReadAllText(storage, Encoding.UTF8));
@@ -235,7 +313,6 @@ namespace PlaytestLab
             foreach (var item in value.history)
                 if (item == null || !TelemetryProtocol.IsId(item.run_id) || !TelemetryProtocol.IsId(item.session_id)
                     || !TelemetryProtocol.IsStoredEvent(item.payload)) throw new IOException("Invalid local observation.");
-            int count = 0;
             foreach (var batch in value.pending)
             {
                 if (batch == null || !TelemetryProtocol.IsId(batch.batch_id) || !TelemetryProtocol.IsId(batch.run_id) || !TelemetryProtocol.IsId(batch.session_id)
@@ -249,41 +326,137 @@ namespace PlaytestLab
             if (count > MaxPending) throw new IOException("Queue too large.");
             return value;
         }
-        private static bool PruneExpired(Journal record, bool includePending = true)
+        private static bool PruneExpired(Journal record, bool includePending, out int removedPendingEvents)
         {
             long cutoff = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds();
             int removed = record.history.RemoveAll(item => item.created_unix < cutoff);
             record.history_omitted = checked(record.history_omitted + removed);
-            if (includePending) removed += record.pending.RemoveAll(batch => batch.created_unix < cutoff);
+            removedPendingEvents = 0;
+            if (includePending)
+            {
+                for (int i = record.pending.Count - 1; i >= 0; i--)
+                {
+                    if (record.pending[i].created_unix < cutoff)
+                    {
+                        removedPendingEvents += record.pending[i].events.Count;
+                        record.pending.RemoveAt(i);
+                        removed++;
+                    }
+                }
+            }
             return removed > 0;
         }
-        private void SaveJournal(Journal record)
+
+        private byte[] SerializeJournal(Journal record)
         {
             string json = JsonUtility.ToJson(record);
-            if (Encoding.UTF8.GetByteCount(json) > MaxDiskBytes) throw new IOException("Journal too large.");
-            string temporary = storage + ".tmp";
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            if (bytes.Length > MaxDiskBytes) throw new IOException("Journal too large.");
+            return bytes;
+        }
+
+        private static void WriteJournalBytes(string path, byte[] bytes)
+        {
+            string temporary = path + ".tmp";
             using (var file = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(json);
                 file.Write(bytes, 0, bytes.Length);
                 file.Flush(true);
             }
-            if (File.Exists(storage)) File.Replace(temporary, storage, null);
-            else File.Move(temporary, storage);
+            if (File.Exists(path)) File.Replace(temporary, path, null);
+            else File.Move(temporary, path);
         }
-        private bool PersistOrStop()
+
+        private void SaveJournalSync(Journal record)
         {
+            WriteJournalBytes(storage, SerializeJournal(record));
+        }
+
+        private bool ScheduleJournalPersist()
+        {
+            if (!CheckBackgroundWriteError()) return false;
             // The event, queue and history caps also bound WebGL's in-memory journal.
-            if (SessionOnly) return true;
-            try { SaveJournal(journal); return true; }
-            catch (Exception)
+            if (SessionOnly || journal == null) { journalDirty = false; return true; }
+            byte[] bytes;
+            try { bytes = SerializeJournal(journal); }
+            catch (Exception) { HandlePersistFailure(); return false; }
+            journalDirty = false;
+            lastPersistTime = Time.realtimeSinceStartupAsDouble;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return true;
+#else
+            lock (writeLock)
             {
-                StopUploads();
-                CloseJournal();
-                LastError = "Local save failed. Collection stopped. Existing records were preserved.";
-                return false;
+                pendingWritePath = storage;
+                pendingWriteBytes = bytes;
+                if (writerTask == null || writerTask.IsCompleted)
+                    writerTask = Task.Run(WriteWorkerLoop);
+            }
+            return true;
+#endif
+        }
+
+        private void WriteWorkerLoop()
+        {
+            while (true)
+            {
+                string target;
+                byte[] bytes;
+                lock (writeLock)
+                {
+                    if (pendingWriteBytes == null || lastWriteException != null) return;
+                    target = pendingWritePath;
+                    bytes = pendingWriteBytes;
+                    pendingWriteBytes = null;
+                }
+                try
+                {
+                    WriteJournalBytes(target, bytes);
+                }
+                catch (Exception exc)
+                {
+                    lock (writeLock)
+                    {
+                        lastWriteException = exc;
+                        pendingWriteBytes = null;
+                    }
+                    return;
+                }
             }
         }
+
+        private void WaitForWriter()
+        {
+            Task active;
+            lock (writeLock) { active = writerTask; }
+            if (active != null && !active.IsCompleted)
+            {
+                try { active.GetAwaiter().GetResult(); }
+                catch (Exception) { }
+            }
+        }
+
+        private bool CheckBackgroundWriteError()
+        {
+            Exception failed;
+            lock (writeLock)
+            {
+                failed = lastWriteException;
+                lastWriteException = null;
+            }
+            if (failed == null) return true;
+            HandlePersistFailure();
+            return false;
+        }
+
+        private void HandlePersistFailure()
+        {
+            StopUploads();
+            WaitForWriter();
+            CloseJournal();
+            LastError = "Local save failed. Collection stopped. Existing records were preserved.";
+        }
+
         private void StopUploads()
         {
             HasConsent = false;
@@ -295,6 +468,8 @@ namespace PlaytestLab
         }
         private bool ClearLocalData()
         {
+            WaitForWriter();
+            lock (writeLock) { lastWriteException = null; pendingWriteBytes = null; pendingWritePath = null; }
             try
             {
                 if (!SessionOnly && config != null) { AcquireLock(); File.Delete(storage); File.Delete(storage + ".tmp"); }
@@ -324,7 +499,7 @@ namespace PlaytestLab
             var record = ReadLocalRecord();
             if (record == null) return false;
             // The sender may be waiting for a receipt for the first pending batch.
-            if (HasConsent || SessionOnly) PruneExpired(record, includePending: false);
+            if (HasConsent || SessionOnly) PruneExpired(record, false, out _);
             if (record.history.Count == 0)
             {
                 LastError = record.history_omitted > 0
@@ -359,11 +534,38 @@ namespace PlaytestLab
             int backoff = 5;
             while (HasConsent && !blocked)
             {
-                PruneExpired(journal);
-                if (journal.pending.Count == 0) { yield return new WaitForSecondsRealtime(1); continue; }
+                if (!CheckBackgroundWriteError()) yield break;
+                if (PruneExpired(journal, true, out int removedPending))
+                {
+                    pendingEventCount = Math.Max(0, pendingEventCount - removedPending);
+                    journalDirty = true;
+                }
+                if (journal.pending.Count == 0)
+                {
+                    flushRequested = false;
+                    oldestUnsealedAt = -1;
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    continue;
+                }
                 var batch = journal.pending[0];
+                int maxBatchEvents = Mathf.Clamp(flushEventCount, 1, 16);
+                float maxBatchWait = Mathf.Max(0.5f, flushIntervalSeconds);
+                double now = Time.realtimeSinceStartupAsDouble;
+                if (!batch.sealed_batch && oldestUnsealedAt < 0) oldestUnsealedAt = now;
+                bool ready = batch.sealed_batch
+                    || journal.pending.Count > 1
+                    || batch.events.Count >= maxBatchEvents
+                    || flushRequested
+                    || now - oldestUnsealedAt >= maxBatchWait;
+                if (!ready)
+                {
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    continue;
+                }
                 batch.sealed_batch = true;
-                if (!PersistOrStop()) yield break;
+                journalDirty = true;
+                if (journal.pending.Count == 1) flushRequested = false;
+                if (!ScheduleJournalPersist()) yield break;
                 string body = TelemetryProtocol.Batch(config, batch, journal.tester_id);
                 using (var upload = new UnityWebRequest(config.server_url.TrimEnd('/') + "/api/playtests/v1/batches/", "POST"))
                 {
@@ -377,6 +579,9 @@ namespace PlaytestLab
                     request = null;
                     if (!HasConsent) yield break;
                     long status = upload.responseCode;
+                    string errorCode = null;
+                    if (status != 200 && status != 201 && upload.downloadHandler?.data != null && upload.downloadHandler.data.Length <= 16384)
+                        errorCode = TelemetryProtocol.ParseErrorCode(upload.downloadHandler.text);
                     if (status == 200 || status == 201)
                     {
                         Receipt receipt = null;
@@ -385,7 +590,11 @@ namespace PlaytestLab
                             || receipt.accepted_events < 0 || receipt.accepted_events > batch.events.Count)
                         { blocked = true; LastError = "Invalid receipt. Local records preserved for inspection."; yield break; }
                         journal.pending.RemoveAt(0);
-                        if (!PersistOrStop()) yield break;
+                        pendingEventCount = Math.Max(0, pendingEventCount - batch.events.Count);
+                        oldestUnsealedAt = journal.pending.Count > 0 && !journal.pending[0].sealed_batch
+                            ? Time.realtimeSinceStartupAsDouble : -1;
+                        journalDirty = true;
+                        if (!ScheduleJournalPersist()) yield break;
                         backoff = 5;
                         LastError = null;
                     }
@@ -397,13 +606,11 @@ namespace PlaytestLab
                         batch.events.RemoveRange(midpoint, batch.events.Count - midpoint);
                         batch.batch_id = Guid.NewGuid().ToString("D");
                         journal.pending.Insert(1, right);
-                        if (!PersistOrStop()) yield break;
+                        journalDirty = true;
+                        if (!ScheduleJournalPersist()) yield break;
                     }
                     else if (status == 410)
                     {
-                        string errorCode = null;
-                        if (upload.downloadHandler.data != null && upload.downloadHandler.data.Length <= 16384)
-                            errorCode = TelemetryProtocol.ParseErrorCode(upload.downloadHandler.text);
                         HasConsent = false; runId = null; sender = null;
                         if (errorCode == "tester_erased")
                         {
@@ -411,6 +618,7 @@ namespace PlaytestLab
                         }
                         else
                         {
+                            WaitForWriter();
                             if (!SessionOnly) CloseJournal();
                             string reason = errorCode == "collection_closed" ? "The round is closed."
                                 : errorCode == "run_expired" ? "This run expired." : "The server stopped accepting uploads (HTTP 410).";
@@ -422,14 +630,14 @@ namespace PlaytestLab
                     {
                         int wait = backoff;
                         if (int.TryParse(upload.GetResponseHeader("Retry-After"), out int retry)) wait = Math.Max(wait, Math.Min(86400, Math.Max(1, retry)));
-                        LastError = "Upload deferred. Local records retained for retry.";
+                        LastError = TelemetryProtocol.DescribeUploadError(status, errorCode, retryable: true);
                         backoff = Math.Min(300, backoff * 2);
                         yield return new WaitForSecondsRealtime(wait);
                     }
                     else
                     {
                         blocked = true;
-                        LastError = "Upload rejected (HTTP " + status + "). Validate the configuration and local export before retrying.";
+                        LastError = TelemetryProtocol.DescribeUploadError(status, errorCode, retryable: false);
                     }
                 }
             }
@@ -437,7 +645,9 @@ namespace PlaytestLab
         private void OnDestroy()
         {
             if (owner != this) return;
+            if (HasConsent && !SessionOnly) FlushStorage();
             StopUploads();
+            WaitForWriter();
             CloseJournal();
             owner = null;
         }

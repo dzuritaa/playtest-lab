@@ -8,7 +8,7 @@
 <a class="btn btn--primary" href="{% url 'playtests:review_project' lab.pk %}">{% translate "Review rounds" %}</a></article>
 {% empty %}<div class="lab-card lab-empty">{% if operator or account %}
 <h2>{% translate "Connect your first game" %}</h2>
-<p>{% translate "Select Create a game, enter a title and choose Prepare Unity test. You can try the tutorial without writing code." %}</p>
+<p>{% translate "Select Create a game, enter a title and choose Prepare sample test (Unity / Godot). You can try the tutorial without writing code." %}</p>
 {% else %}<h2>{% translate "You have no assigned games" %}</h2><p>{% blocktranslate with operator=operator_name %}The operator {{ operator }} can grant you access to a project. Belonging to a studio does not grant access to the Lab.{% endblocktranslate %}</p><p>{% translate "You need a maintainer account for a project to configure a game." %}</p>{% endif %}</div>{% endfor %}
 </div>
 {% include "playtests/_pagination.html" with page=projects %}

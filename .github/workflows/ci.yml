@@ -258,7 +258,7 @@ jobs:
             -e DJANGO_ALLOWED_HOSTS="127.0.0.1,localhost" \
             playtest-lab:ci
           for _ in $(seq 1 30); do
-            if body="$(curl -fsS http://127.0.0.1:18000/healthz/ 2>/dev/null)"; then
+            if body="$(curl -fsS -H 'Host: healthcheck.railway.app' http://127.0.0.1:18000/healthz/ 2>/dev/null)"; then
               echo "$body" | grep -q '"status": "ok"'
               exit 0
             fi

@@ -1,0 +1,28 @@
+# Railway deployment configuration for Playtest Lab (single-container PaaS mode).
+#
+# Configure these 6 minimal variables on the Railway web service (plus link a
+# PostgreSQL plugin for DATABASE_URL; Railway provides PORT automatically):
+#   1. DJANGO_SECRET_KEY              = <generate: python -c "import secrets; print(secrets.token_urlsafe(48))">
+#   2. DATABASE_URL                   = ${{Postgres.DATABASE_URL}}
+#   3. PUBLIC_BASE_URL                = https://<your-domain>  (auto-derives ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS)
+#   4. PLAYTESTS_OPERATOR_CONTACT     = mailto:privacy@example.com  (or https://... deletion contact)
+#   5. PLAYTESTS_AUTO_MIGRATE         = true
+#   6. PLAYTESTS_EMBEDDED_MAINTENANCE = true
+#
+# Optional:
+#   PLAYTESTS_OPERATOR_NAME      = Your Studio Name
+#   PLAYTESTS_COLLECTION_ENABLED = true  (keep false during initial setup; flip on once TLS & edge limits are verified)
+#   PLAYTESTS_BUILD_ROOT         = /app/private-builds  (when attaching a Railway Volume mounted at /app/private-builds)
+#
+# For PgBouncer / Neon / Supabase transaction poolers, also set:
+#   DJANGO_CONN_MAX_AGE=0, DJANGO_DB_LOCK_TIMEOUT_MS=0, DJANGO_DB_STATEMENT_TIMEOUT_MS=0
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/healthz/"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

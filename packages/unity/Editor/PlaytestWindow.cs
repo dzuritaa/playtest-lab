@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 
@@ -26,17 +29,43 @@ namespace PlaytestLab.Editor
             public int accepted_events;
         }
 
+        private static readonly string[] OutcomeLabels = { "completed", "failed", "abandoned" };
+
         [NonSerialized] private string server = "", project = "", token = "";
         [NonSerialized] private Round[] rounds;
         [NonSerialized] private HttpClient connection;
         [NonSerialized] private string notice;
         private MessageType severity;
-        private int selection, checkpoint;
+        private int selection, checkpoint, outcome;
         [NonSerialized] private bool busy;
         private Vector2 scroll;
 
         [MenuItem("Tools/Playtest Lab")]
         private static void Open() => GetWindow<PlaytestWindow>("Playtest Lab");
+
+        private static string PrefsPrefix()
+        {
+            using var sha = SHA256.Create();
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(Application.dataPath ?? ""));
+            var hex = new StringBuilder(16);
+            for (int i = 0; i < 8; i++) hex.Append(hash[i].ToString("x2"));
+            return "PlaytestLab." + hex + ".";
+        }
+
+        private void OnEnable()
+        {
+            string prefix = PrefsPrefix();
+            server = EditorPrefs.GetString(prefix + "Server", "");
+            project = EditorPrefs.GetString(prefix + "Project", "");
+            token = "";
+        }
+
+        private void SaveConnectionPrefs()
+        {
+            string prefix = PrefsPrefix();
+            EditorPrefs.SetString(prefix + "Server", server ?? "");
+            EditorPrefs.SetString(prefix + "Project", project ?? "");
+        }
 
         private void OnDisable() => Disconnect();
         private void OnSelectionChange() => Repaint();
@@ -71,8 +100,14 @@ namespace PlaytestLab.Editor
                     if (rounds == null)
                     {
                         EditorGUILayout.HelpBox("Use a temporary Editor token from your project. Check the server address before connecting.", MessageType.Info);
-                        server = EditorGUILayout.TextField("Server URL", server);
-                        project = EditorGUILayout.TextField("Project ID", project);
+                        string nextServer = EditorGUILayout.TextField("Server URL", server);
+                        string nextProject = EditorGUILayout.TextField("Project ID", project);
+                        if (nextServer != server || nextProject != project)
+                        {
+                            server = nextServer;
+                            project = nextProject;
+                            SaveConnectionPrefs();
+                        }
                         token = EditorGUILayout.PasswordField("Temporary token", token);
                         if (GUILayout.Button("Connect")) Connect();
                     }
@@ -119,7 +154,8 @@ namespace PlaytestLab.Editor
             }
             TelemetryConfiguration config;
             try { config = TelemetryProtocol.ParseConfiguration(client.configuration.text); }
-            catch (Exception) { EditorGUILayout.HelpBox("Invalid configuration. Import final settings again.", MessageType.Error); return; }
+            catch (ArgumentException exc) { EditorGUILayout.HelpBox("Invalid configuration: " + exc.Message, MessageType.Error); return; }
+            catch (Exception exc) { EditorGUILayout.HelpBox("Invalid configuration: " + exc.Message, MessageType.Error); return; }
             EditorGUILayout.LabelField(config.is_test ? "Synthetic round" : "Human round", config.round_id);
             EditorGUILayout.LabelField(config.server_url, EditorStyles.wordWrappedLabel);
             if (!client.isActiveAndEnabled) EditorGUILayout.HelpBox("Enable the client and its GameObject.", MessageType.Warning);
@@ -127,15 +163,24 @@ namespace PlaytestLab.Editor
             if (!client.TryGetComponent<PlaytestConsent>(out _) && GUILayout.Button("Add consent screen"))
                 Undo.AddComponent<PlaytestConsent>(client.gameObject);
 
-            var names = config.definition.checkpoints;
-            if (names.Length == 0) return;
-            EditorGUILayout.Space();
-            checkpoint = EditorGUILayout.Popup("Checkpoint", Mathf.Clamp(checkpoint, 0, names.Length - 1), names);
             var target = Selection.activeGameObject;
-            bool valid = target != null && target.scene == client.gameObject.scene && !target.TryGetComponent<PlaytestCheckpoint>(out _);
-            EditorGUILayout.HelpBox("Select a scene object, then connect its Playtest Checkpoint → Reach() to a UnityEvent or enable On Enable in the Inspector.", MessageType.Info);
-            using (new EditorGUI.DisabledScope(!valid))
-                if (GUILayout.Button("Add checkpoint to selection")) PlaytestSetup.AddCheckpoint(client, target, names[checkpoint]);
+            var names = config.definition.checkpoints;
+            if (names.Length > 0)
+            {
+                EditorGUILayout.Space();
+                checkpoint = EditorGUILayout.Popup("Checkpoint", Mathf.Clamp(checkpoint, 0, names.Length - 1), names);
+                bool validCheckpoint = target != null && target.scene == client.gameObject.scene && !target.TryGetComponent<PlaytestCheckpoint>(out _);
+                EditorGUILayout.HelpBox("Select a scene object, then connect its Playtest Checkpoint → Reach() to a UnityEvent or enable On Enable in the Inspector.", MessageType.Info);
+                using (new EditorGUI.DisabledScope(!validCheckpoint))
+                    if (GUILayout.Button("Add checkpoint to selection")) PlaytestSetup.AddCheckpoint(client, target, names[checkpoint]);
+            }
+
+            EditorGUILayout.Space();
+            outcome = EditorGUILayout.Popup("Run outcome", Mathf.Clamp(outcome, 0, OutcomeLabels.Length - 1), OutcomeLabels);
+            bool validFinish = target != null && target.scene == client.gameObject.scene && !target.TryGetComponent<PlaytestFinish>(out _);
+            using (new EditorGUI.DisabledScope(!validFinish))
+                if (GUILayout.Button("Add finish to selection"))
+                    PlaytestSetup.AddFinish(client, target, (PlaytestOutcome)outcome);
         }
 
         private void ChooseFile()
@@ -144,12 +189,13 @@ namespace PlaytestLab.Editor
             if (string.IsNullOrEmpty(path)) return;
             try
             {
-                if (new FileInfo(path).Length > 65536) throw new ArgumentException();
+                if (new FileInfo(path).Length > 65536) throw new ArgumentException("Configuration file exceeds 64 KiB.");
                 var config = PlaytestSetup.FinalConfiguration(File.ReadAllText(path));
                 Disconnect();
                 Install(config);
             }
-            catch (Exception) { Status("Cannot import. Choose a final Playtest Lab JSON and check access to Assets.", MessageType.Error); }
+            catch (ArgumentException exc) { Status("Cannot import: " + exc.Message, MessageType.Error); }
+            catch (Exception exc) { Status("Cannot import: " + exc.Message, MessageType.Error); }
             GUIUtility.ExitGUI();
         }
 
@@ -162,8 +208,9 @@ namespace PlaytestLab.Editor
         private void Connect()
         {
             try { server = TelemetryProtocol.ServerOrigin(server.Trim()); }
-            catch (ArgumentException) { Status("Enter an HTTPS server URL or a loopback development address.", MessageType.Error); return; }
+            catch (ArgumentException exc) { Status(exc.Message, MessageType.Error); return; }
             project = project.Trim();
+            SaveConnectionPrefs();
             if (!TelemetryProtocol.IsId(project) || !Regex.IsMatch(token.Trim(), @"\Aptl_[A-Za-z0-9_-]{43}\z"))
             {
                 Status("Check the project ID and temporary token.", MessageType.Error);
@@ -198,25 +245,26 @@ namespace PlaytestLab.Editor
                 }
                 var data = JsonUtility.FromJson<Response>(await result.Content.ReadAsStringAsync());
                 if (connection != client || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                if (data == null || !data.ok) throw new FormatException();
+                if (data == null || !data.ok) throw new FormatException("Server returned an unexpected response.");
                 if (round == null)
                 {
                     if (data.rounds == null || Array.Exists(data.rounds, item => item == null || !TelemetryProtocol.IsId(item.round_id)))
-                        throw new FormatException();
+                        throw new FormatException("Server returned an invalid rounds list.");
                     rounds = data.rounds;
                     selection = 0;
                     Status(rounds.Length == 0 ? "Open a standard round in the panel first." : "Connected. Choose a round.");
                 }
                 else if (probe)
                 {
-                    if (!round.is_test || data.round_id != round.round_id || data.accepted_events <= 0) throw new FormatException();
+                    if (!round.is_test || data.round_id != round.round_id || data.accepted_events <= 0)
+                        throw new FormatException("Server returned an invalid synthetic probe response.");
                     Status("Server accepted " + data.accepted_events + " synthetic observations in " + round.name + ".");
                 }
                 else
                 {
                     var config = PlaytestSetup.FinalConfiguration(JsonUtility.ToJson(data.configuration));
                     if (TelemetryProtocol.ServerOrigin(config.server_url) != server || config.round_id != round.round_id || config.is_test != round.is_test)
-                        throw new FormatException();
+                        throw new FormatException("Downloaded configuration does not match the selected round.");
                     if (scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene())
                     {
                         Status("Scene changed. Import again in the intended scene.", MessageType.Warning);
@@ -225,11 +273,35 @@ namespace PlaytestLab.Editor
                     Install(config);
                 }
             }
-            catch (Exception)
+            catch (ArgumentException exc)
             {
                 if (connection == client)
                 {
-                    Status("Request failed. Check the server, round, active scene and Assets permissions.", MessageType.Error);
+                    Status("Import rejected: " + exc.Message, MessageType.Error);
+                    if (round == null) Disconnect();
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                if (connection == client)
+                {
+                    Status("Request timed out. Check the server address and network connection.", MessageType.Error);
+                    if (round == null) Disconnect();
+                }
+            }
+            catch (HttpRequestException exc)
+            {
+                if (connection == client)
+                {
+                    Status("Network error: " + exc.Message, MessageType.Error);
+                    if (round == null) Disconnect();
+                }
+            }
+            catch (Exception exc)
+            {
+                if (connection == client)
+                {
+                    Status("Request failed: " + exc.Message, MessageType.Error);
                     if (round == null) Disconnect();
                 }
             }

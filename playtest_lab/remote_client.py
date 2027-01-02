@@ -28,7 +28,8 @@ HINTS = {
     "token_file_required": "No credential file was specified. Set --token-file to its path.",
     "token_file_unavailable": "The credential file cannot be read. Check its path and permissions.",
     "token_file_invalid": "The credential file is malformed. Use the original project token file.",
-    "server_unreachable": "The server did not respond. Check server_url, TLS and network access.",
+    "server_error": "The server returned an HTTP 5xx error. Wait and retry with the same IDs, or check server logs.",
+    "server_unreachable": "The server could not be reached (network, DNS, or TLS error). Check server_url, TLS and network access.",
     "invalid_query": "The request parameters are invalid. Check CLI and server versions.",
     "body_too_large": "The manifest exceeds 64 KiB. Reduce the build definition or release notes.",
     "json_required": "The server requires uncompressed JSON. Check the request headers.",
@@ -59,13 +60,15 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class RemoteError(ManifestError):
-    def __init__(self, code, path="/", *, retryable=False):
+    def __init__(self, code, path="/", *, retryable=False, hint_code=None):
         self.retryable = retryable
+        self.hint_code = hint_code
         super().__init__(code, path, "Check API access, configuration and server status.")
 
     def __str__(self):
         # Keep the existing JSON message and exit codes for automation.
-        return f"{self.code} at {self.path}: {HINTS.get(self.code, self.message)}"
+        hint = HINTS.get(self.hint_code or self.code, self.message)
+        return f"{self.code} at {self.path}: {hint}"
 
 
 def request(manifest, suffix, *, token_file=None, payload=None):
@@ -117,7 +120,14 @@ def request(manifest, suffix, *, token_file=None, payload=None):
                     location = pointer
         except (ValueError, AttributeError, RecursionError):
             pass
-        raise RemoteError(code, location, retryable=exc.code in (429, 503)) from None
+        is_server_error = 500 <= exc.code < 600
+        hint_code = "server_error" if code == "remote_request_failed" and is_server_error else None
+        raise RemoteError(
+            code,
+            location,
+            retryable=exc.code == 429 or is_server_error,
+            hint_code=hint_code,
+        ) from None
     except (URLError, TimeoutError, ConnectionError, OSError):
         raise RemoteError("server_unreachable", retryable=True) from None
     except (ValueError, UnicodeError) as exc:

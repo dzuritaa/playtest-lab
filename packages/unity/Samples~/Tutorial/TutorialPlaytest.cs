@@ -32,8 +32,10 @@ namespace PlaytestLab.Samples
                 if (!string.IsNullOrEmpty(client.LabelSha256))
                 {
                     string hash = client.LabelSha256;
-                    GUILayout.Label("Data label " + hash.Substring(0, 4) + " " + hash.Substring(4, 4) + " " + hash.Substring(8, 4) + " " + hash.Substring(12, 4) + " · " + client.LabelUrl, wrapped);
+                    GUILayout.Label("Data label " + hash.Substring(0, 4) + " " + hash.Substring(4, 4) + " " + hash.Substring(8, 4) + " " + hash.Substring(12, 4), wrapped);
                 }
+                if (client.LabelUrl != null && GUILayout.Button("Open data label · " + client.LabelUrl))
+                    Application.OpenURL(client.LabelUrl);
                 if (PlaytestClient.SessionOnly) GUILayout.Label("WebGL keeps data only in this session. Export or save your deletion ID before leaving or reloading. Pending uploads will be lost.", wrapped);
                 GUILayout.Label("Playing without sharing clears this round's local records. Save your export or deletion ID first.", wrapped);
                 if (client.LabelUrl != null && GUILayout.Button("Share this playtest")) Share();
@@ -127,7 +129,8 @@ namespace PlaytestLab.Samples
             {
                 GUILayout.Label("To delete earlier uploads, send only this tester_id privately to the operator on the data label. Save it before closing. No request has been sent.", wrapped);
                 GUILayout.TextField(deletionId);
-                GUILayout.TextArea(deletionLabel);
+                if (!string.IsNullOrEmpty(deletionLabel) && GUILayout.Button("Open data label · " + deletionLabel))
+                    Application.OpenURL(deletionLabel);
                 if (GUILayout.Button("Dismiss and forget ID")) deletionId = null;
             }
             if (decided && GUILayout.Button(client.HasConsent ? "Stop sharing and clear local records" : "Clear local records"))

@@ -1,5 +1,9 @@
 """Django system checks for Playtest Lab deployment settings."""
 
+import os
+from pathlib import Path
+import tempfile
+
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
 from django.core.exceptions import ImproperlyConfigured
@@ -124,9 +128,56 @@ def check_stored_adapters(app_configs, databases=None, **kwargs):
     return errors
 
 
+@register(Tags.security)
+def check_allowed_hosts_configured(app_configs, **kwargs):
+    if not getattr(settings, "DEBUG", False) and not getattr(settings, "ALLOWED_HOSTS", None):
+        return [
+            Error(
+                "ALLOWED_HOSTS is empty while DEBUG is False; every non-healthcheck request will return 400.",
+                hint="Set PUBLIC_BASE_URL (for example https://playtests.example.com) or DJANGO_ALLOWED_HOSTS.",
+                id="playtests.E013",
+            )
+        ]
+    return []
+
+
+@register(Tags.security, deploy=True)
+def check_build_root_writable(app_configs, **kwargs):
+    raw_root = getattr(settings, "PLAYTESTS_BUILD_ROOT", "")
+    if not raw_root or getattr(settings, "PLAYTESTS_LOCAL_ONLY", False):
+        return []
+    root = Path(raw_root)
+    if not root.is_dir():
+        return [
+            Warning(
+                f"PLAYTESTS_BUILD_ROOT ({root}) does not exist or is not a directory.",
+                hint="Create the directory or mount a writable volume owned by the runtime UID (10001 in Docker).",
+                id="playtests.W004",
+            )
+        ]
+    try:
+        with tempfile.TemporaryFile(dir=root):
+            pass
+    except OSError as exc:
+        uid = os.getuid() if hasattr(os, "getuid") else "current user"
+        return [
+            Warning(
+                f"PLAYTESTS_BUILD_ROOT ({root}) is not writable by UID {uid}: {exc}.",
+                hint="Ensure the mounted volume is writable by the container user (chown 10001:10001 in Docker).",
+                id="playtests.W004",
+            )
+        ]
+    return []
+
+
 def validate_startup_config():
     """Validate deployment resources and required stored adapters before serving traffic."""
-    errors = [*check_allowed_origins(None), *ingestion_policy_check(None), *check_adapter_registries(None)]
+    errors = [
+        *check_allowed_hosts_configured(None),
+        *check_allowed_origins(None),
+        *ingestion_policy_check(None),
+        *check_adapter_registries(None),
+    ]
     if not errors:
         errors.extend(check_stored_adapters(None, databases=["default"]))
     if errors:

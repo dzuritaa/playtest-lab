@@ -252,7 +252,9 @@ def connection_checks(round_, *, latest, operator, can_open, closed, tutorial):
         {
             "label": _("First upload received"),
             "ok": latest is not None,
-            "hint": _("Start the Unity example, accept sharing and complete the tutorial. This list updates by itself.")
+            "hint": _(
+                "Start the Unity or Godot sample, accept sharing and complete the tutorial. This list updates by itself."
+            )
             if tutorial
             else _("Play the configured build and opt in to sharing. This list updates by itself."),
         }
@@ -265,7 +267,9 @@ def connection_checks(round_, *, latest, operator, can_open, closed, tutorial):
 def connect(request, project_id, round_id):
     lab = project_for(request.user, project_id)
     round_ = get_object_or_404(
-        lab_rounds(lab).select_related("build__project__project__studio"), pk=round_id, build__adapter="standard-1"
+        lab_rounds(lab).select_related("build__project__project__studio").defer("label_canonical"),
+        pk=round_id,
+        build__adapter="standard-1",
     )
     error = None
     configurable = can_configure(request.user, lab)
@@ -309,6 +313,12 @@ def connect(request, project_id, round_id):
         round_, latest=latest, operator=operator, can_open=can_open, closed=closed, tutorial=tutorial
     )
     polled = request.method == "GET" and request.headers.get("HX-Request") == "true"
+    if round_.label_sha256:
+        round_label_sha256 = round_.label_sha256
+    elif round_.closes_at:
+        round_label_sha256 = label_sha256(round_label(round_))
+    else:
+        round_label_sha256 = None
     return draw(
         request,
         "playtests/setup/_connection_steps.html" if polled else "playtests/setup/connect.html",
@@ -316,8 +326,7 @@ def connect(request, project_id, round_id):
             "lab": lab,
             "round": round_,
             "latest": latest,
-            "round_label_sha256": round_.label_sha256
-            or (label_sha256(round_label(round_)) if round_.closes_at else None),
+            "round_label_sha256": round_label_sha256,
             "can_configure": configurable,
             "tutorial": tutorial,
             "can_open": can_open,
@@ -353,20 +362,30 @@ def label_page(request, round_id, as_json=False):
         build__adapter="standard-1",
         closes_at__isnull=False,
     )
-    label = round_label(round_)
-    fingerprint = round_.label_sha256 or label_sha256(label)
-    if as_json:
-        response = HttpResponse(
-            bytes(round_.label_canonical) if round_.label_canonical is not None else canonical_bytes(label),
-            content_type="application/json; charset=utf-8",
-        )
-        response["ETag"] = '"' + fingerprint + '"'
+    if as_json and round_.label_canonical is not None and round_.label_sha256:
+        response = HttpResponse(bytes(round_.label_canonical), content_type="application/json; charset=utf-8")
+        response["ETag"] = '"' + round_.label_sha256 + '"'
     else:
-        response = render(
-            request,
-            "playtests/label.html",
-            {"label": label, "label_sha256": fingerprint, "short_hash": short_hash(fingerprint)},
-        )
+        label = round_label(round_)
+        fingerprint = round_.label_sha256 or label_sha256(label)
+        if as_json:
+            response = HttpResponse(
+                bytes(round_.label_canonical) if round_.label_canonical is not None else canonical_bytes(label),
+                content_type="application/json; charset=utf-8",
+            )
+            response["ETag"] = '"' + fingerprint + '"'
+        else:
+            response = render(
+                request,
+                "playtests/label.html",
+                {
+                    "label": label,
+                    "label_sha256": fingerprint,
+                    "short_hash": short_hash(fingerprint),
+                    "round_closes_at": round_.closes_at,
+                    "round_closes_in_future": bool(round_.closes_at and round_.closes_at > timezone.now()),
+                },
+            )
     response["Cache-Control"] = "no-store"
     response["X-Robots-Tag"] = "noindex"
     return response

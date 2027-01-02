@@ -112,6 +112,10 @@ namespace PlaytestLab.Tests
             Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"collection_closed\"}"), Is.EqualTo("collection_closed"));
             Assert.That(TelemetryProtocol.ParseErrorCode("not-json"), Is.Null);
             Assert.That(TelemetryProtocol.ParseErrorCode("{\"error\":\"tester_erased\"}junk"), Is.Null);
+            Assert.That(TelemetryProtocol.DescribeUploadError(403, "origin_denied", false), Does.Contain("origin_denied"));
+            Assert.That(TelemetryProtocol.DescribeUploadError(503, "collection_paused", true), Does.Contain("collection_paused"));
+            Assert.That(TelemetryProtocol.DescribeUploadError(422, "schema_invalid", false), Does.Contain("schema_invalid"));
+            Assert.That(TelemetryProtocol.DescribeUploadError(429, "rate_limited", true), Does.Contain("rate_limited"));
         }
 
         [Test] public void ConfigureTrackAndBeginRunReportSafeDiagnosticErrors()
@@ -345,12 +349,14 @@ namespace PlaytestLab.Tests
                 Assert.That(client.SetConsent(true), Is.True);
                 Assert.That(client.ExportLocal(export), Is.False);
                 Assert.That(client.BeginRun(), Is.True);
+                Assert.That(client.FlushStorage(), Is.True);
                 Assert.That(client.ExportLocal(storage), Is.False);
                 Assert.That(client.ExportLocal(export), Is.True);
                 Assert.That(client.LastError, Is.Null);
                 File.Delete(export);
                 Directory.CreateDirectory(storage + ".tmp");
-                Assert.That(client.Checkpoint("intro"), Is.False);
+                Assert.That(client.Checkpoint("intro"), Is.True);
+                Assert.That(client.FlushStorage(), Is.False);
                 Assert.That(client.HasConsent, Is.False);
                 Directory.Delete(storage + ".tmp");
                 Assert.That(client.ExportLocal(export), Is.True);

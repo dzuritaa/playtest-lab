@@ -45,10 +45,11 @@ RUN python -m compileall -q apps config playtest_lab && \
     DJANGO_SECRET_KEY=build-only-collectstatic-0123456789abcdefghijklmnopqrstuvwxyz \
     python manage.py collectstatic --noinput && \
     install -d -m 0700 -o app -g app /app/private-builds && \
+    chmod +x /app/config/entrypoint.sh && \
     chown -R app:app /app/apps /app/config /app/playtest_lab /app/staticfiles
 
 USER app
 
 EXPOSE 8000
 
-CMD ["gunicorn", "config.wsgi:application", "-c", "config/gunicorn.conf.py"]
+CMD ["config/entrypoint.sh"]

@@ -71,5 +71,15 @@ namespace PlaytestLab.Editor
             point.checkpoint = name;
             PrefabUtility.RecordPrefabInstancePropertyModifications(point);
         }
+
+        internal static void AddFinish(PlaytestClient client, GameObject target, PlaytestOutcome outcome)
+        {
+            if (target == null || target.scene != client.gameObject.scene || target.TryGetComponent<PlaytestFinish>(out _))
+                throw new InvalidOperationException("Select a scene object without a Playtest Finish.");
+            var finish = Undo.AddComponent<PlaytestFinish>(target);
+            finish.client = client;
+            finish.outcome = outcome;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(finish);
+        }
     }
 }

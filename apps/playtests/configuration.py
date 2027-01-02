@@ -44,8 +44,10 @@ def create_round(build, *, is_test=True, comments_enabled=False, **values):
 
 @transaction.atomic
 def create_tutorial_round(project):
-    """Match the bundled Unity tutorial without accepting overrides from the form."""
-    build = create_build(project, DEFAULT_DEFINITION, label=_("Unity tutorial"), source_revision="unity-tutorial")
+    """Match the bundled sample tutorial (Unity / Godot) without accepting overrides from the form."""
+    build = create_build(
+        project, DEFAULT_DEFINITION, label=_("Sample tutorial (Unity / Godot)"), source_revision="unity-tutorial"
+    )
     return create_round(
         build,
         label=_("Connection test"),

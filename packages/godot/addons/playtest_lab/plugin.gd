@@ -10,7 +10,7 @@ const MENU := "Playtest Lab"
 const CONFIG := "res://playtest.json"
 const AUTOLOAD := "res://addons/playtest_lab/autoload.gd"
 
-var window := AcceptDialog.new()
+var window := Window.new()
 var picker := EditorFileDialog.new()
 var review := ConfirmationDialog.new()
 var connection := Connection.new()
@@ -47,9 +47,34 @@ func _enter_tree() -> void:
     connection.configuration_received.connect(_preview)
     EditorInterface.get_base_control().add_child(window)
     window.title = MENU
-    window.ok_button_text = "Close"
+    window.visible = false
+    window.exclusive = false
+    window.transient = true
+    window.close_requested.connect(window.hide)
     window.visibility_changed.connect(_on_visibility_changed)
-    window.add_child(tabs)
+
+    var scale := EditorInterface.get_editor_scale()
+    var margin := MarginContainer.new()
+    margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+    for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+        margin.add_theme_constant_override(side, int(10 * scale))
+    window.add_child(margin)
+
+    var layout := VBoxContainer.new()
+    layout.add_theme_constant_override("separation", int(8 * scale))
+    margin.add_child(layout)
+    tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    layout.add_child(tabs)
+
+    var close_bar := HBoxContainer.new()
+    close_bar.alignment = BoxContainer.ALIGNMENT_END
+    layout.add_child(close_bar)
+    var close_button := Button.new()
+    close_button.text = "Close"
+    close_button.pressed.connect(window.hide)
+    close_bar.add_child(close_button)
+
     var panel := _tab("Configuration")
     _label(panel, "Project configuration", true)
     installed = _label(panel)
@@ -126,6 +151,9 @@ func _enter_tree() -> void:
     review.confirmed.connect(_install)
     review.canceled.connect(func(): pending = {})
 
+    EditorInterface.get_selection().selection_changed.connect(_on_selection_changed)
+    scene_changed.connect(_on_scene_changed)
+
 
 func _tab(title: String) -> VBoxContainer:
     var scroll := ScrollContainer.new()
@@ -140,9 +168,24 @@ func _tab(title: String) -> VBoxContainer:
 
 
 func _exit_tree() -> void:
+    var editor_selection := EditorInterface.get_selection()
+    if editor_selection and editor_selection.selection_changed.is_connected(_on_selection_changed):
+        editor_selection.selection_changed.disconnect(_on_selection_changed)
+    if scene_changed.is_connected(_on_scene_changed):
+        scene_changed.disconnect(_on_scene_changed)
     remove_tool_menu_item(MENU)
     connection.disconnect_project()
     window.queue_free()
+
+
+func _on_selection_changed() -> void:
+    if window.visible:
+        _update_scene(Protocol.read_config(CONFIG))
+
+
+func _on_scene_changed(_scene_root: Node) -> void:
+    if window.visible:
+        _update_scene(Protocol.read_config(CONFIG))
 
 
 func _label(parent: Control, text := "", heading := false) -> Label:
@@ -174,6 +217,9 @@ func _button(parent: Control, title: String, action: Callable) -> Button:
 func _open() -> void:
     _update_project()
     _update_connection()
+    if window.visible:
+        window.grab_focus()
+        return
     window.popup_centered_clamped(Vector2i(Vector2(580, 630) * EditorInterface.get_editor_scale()), 0.9)
 
 
@@ -290,7 +336,7 @@ func _update_scene(config: Dictionary) -> void:
     if not ready:
         scene_status.text = "Open a scene and add the PlaytestLab autoload in Configuration."
     elif not target:
-        scene_status.text = "Select a single node in the scene tree before opening Playtest Lab."
+        scene_status.text = "Select a single node in the scene tree."
     else:
         scene_status.text = str(root.get_path_to(target)) if target != root else str(root.name)
         if checkpoint.item_count == 0:

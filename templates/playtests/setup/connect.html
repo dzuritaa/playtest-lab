@@ -13,7 +13,7 @@
   {% if round.closes_at %}
   <li class="lab-card">
     <h2>{% translate "Connect your game" %}</h2>
-    {% if can_configure %}<p><a href="{% url 'playtests:pair' lab.pk %}">{% translate "Connect Unity or Godot" %}</a> · {% translate "Import a round directly, or use the downloaded JSON." %}</p>{% endif %}
+    {% if can_configure %}<p><a href="{% url 'playtests:pair' lab.pk %}?round={{ round.pk }}">{% translate "Connect Unity or Godot" %}</a> · {% translate "Import a round directly, or use the downloaded JSON." %}</p>{% endif %}
     <h3>Unity 6</h3>
     <p>{% translate "In Package Manager, choose Install package from disk and select packages/unity/package.json from Playtest Lab." %}</p>
     {% if local_only %}<p>{% translate "If Unity blocks local HTTP, set Allow downloads over HTTP to Allowed in Development Builds Only in Player Settings." %}</p>{% endif %}

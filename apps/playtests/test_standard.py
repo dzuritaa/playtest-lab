@@ -51,7 +51,9 @@ class FirstGameTests(TestCase):
         home = self.client.get(reverse("playtests:index"))
         self.assertContains(home, "Connect your first game")
         self.assertNotContains(home, "You have no assigned games")
-        self.assertContains(self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="es"), "Preparar prueba de Unity")
+        self.assertContains(
+            self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="es"), "Preparar prueba de ejemplo (Unity / Godot)"
+        )
         data = {"title": "Garden", "tutorial": "1", "human_playtest": "on", "comments_enabled": "on"}
         result = self.client.post(self.url, data)
         round_ = PlaytestRound.objects.get()
@@ -266,7 +268,8 @@ class StandardTests(ProjectFixture):
         rounds = type(self.standard_round).objects.filter(pk=self.standard_round.pk)
         rounds.update(browser_origin="https://game.example.invalid")
         waiting = self.client.get(connect)
-        self.assertContains(waiting, 'hx-trigger="every 5s"')
+        # Do not poll while the round cannot accept uploads yet (avoids disrupting keyboard focus).
+        self.assertNotContains(waiting, "hx-trigger")
         self.assertContains(waiting, "Done</strong> · Round is open")
         self.assertContains(
             waiting, "Ask the operator to add https://game.example.invalid to PLAYTESTS_ALLOWED_ORIGINS."
@@ -284,9 +287,13 @@ class StandardTests(ProjectFixture):
             self.assertNotContains(polled, "Connect your game")
         rounds.update(browser_origin="")
         ready_wait = self.client.get(connect)
+        self.assertContains(ready_wait, "hx-trigger=\"every 5s [document.visibilityState === 'visible']\"")
         self.assertContains(ready_wait, 'hx-select-oob="#lab-label-status,#lab-label-card"')
         self.assertContains(ready_wait, "Ready to receive uploads. Waiting for the first run.")
         self.assertNotContains(ready_wait, "Not ready yet.")
+        # Open/pause form stays outside the HTMX-swapped #lab-checklist container.
+        html = ready_wait.content.decode()
+        self.assertGreater(html.index('id="lab-pause"'), html.index("</div>", html.index('id="lab-checklist"')))
         self.assertEqual(self.post(self.body).status_code, 201)
         received = self.client.get(connect)
         self.assertNotContains(received, "hx-trigger")
@@ -529,11 +536,11 @@ class StandardTests(ProjectFixture):
     def test_optional_settings_reopen_on_validation_and_added_rows(self):
         self.client.force_login(self.operator)
         build_url = reverse("playtests:new_build", args=[self.lab.pk])
-        self.assertContains(self.client.get(build_url), "<details>")
+        self.assertContains(self.client.get(build_url), '<details id="custom-events">')
         data = {"events-TOTAL_FORMS": 1, "events-INITIAL_FORMS": 0, "events-0-field": "height"}
-        self.assertContains(self.client.post(build_url, data), "<details open>")
+        self.assertContains(self.client.post(build_url, data), '<details id="custom-events" open>')
         extra = self.client.post(build_url, {**data, "more_fields": 1})
-        self.assertContains(extra, "<details open>")
+        self.assertContains(extra, '<details id="custom-events" open>')
         self.assertContains(extra, "events-1-field")
         url = reverse("playtests:new_round", args=[self.lab.pk, self.standard_build.pk])
         self.assertContains(self.client.get(url), "<details>")
@@ -667,14 +674,14 @@ class MaintainerRoleTests(ProjectFixture):
 
     def test_tutorial_uses_project_permissions_and_preserves_custom_setup(self):
         url = reverse("playtests:new_build", args=[self.lab.pk])
-        self.assertContains(self.client.get(url), "Prepare Unity test")
+        self.assertContains(self.client.get(url), "Prepare sample test (Unity / Godot)")
         self.client.force_login(self.reader)
         self.assertEqual(self.client.post(url, {"tutorial": "1"}).status_code, 403)
         self.client.force_login(self.maintainer)
         result = self.client.post(url, {"tutorial": "1"})
         build = self.lab.builds.get(adapter="standard-1")
         self.assertRedirects(result, reverse("playtests:connect", args=[self.lab.pk, build.rounds.get().pk]))
-        self.assertNotContains(self.client.get(url), "Prepare Unity test")
+        self.assertNotContains(self.client.get(url), "Prepare sample test (Unity / Godot)")
         custom, connect = self.configure("custom")
         self.assertNotContains(self.client.get(connect), "TutorialPlaytest.unity")
         self.assertContains(self.client.get(connect), "intro, finish")

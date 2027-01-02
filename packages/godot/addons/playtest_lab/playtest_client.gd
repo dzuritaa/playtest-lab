@@ -6,8 +6,31 @@ const MAX_EVENTS := 1024
 const BATCH_SIZE := 16
 const MAX_AGE_MS := 604800000
 
+const ERROR_HINTS := {
+    "origin_denied": "Web origin rejected. Match the round's HTTPS origin and server allowlist.",
+    "collection_disabled": "Server collection is disabled. Ask the operator to check server settings.",
+    "collection_unavailable": "Collection not found. Check the downloaded configuration for this round.",
+    "method_not_allowed": "Endpoint rejected the HTTP method. Check the server URL and SDK version.",
+    "content_conflict": "Batch ID reused with different content. Export your record for inspection.",
+    "session_conflict": "Session data conflicts with earlier uploads.",
+    "clock_reversal": "Session clock moved backwards.",
+    "collection_closed": "The upload window ended or access was revoked.",
+    "tester_erased": "The server confirmed deletion. Local records cleared.",
+    "run_expired": "This run expired.",
+    "payload_too_large": "Batch exceeds the upload limit.",
+    "unsupported_media_type": "Upload format unsupported.",
+    "schema_invalid": "Batch does not match the build schema. Validate with the CLI.",
+    "unsupported_version": "Server does not support this SDK protocol version.",
+    "quota_exceeded": "Upload quota reached. Waiting to retry.",
+    "rate_limited": "Upload rate limited. Waiting to retry.",
+    "collection_paused": "Collection is paused. Waiting to retry.",
+    "storage_unavailable": "Server storage unavailable. Waiting to retry.",
+    "invalid_json": "Upload payload is not valid JSON.",
+}
+
 var last_error := ""
 var _config := {}
+var _closes_at := 0
 var _tester := ""
 var _run := ""
 var _session := ""
@@ -18,6 +41,7 @@ var _event_count := 0
 var _sent := 0
 var _sealed := 0
 var _http: HTTPRequest
+var _in_flight := false
 var _expires_at := 0
 var _next_send := 0
 var _backoff := 5
@@ -35,7 +59,9 @@ func load_configuration(path := "res://playtest.json") -> bool:
         return _fail("Stop sharing and clear this session before changing rounds.")
     _config = Protocol.read_config(path)
     if _config.is_empty():
+        _closes_at = 0
         return _fail("Add the final standard-1 playtest.json downloaded after opening the round.")
+    _closes_at = Protocol.timestamp(_config.closes_at)
     last_error = ""
     return true
 
@@ -84,7 +110,7 @@ func can_begin_run() -> bool:
 
 
 func _open() -> bool:
-    return not _config.is_empty() and Time.get_unix_time_from_system() < Protocol.timestamp(_config.closes_at)
+    return not _config.is_empty() and _closes_at > 0 and Time.get_unix_time_from_system() < _closes_at
 
 
 func opt_in() -> bool:
@@ -180,6 +206,42 @@ func _record(kind: String, data: Dictionary) -> bool:
     return true
 
 
+func _ensure_http() -> HTTPRequest:
+    if _http == null:
+        _http = HTTPRequest.new()
+        _http.timeout = 15
+        _http.max_redirects = 0
+        _http.body_size_limit = 16384
+        _http.accept_gzip = false
+        add_child(_http)
+        _http.request_completed.connect(_on_request_completed)
+    return _http
+
+
+func _on_request_completed(result: int, status: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+    _received(result, status, headers, body, _http)
+
+
+func _parse_error_code(parsed: Variant) -> String:
+    if parsed is Dictionary:
+        var candidate: Variant = parsed.get("error")
+        if candidate is String and ERROR_HINTS.has(candidate):
+            return candidate
+    return ""
+
+
+func _describe_error(status: int, error_code: String, retryable: bool) -> String:
+    if not error_code.is_empty():
+        return "HTTP %d (%s): %s" % [status, error_code, ERROR_HINTS[error_code]]
+    if retryable:
+        if status > 0:
+            return "HTTP %d. Waiting to retry. Keep the game open." % status
+        return "Server unreachable. Waiting to retry. Keep the game open."
+    if status > 0:
+        return "Upload rejected (HTTP %d). Export your record before clearing it." % status
+    return "Upload rejected or invalid receipt. Export your record before clearing it."
+
+
 func _process(_delta: float) -> void:
     if _expires_at and Time.get_ticks_msec() >= _expires_at:
         stop_and_clear()
@@ -188,29 +250,28 @@ func _process(_delta: float) -> void:
     if not _sharing:
         return
     _tick()
-    if _http or pending_batches() == 0 or Time.get_ticks_msec() < _next_send:
+    if _in_flight or pending_batches() == 0 or Time.get_ticks_msec() < _next_send:
         return
     # Freeze the first attempted payload, even if the response times out.
     _sealed = _sent + 1
-    _http = HTTPRequest.new()
-    _http.timeout = 15
-    _http.max_redirects = 0
-    _http.body_size_limit = 16384
-    _http.accept_gzip = false
-    add_child(_http)
-    _http.request_completed.connect(_received.bind(_http))
+    var http := _ensure_http()
+    _in_flight = true
     var endpoint: String = _config.server_url.trim_suffix("/") + "/api/playtests/v1/batches/"
-    var err := _http.request(endpoint, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(_history[_sent], "", true, true))
+    var err := http.request(endpoint, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(_history[_sent], "", true, true))
     if err != OK:
-        _received(HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray(), _http)
+        _received(HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray(), http)
 
 
 func _received(result: int, status: int, headers: PackedStringArray, body: PackedByteArray, source: HTTPRequest) -> void:
     if source != _http or not _sharing:
         return
-    _http.queue_free()
-    _http = null
+    _in_flight = false
     var now := Time.get_ticks_msec()
+    var response := JSON.new()
+    var parsed: Variant = null
+    if not body.is_empty() and response.parse(body.get_string_from_utf8()) == OK:
+        parsed = response.data
+    var error_code := _parse_error_code(parsed)
     if status in [408, 429] or status >= 500 or (result != HTTPRequest.RESULT_SUCCESS and status == 0):
         var delay := _backoff
         for header in headers:
@@ -218,23 +279,22 @@ func _received(result: int, status: int, headers: PackedStringArray, body: Packe
                 delay = maxi(delay, clampi(header.get_slice(":", 1).strip_edges().to_int(), 1, 86400))
         _next_send = now + delay * 1000
         _backoff = mini(300, _backoff * 2)
-        last_error = "Waiting to retry. Keep the game open."
+        last_error = _describe_error(status, error_code, true)
         return
-    var response := JSON.new()
-    if result == HTTPRequest.RESULT_SUCCESS and response.parse(body.get_string_from_utf8()) == OK:
-        if status in [200, 201] and Protocol.valid_receipt(response.data, _history[_sent]):
+    if result == HTTPRequest.RESULT_SUCCESS and parsed != null:
+        if status in [200, 201] and Protocol.valid_receipt(parsed, _history[_sent]):
             _sent += 1
             _backoff = 5
             _next_send = now + 5000
             last_error = ""
             return
-        if status == 410 and response.data is Dictionary and response.data.get("error") is String and response.data.error == "tester_erased":
+        if status == 410 and error_code == "tester_erased":
             stop_and_clear()
-            last_error = "The server confirmed deletion. Local records cleared."
+            last_error = ERROR_HINTS["tester_erased"]
             return
     _sharing = false
     _run = ""
-    last_error = "Upload rejected or invalid receipt. Export your record before clearing it."
+    last_error = _describe_error(status, error_code, false)
 
 
 func export_record() -> String:
@@ -253,10 +313,9 @@ func export_record() -> String:
 
 func stop_and_clear() -> void:
     _sharing = false
+    _in_flight = false
     if _http:
         _http.cancel_request()
-        _http.queue_free()
-        _http = null
     _run = ""
     _session = ""
     _tester = ""

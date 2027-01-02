@@ -4,6 +4,13 @@ This guide covers configuring, deploying, monitoring, maintaining, upgrading, an
 
 For PostgreSQL backup (`pg_dump`), quarantine restore, and reverse-proxy edge configuration, see [deploy/README.md](../deploy/README.md) and [deploy/nginx.conf](../deploy/nginx.conf).
 
+## Quickstart de producción (6 variables)
+
+- **VPS (Docker Compose + Caddy `--profile tls`):** define `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, `PUBLIC_BASE_URL`, `PUBLIC_DOMAIN`, `PLAYTESTS_OPERATOR_NAME` y `PLAYTESTS_OPERATOR_CONTACT` en `.env`, y ejecuta `docker compose --profile tls up -d --build`. Caddy gestiona TLS automático con Let's Encrypt; `PUBLIC_BASE_URL` deriva `DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS`.
+- **PaaS single-container (Railway / Render / Fly.io):** despliega usando [railway.toml](../railway.toml) o [render.yaml](../render.yaml) con `DJANGO_SECRET_KEY`, `DATABASE_URL`, `PUBLIC_BASE_URL`, `PLAYTESTS_OPERATOR_CONTACT`, `PLAYTESTS_AUTO_MIGRATE=true` y `PLAYTESTS_EMBEDDED_MAINTENANCE=true`. El entrypoint (`config/entrypoint.sh`) corre migraciones al arranque y mantiene el ciclo de purga/resúmenes en segundo plano con `--advisory-lock` (seguro en múltiples réplicas PostgreSQL) y apagado limpio en `SIGTERM`.
+- **PgBouncer / Neon / Supabase (transaction poolers):** desactiva timeouts de arranque y conexiones persistentes con `DJANGO_CONN_MAX_AGE=0`, `DJANGO_DB_LOCK_TIMEOUT_MS=0` y `DJANGO_DB_STATEMENT_TIMEOUT_MS=0`.
+- **Builds alojados (`PLAYTESTS_BUILD_ROOT` y `PLAYTESTS_X_ACCEL_REDIRECT`):** monta un volumen privado escribible por el UID del contenedor (`10001` en Docker) y apunta `PLAYTESTS_BUILD_ROOT=/app/private-builds` (`manage.py check --deploy` alerta con `playtests.W004` si no es escribible). Si usas Nginx frente a Gunicorn, opcionalmente configura `PLAYTESTS_X_ACCEL_REDIRECT=/_internal/builds` para descargar archivos mediante `X-Accel-Redirect`.
+
 ## Environment variables
 
 Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`, or `docker-compose.yml` and documented in [.env.example](../.env.example).
@@ -15,7 +22,7 @@ Every variable below is read by `config/settings.py`, `config/gunicorn.conf.py`,
 | `DJANGO_ENV` | `""` (`production` in Docker) | Export `DJANGO_ENV=development` in your shell so `config/settings.py` reads `.env` (setting it only inside `.env` does not trigger loading `.env`). When `production`, `.env` on disk is ignored. |
 | `DJANGO_SECRET_KEY` | Required when `DJANGO_DEBUG=false` | Startup fails (`ImproperlyConfigured`) if empty, `< 32` chars, `< 5` unique chars, prefixed with `dev-`, or containing `insecure`, `change-me`, `changeme`, or `replace-with`. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
 | `DJANGO_DEBUG` | `false` | Fail-closed. Enable only in local development. |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` in debug/test; empty in prod | Comma-separated hostnames. Required in production. |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` in debug/test; auto-derived from `PUBLIC_BASE_URL` in prod | Comma-separated hostnames. If both `DJANGO_ALLOWED_HOSTS` and `PUBLIC_BASE_URL` are empty while `DJANGO_DEBUG=false`, startup and `manage.py check` fail fast with `playtests.E013`. |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` in debug/test; empty in prod | Canonical public URL; if `https://...`, its origin becomes the default `CSRF_TRUSTED_ORIGINS`. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Origin of `PUBLIC_BASE_URL` if `https://` | Comma-separated trusted HTTPS origins for CSRF checks. Blank values fall back to the HTTPS origin of `PUBLIC_BASE_URL`. |
 | `DJANGO_SECURE_SSL_REDIRECT` | `true` when hardened | Redirects HTTP to HTTPS. Exempts `/healthz/` and `/readyz/`. |
@@ -37,9 +44,9 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 |---|---|---|
 | `DATABASE_URL` | Unset (discrete `POSTGRES_*`/`PG*`, or SQLite in dev/test) | PostgreSQL connection URL in production, e.g. `postgres://playtest:<password>@db:5432/playtest_lab`. Takes precedence over discrete PostgreSQL variables. |
 | `DJANGO_ALLOW_SQLITE` | `false` when hardened | Hardened startup (`DJANGO_DEBUG=false` outside `manage.py test`) refuses to fall back to SQLite unless `DJANGO_ALLOW_SQLITE=true` is explicitly set. SQLite lacks PostgreSQL row-lock guarantees; use only for single-process local evaluation. |
-| `DJANGO_CONN_MAX_AGE` | `60` (`0` in test/migrate) | PostgreSQL persistent connection age in seconds (`>= 0`; `CONN_HEALTH_CHECKS=True` is enabled automatically for PostgreSQL). Invalid or negative values fail startup with `ImproperlyConfigured`. |
-| `DJANGO_DB_LOCK_TIMEOUT_MS` | `2000` (`0` in test/migrate) | Web-side PostgreSQL `lock_timeout` in milliseconds (`0` disables). Lock contention maps `LockNotAvailable` to HTTP `503` with `Retry-After` instead of stalling Gunicorn workers. |
-| `DJANGO_DB_STATEMENT_TIMEOUT_MS` | `10000` (`0` in test/migrate) | Web-side PostgreSQL `statement_timeout` in milliseconds (`0` disables). |
+| `DJANGO_CONN_MAX_AGE` | `60` (`0` in test/migrate) | PostgreSQL persistent connection age in seconds (`>= 0`; `CONN_HEALTH_CHECKS=True` is enabled automatically for PostgreSQL). Set `0` behind PgBouncer / Neon / Supabase transaction poolers. Invalid or negative values fail startup with `ImproperlyConfigured`. |
+| `DJANGO_DB_LOCK_TIMEOUT_MS` | `2000` (`0` in test/migrate) | Web-side PostgreSQL `lock_timeout` in milliseconds (`0` disables; required for PgBouncer / Neon / Supabase transaction poolers). Lock contention maps `LockNotAvailable` to HTTP `503` with `Retry-After` instead of stalling Gunicorn workers. |
+| `DJANGO_DB_STATEMENT_TIMEOUT_MS` | `10000` (`0` in test/migrate) | Web-side PostgreSQL `statement_timeout` in milliseconds (`0` disables; required for PgBouncer / Neon / Supabase transaction poolers). |
 | `POSTGRES_DB` / `PGDATABASE` | `playtest_lab` in Compose | PostgreSQL database name. Used by `docker-compose.yml` and as a discrete database setting in `config/settings.py` when `DATABASE_URL` is unset (avoids URL-encoding passwords). |
 | `POSTGRES_USER` / `PGUSER` | `playtest` in Compose | PostgreSQL user name (Compose and discrete `config/settings.py` fallback). |
 | `POSTGRES_PASSWORD` / `PGPASSWORD` | Required in Compose | PostgreSQL password (no insecure fallback in `docker-compose.yml`; also read by `config/settings.py` when `DATABASE_URL` is unset). |
@@ -78,8 +85,10 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 | `SUMMARY_LIMIT` | `100` | Maximum runs per bounded summary pass. |
 | `SUMMARY_TIME_BUDGET` | `15` | Seconds per bounded summary pass. |
 | `SUMMARY_MAX_PASSES` | `20` | Maximum summary rebuild passes per maintenance cycle; bounded by `SUMMARY_LIMIT` and `SUMMARY_TIME_BUDGET`. |
-| `PLAYTESTS_BUILD_ROOT` | `""` (disabled) | Private filesystem directory outside the web root for storing opt-in round desktop build archives (`.zip`, up to 256 MiB per archive, 1 GiB per project). Requires per-project `allow_build_hosting=True` and non-local mode. |
-| `PLAYTESTS_X_ACCEL_REDIRECT` | `""` (disabled) | Optional internal Nginx `X-Accel-Redirect` location prefix (for example `/_playtest_builds`) to offload gated build-archive downloads from Gunicorn workers to the reverse proxy. When unset, Django streams archives directly via `FileResponse`. |
+| `PLAYTESTS_AUTO_MIGRATE` | `false` | Container entrypoint (`config/entrypoint.sh`) opt-in: runs `python manage.py migrate --noinput` before starting Gunicorn. Useful for single-container PaaS deploys; leave `false` with Docker Compose. |
+| `PLAYTESTS_EMBEDDED_MAINTENANCE` | `false` | Container entrypoint (`config/entrypoint.sh`) opt-in: runs `python manage.py playtest_maintenance --loop --advisory-lock` alongside Gunicorn and forwards `SIGTERM`/`SIGINT` cleanly. Leave `false` when running a dedicated `maintenance` service or cron. |
+| `PLAYTESTS_BUILD_ROOT` | `""` (disabled) | Private filesystem directory outside the web root for storing opt-in round desktop build archives (`.zip`, up to 256 MiB per archive, 1 GiB per project). Requires per-project `allow_build_hosting=True` and non-local mode. `manage.py check --deploy` emits `playtests.W004` if missing or not writable by the runtime UID (`10001` in Docker). |
+| `PLAYTESTS_X_ACCEL_REDIRECT` | `""` (disabled) | Optional internal Nginx `X-Accel-Redirect` location prefix (for example `/_internal/builds`) to offload gated build-archive downloads from Gunicorn workers to the reverse proxy. When unset, Django streams archives directly via `FileResponse`. |
 
 ### Self-service studios (Cloud) and SMTP
 
@@ -104,7 +113,7 @@ Required only when enabling optional public studio signup (see [docs/cloud.md](c
 
 1. `db` — PostgreSQL 16 (`postgres:16-alpine`) with a `pg_isready` healthcheck and persistent `pgdata` volume.
 2. `migrate` — builds the shared `playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}` image once, disables healthchecks (`healthcheck: { disable: true }`) and DDL timeouts, and runs `python manage.py migrate --noinput` once `db` is healthy.
-3. `web` — reuses `${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*` and `.mypy_cache` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
+3. `web` — reuses `${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*` and `.mypy_cache` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/healthz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
 4. `maintenance` runs `python manage.py playtest_maintenance --loop` hourly: bounded purge passes, cursor-based summary rebuilds and the shared retention readiness check. See the [command options](#playtest_maintenance). Pending or permanently failed summaries warn without failing readiness.
 
 Start the stack:
@@ -239,7 +248,7 @@ Purge, reconcile and summary rebuild default to a dry-run. Purge and reconcile e
 
 ### `playtest_maintenance`
 
-`python manage.py playtest_maintenance --once` applies one bounded maintenance cycle (also the default); use `--loop` for a worker. It calls purge, rebuild and `retention_problems()` directly. Purge stops on complete, continues on progressing with a one-second pause, and warns/backs off two seconds on hard failures. Rebuild carries `next_after` across passes, stops on null or `complete=true`, and warns on errors or an exhausted scan. Failed summaries do not fail retention readiness. The final retention check runs even after purge/rebuild errors.
+`python manage.py playtest_maintenance --once` applies one bounded maintenance cycle (also the default); use `--loop` for a worker. Pass `--advisory-lock` when running embedded maintenance across multiple replicas so PostgreSQL session advisory lock (`pg_try_advisory_lock`) skips overlapping cycles (no-op on SQLite). It calls purge, rebuild and `retention_problems()` directly. Purge stops on complete, continues on progressing with a one-second pause, and warns/backs off two seconds on hard failures. Rebuild carries `next_after` across passes, stops on null or `complete=true`, and warns on errors or an exhausted scan. Failed summaries do not fail retention readiness. The final retention check runs even after purge/rebuild errors.
 
 `--once` exits `1` on any hard purge failure or retention check failure and `0` otherwise, including a bounded progressing backlog that is still ready. `--loop` logs failures and waits until the next cycle; `SIGTERM`/`SIGINT` interrupt waits and stop after the current bounded operation. Existing purge/rebuild commands retain their dry-run defaults; this scheduler always applies changes.
 
@@ -347,7 +356,7 @@ The JSON reports `selected`, `rebuilt`, `changed`, `failed` (internal run IDs), 
 
 ## Health, readiness, observability, and alerting
 
-- `GET /healthz/` — Liveness probe (`200 {"status": "ok"}`, `Cache-Control: no-store`). No database query.
+- `GET /healthz/` — Liveness probe (`200 {"status": "ok"}`, `Cache-Control: no-store`). No database query. Handled directly by `apps.core.middleware.HealthCheckMiddleware` before `Host` validation or HTTPS redirects, so PaaS/load-balancer health probes (such as `healthcheck.railway.app` or internal IPs) succeed without adding probe hostnames to `ALLOWED_HOSTS`.
 - `GET /readyz/` — Readiness probe (`200 {"status": "ok", "problems": []}` or `503 {"status": "degraded", "problems": [...]}`). Runs `SELECT 1` and, if the database is reachable, calls `retention_problems()`:
   - `database_unavailable` — database connection or query failed.
   - `playtest_purge_stale` — no `purge_playtests` heartbeat or `last_run_at` / `last_success_at` older than `MAINTENANCE_MAX_AGE_MINUTES`.

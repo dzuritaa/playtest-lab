@@ -8,11 +8,32 @@ from threading import Event
 
 from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
-from django.db import DatabaseError, close_old_connections
+from django.db import DatabaseError, close_old_connections, connection
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.playtests import operations, retention, summaries
+
+MAINTENANCE_ADVISORY_LOCK_KEY = 84729164501928374
+
+
+def _try_acquire_advisory_lock() -> bool:
+    if connection.vendor != "postgresql":
+        return True
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [MAINTENANCE_ADVISORY_LOCK_KEY])
+        row = cursor.fetchone()
+        return bool(row and row[0])
+
+
+def _release_advisory_lock() -> None:
+    if connection.vendor != "postgresql":
+        return
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s)", [MAINTENANCE_ADVISORY_LOCK_KEY])
+    except DatabaseError:
+        pass
 
 
 def _typed_number(kind, env_name):
@@ -45,6 +66,11 @@ class Command(BaseCommand):
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument("--once", action="store_true", help=_("Run one maintenance cycle (default)."))
         mode.add_argument("--loop", action="store_true", help=_("Repeat cycles until SIGTERM or SIGINT."))
+        parser.add_argument(
+            "--advisory-lock",
+            action="store_true",
+            help=_("Acquire a PostgreSQL session advisory lock per cycle so multiple replicas do not overlap."),
+        )
         for flags, dest, env, default, kind in (
             (("--purge-limit",), "purge_limit", "PURGE_LIMIT", 25, int),
             (("--purge-batch-size",), "purge_batch_size", "PURGE_BATCH_SIZE", 1, int),
@@ -89,8 +115,25 @@ class Command(BaseCommand):
         try:
             while not stop.is_set():
                 close_old_connections()
+                failed = False
                 try:
-                    failed = self.cycle(options, stop)
+                    if options["advisory_lock"]:
+                        try:
+                            acquired = _try_acquire_advisory_lock()
+                        except DatabaseError as exc:
+                            self.warning(f"playtest_maintenance_lock_unavailable type={type(exc).__name__}")
+                            failed = True
+                            acquired = False
+                        else:
+                            if not acquired:
+                                self.stdout.write(json.dumps({"skipped": "advisory_lock_held"}))
+                        if acquired:
+                            try:
+                                failed = self.cycle(options, stop)
+                            finally:
+                                _release_advisory_lock()
+                    else:
+                        failed = self.cycle(options, stop)
                 finally:
                     close_old_connections()
                 if not options["loop"]:

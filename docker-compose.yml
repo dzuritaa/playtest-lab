@@ -112,7 +112,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import os, urllib.parse, urllib.request; raw = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '').split(',')[0].strip(); host = raw.lstrip('.') or urllib.parse.urlsplit(os.environ.get('PUBLIC_BASE_URL') or '').hostname or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/healthz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200",
+          "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3).status == 200",
         ]
       interval: 30s
       timeout: 5s

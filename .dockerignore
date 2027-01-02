@@ -44,6 +44,8 @@ examples/
 scripts/
 *.md
 docker-compose*.yml
+railway.toml
+render.yaml
 
 # Historical validation evidence (kept in git, excluded from runtime image)
 contracts/playtests/evidence

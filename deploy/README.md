@@ -2,6 +2,63 @@
 
 For optional [self-service Cloud registration](../docs/cloud.md) and [external player invitations](../docs/invitations.md), use the source checkout with migration 0013. Keep the `builds` volume private and include it in any backup that needs to restore hosted downloads. The bundled Nginx rules exclude signup and invitation paths from access logs and apply larger request sizes only to the dedicated cover and ZIP forms.
 
+## Quickstart de producción (6 variables)
+
+### Opción A: VPS con Docker Compose + Caddy auto-TLS (`--profile tls`)
+
+Apunta los registros DNS A/AAAA de tu dominio al servidor, crea `.env` desde `.env.example` con las **6 variables esenciales**:
+
+```dotenv
+DJANGO_SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+POSTGRES_PASSWORD=<clave-aleatoria-fuerte>
+PUBLIC_BASE_URL=https://playtests.example.com
+PUBLIC_DOMAIN=playtests.example.com
+PLAYTESTS_OPERATOR_NAME=Tu Estudio
+PLAYTESTS_OPERATOR_CONTACT=mailto:privacidad@example.com
+```
+
+Inicia base de datos, migraciones, web, mantenimiento y TLS automático (Let's Encrypt en puertos 80/443):
+
+```sh
+docker compose --profile tls up -d --build
+docker compose exec web python manage.py createsuperuser
+```
+
+`PUBLIC_BASE_URL` deriva automáticamente `DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS`.
+
+### Opción B: PaaS en un solo contenedor (Railway / Render / Fly.io)
+
+Usa los manifiestos incluidos ([railway.toml](../railway.toml) o [render.yaml](../render.yaml)) y un PostgreSQL administrado. El `CMD` del `Dockerfile` (`config/entrypoint.sh`) soporta modo single-container opt-in con estas 6 variables mínimas:
+
+```dotenv
+DJANGO_SECRET_KEY=<clave-aleatoria-de-48+-caracteres>
+DATABASE_URL=postgres://...
+PUBLIC_BASE_URL=https://playtests.example.com
+PLAYTESTS_OPERATOR_CONTACT=mailto:privacidad@example.com
+PLAYTESTS_AUTO_MIGRATE=true
+PLAYTESTS_EMBEDDED_MAINTENANCE=true
+```
+
+- `PLAYTESTS_AUTO_MIGRATE=true` ejecuta `python manage.py migrate --noinput` antes de iniciar Gunicorn.
+- `PLAYTESTS_EMBEDDED_MAINTENANCE=true` lanza `playtest_maintenance --loop --advisory-lock` en paralelo y lo detiene limpiamente en `SIGTERM`. El advisory lock de PostgreSQL evita ciclos duplicados si escalas varias réplicas web.
+- `/healthz/` responde `200 {"status": "ok"}` antes de validar `Host` o redirigir a HTTPS (`HealthCheckMiddleware`), por lo que las sondas de Railway, Render y balanceadores por IP nunca fallan con `400 DisallowedHost` ni `301`.
+- Mantén `PLAYTESTS_COLLECTION_ENABLED=false` hasta verificar TLS, límites perimetrales y `/readyz/`.
+
+### Nota para poolers de PostgreSQL (PgBouncer / Neon / Supabase)
+
+Los poolers en modo transacción (PgBouncer, Neon pooled URL, Supabase Supavisor) rechazan parámetros de inicio `options=-c lock_timeout=...` y requieren cerrar conexiones persistentes de Django. Define:
+
+```dotenv
+DJANGO_CONN_MAX_AGE=0
+DJANGO_DB_LOCK_TIMEOUT_MS=0
+DJANGO_DB_STATEMENT_TIMEOUT_MS=0
+```
+
+### Almacenamiento privado de builds (`PLAYTESTS_BUILD_ROOT` y `PLAYTESTS_X_ACCEL_REDIRECT`)
+
+- **`PLAYTESTS_BUILD_ROOT`**: directorio privado fuera del web root para archivos `.zip` de builds jugables (en Docker Compose se monta el volumen `builds` en `/app/private-builds`). En Docker el contenedor corre como UID `10001` (`app`); si montas un volumen del host o PaaS, asegúrate de que sea escribible por UID `10001` (`chown 10001:10001`). `python manage.py check --deploy` verifica permisos y reporta `playtests.W004` si el directorio falta o no es escribible.
+- **`PLAYTESTS_X_ACCEL_REDIRECT`**: prefijo interno opcional de Nginx (por ejemplo `/_internal/builds`, ver bloque comentado en [nginx.conf](nginx.conf)) para delegar descargas autorizadas desde Django a Nginx sin ocupar workers de Gunicorn. Vacío por defecto (Django sirve el archivo directamente).
+
 ## Versioned prebuilt image
 
 After a tagged distribution workflow has published a server image, set `PLAYTEST_LAB_IMAGE=ghcr.io/dzuritaa/playtest-lab`, `PLAYTEST_LAB_IMAGE_TAG` to that published tag, and `PLAYTEST_LAB_PULL_POLICY=missing` in `.env`. Keep the required server secrets and production HTTPS settings from the existing setup instructions. Then run:

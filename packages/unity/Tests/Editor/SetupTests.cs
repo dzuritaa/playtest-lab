@@ -46,6 +46,11 @@ namespace PlaytestLab.Editor.Tests
                 Assert.That(point.client, Is.SameAs(client));
                 Assert.That(point.checkpoint, Is.EqualTo("intro"));
                 Assert.Throws<InvalidOperationException>(() => PlaytestSetup.AddCheckpoint(client, target, "intro"));
+                PlaytestSetup.AddFinish(client, target, PlaytestOutcome.Failed);
+                var finish = target.GetComponent<PlaytestFinish>();
+                Assert.That(finish.client, Is.SameAs(client));
+                Assert.That(finish.outcome, Is.EqualTo(PlaytestOutcome.Failed));
+                Assert.Throws<InvalidOperationException>(() => PlaytestSetup.AddFinish(client, target, PlaytestOutcome.Completed));
             }
             finally
             {

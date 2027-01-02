@@ -14,13 +14,16 @@
     <h2>{% translate "Get the game configuration" %}</h2>
     <div id="lab-label-status">
       {% if round.label_status == "draft" %}
-        <p>{% translate "DRAFT — The data label can change until the round opens. Once the round opens, import the FINAL configuration into your game before sharing the build." %}</p>
-        <a href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download draft for testing" %}</a>
+        <p>{% translate "DRAFT — Open the round in step 1 first to unlock the FINAL configuration. Unity and Godot only accept FINAL configurations." %}</p>
+        <button type="button" class="btn btn--secondary" disabled>{% translate "Open round to unlock FINAL configuration" %}</button>
       {% else %}
         <p>{% translate "FINAL — The data label is frozen. Use this configuration in your game." %}</p>
         <a class="btn {% if accepting and not latest %}btn--primary{% else %}btn--secondary{% endif %}" href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download client configuration" %}</a>
       {% endif %}
       <details class="lab-build-notes" id="lab-cli-{{ round.label_status }}" hx-preserve><summary>{% translate "Optional command line checks" %}</summary>
+        {% if round.label_status == "draft" %}
+          <p><a href="{% url 'playtests:client_config' lab.pk round.pk %}">{% translate "Download draft JSON (CLI / playtest doctor only)" %}</a></p>
+        {% endif %}
         <code>playtest init --from playtest-{{ round.label_status }}-{{ round.pk }}.json</code><br><code>playtest doctor</code>
       </details>
     </div>

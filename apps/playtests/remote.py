@@ -8,7 +8,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -195,6 +195,7 @@ def report(request, project, round_id):
 
 @endpoint("editor", ("GET",))
 def rounds(request, project):
+    now = timezone.now()
     opened = (
         PlaytestRound.objects.filter(
             build__project=project,
@@ -202,28 +203,42 @@ def rounds(request, project):
             opened_at__isnull=False,
             collection_revoked_at__isnull=True,
             closed_at__isnull=True,
-            closes_at__gt=timezone.now(),
+            closes_at__gt=now,
         )
         .select_related("build")
         .order_by("-created_at", "-pk")[:100]
     )
-    return JsonResponse(
+    items = [
         {
-            "ok": True,
-            "rounds": [
-                {
-                    "round_id": str(item.pk),
-                    "name": f"{item.build.label} · {item.label}",
-                    "is_test": item.is_test,
-                    "browser_origin": item.browser_origin,
-                    "accepts_collection": not item.require_browser_origin
-                    and collection_error(item, project=project) is None
-                    and (not item.browser_origin or item.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS),
-                }
-                for item in opened
-            ],
+            "round_id": str(item.pk),
+            "name": f"{item.build.label} · {item.label}",
+            "is_test": item.is_test,
+            "browser_origin": item.browser_origin,
+            "accepts_collection": not item.require_browser_origin
+            and collection_error(item, project=project) is None
+            and (not item.browser_origin or item.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS),
         }
-    )
+        for item in opened
+    ]
+    payload: dict[str, object] = {"ok": True, "rounds": items}
+    if not items:
+        paused_count = (
+            PlaytestRound.objects.filter(
+                build__project=project,
+                build__adapter="standard-1",
+                opened_at__isnull=True,
+                collection_revoked_at__isnull=True,
+                closed_at__isnull=True,
+            )
+            .filter(Q(closes_at__isnull=True) | Q(closes_at__gt=now))
+            .count()
+        )
+        if paused_count:
+            payload["paused_rounds"] = paused_count
+            payload["hint"] = (
+                "No open rounds yet. Open a paused round in Playtest Lab first so the editor can import its FINAL configuration."
+            )
+    return JsonResponse(payload)
 
 
 @endpoint("editor", ("POST",))

@@ -23,10 +23,11 @@
       <input id="invite-link" type="url" value="{{ link }}" readonly dir="ltr">
     </div>
     <button type="button" class="btn btn--primary" id="copy-invitation" hidden
+            data-copy-target="invite-link" data-copy-result="copy-result"
             data-copied="{% translate 'Link copied' %}" data-manual="{% translate 'Copy the selected link manually.' %}">{% translate "Copy invitation link" %}</button>
     <span id="copy-result" role="status"></span>
     <script src="{% static 'js/copy-invitation.js' %}" defer></script>
-    <p><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{% translate "Preview invitation in a new tab" %}</a> · {% translate "Closes" %} {{ round.closes_at }} UTC</p>
+    <p><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{% translate "Preview invitation in a new tab" %}</a> · {% translate "Closes" %} <time datetime="{{ round.closes_at|date:'c' }}">{{ round.closes_at|date:"j M Y, H:i" }} UTC</time> ({% blocktranslate with remaining=round.closes_at|timeuntil %}in {{ remaining }}{% endblocktranslate %})</p>
   {% else %}
     <h2>{% translate "Invitation unavailable" %}</h2>
     {% if invitation.hosted and not hosted %}<p>{% translate "The hosted build is unavailable. Revoke this link to switch to an external game page." %}</p>{% endif %}

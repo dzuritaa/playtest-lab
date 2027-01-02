@@ -102,9 +102,12 @@ func _scene_tools(plugin) -> void:
     await get_tree().process_frame
     var selection := EditorInterface.get_selection()
     selection.clear()
-    selection.add_node(button)
     plugin._open()
     plugin.tabs.current_tab = 1
+    assert(not plugin.window.exclusive)
+    assert(plugin.scene_checkpoint.disabled)
+    selection.add_node(button)
+    await get_tree().process_frame
     assert(not plugin.scene_consent.disabled and not plugin.scene_checkpoint.disabled)
     assert(plugin.trigger.get_item_text(plugin.trigger.selected) == "pressed")
     plugin.scene_consent.pressed.emit()

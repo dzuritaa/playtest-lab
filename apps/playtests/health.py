@@ -9,6 +9,8 @@ from .operations import retention_problems
 def healthz(_request):
     response = JsonResponse({"status": "ok"})
     response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
     return response
 
 

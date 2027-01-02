@@ -19,7 +19,7 @@ class StudioForm(BaseUserCreationForm):
     code = forms.CharField(
         label=_("Verification code"),
         max_length=32,
-        widget=forms.PasswordInput(attrs={"autocomplete": "one-time-code"}),
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "spellcheck": "false"}),
     )
     studio_name = forms.CharField(max_length=160, validators=[prohibit_controls], label=_("Studio name"))
     title = forms.CharField(max_length=160, validators=[prohibit_controls], label=_("First game title"))

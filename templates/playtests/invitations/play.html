@@ -11,12 +11,13 @@
     <div>
       <p class="eyebrow">{{ game.studio }} · {% translate "Playtest invitation" %}</p>
       <h1>{{ game.title }}</h1>
-      <p>{% blocktranslate count minutes=invitation.minutes %}About {{ minutes }} minute{% plural %}About {{ minutes }} minutes{% endblocktranslate %} · {% translate "Closes" %} {{ invitation.round.closes_at }} UTC</p>
+      <p>{% blocktranslate count minutes=invitation.minutes %}About {{ minutes }} minute{% plural %}About {{ minutes }} minutes{% endblocktranslate %} · {% translate "Closes" %} <time datetime="{{ invitation.round.closes_at|date:'c' }}">{{ invitation.round.closes_at|date:"j M Y, H:i" }} UTC</time> ({% blocktranslate with remaining=invitation.round.closes_at|timeuntil %}in {{ remaining }}{% endblocktranslate %})</p>
     </div>
+    {% include "playtests/_lang_switcher.html" %}
   </header>
   {% if invitation.has_cover %}<img src="{% url 'invitations:cover' invitation.token %}" alt="" decoding="async">{% endif %}
   <section class="lab-card">
-    <h2>{{ invitation.goal }}</h2>
+    <h2><span class="invite-step">1.</span> {{ invitation.goal }}</h2>
     <p>{{ invitation.instructions|linebreaksbr }}</p>
     <p class="lab-callout">{% translate "You can play without sharing gameplay data. The game asks separately for permission." %}
       <a href="{% url 'playtests:label' invitation.round_id %}" rel="noreferrer">{% translate "See what the game can collect and how to request deletion" %}</a>
@@ -29,7 +30,7 @@
     {% endif %}
   </section>
   <section class="lab-section" id="survey" aria-labelledby="survey-heading">
-    <h2 id="survey-heading">{% translate "After you play" %}</h2>
+    <h2 id="survey-heading"><span class="invite-step">2.</span> {% translate "Optional 2-question survey" %}</h2>
     {% if submitted %}
       <p role="status" class="lab-callout">{% translate "Thanks! Your answers were added to the round totals." %}</p>
     {% elif full %}

@@ -1,6 +1,9 @@
 {% extends "playtests/base.html" %}{% load i18n %}
 {% block lab_content %}
-<p><a href="{% url 'playtests:index' %}">{% translate "Games" %}</a></p>
+<nav class="lab-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
+  <a href="{% url 'playtests:index' %}">{% translate "Games" %}</a>
+  {% if lab %}<span aria-hidden="true">/</span><a href="{% url 'playtests:review_project' lab.pk %}">{{ lab.project.title }}</a>{% endif %}
+</nav>
 <h1 id="setup-heading">{{ heading }}</h1>
 <form method="post" action="{{ request.path }}" aria-labelledby="setup-heading" class="lab-card lab-setup-form">
 {% csrf_token %}{{ form.non_field_errors }}
