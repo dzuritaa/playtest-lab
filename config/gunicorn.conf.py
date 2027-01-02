@@ -12,11 +12,18 @@ def resolve_bind(env: Mapping[str, str] = os.environ) -> str:
     return f"0.0.0.0:{port or '8000'}"
 
 
+def _int(name: str, default: int) -> int:
+    raw = (os.environ.get(name) or "").strip()
+    return int(raw) if raw else default
+
+
 bind = resolve_bind()
-workers = int(os.environ.get("GUNICORN_WORKERS", "2"))
-timeout = int(os.environ.get("GUNICORN_TIMEOUT", "30"))
-graceful_timeout = int(os.environ.get("GUNICORN_GRACEFUL_TIMEOUT", "30"))
-keepalive = int(os.environ.get("GUNICORN_KEEPALIVE", "5"))
+worker_class = (os.environ.get("GUNICORN_WORKER_CLASS") or "gthread").strip() or "gthread"
+workers = _int("GUNICORN_WORKERS", 2)
+threads = _int("GUNICORN_THREADS", 4)
+timeout = _int("GUNICORN_TIMEOUT", 30)
+graceful_timeout = _int("GUNICORN_GRACEFUL_TIMEOUT", 30)
+keepalive = _int("GUNICORN_KEEPALIVE", 5)
 
 # Trusted reverse-proxy IP/CIDR for Gunicorn's forwarded-header parsing (wsgi.url_scheme / REMOTE_ADDR).
 # In Docker bridge networking behind host Nginx, set this to the bridge gateway IP/subnet (not 127.0.0.1).

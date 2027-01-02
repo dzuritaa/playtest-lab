@@ -9,7 +9,7 @@ x-app-env: &app-env
   DJANGO_ENV: production
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env or environment}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
-  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://localhost}
   DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
   DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-true}
@@ -20,15 +20,25 @@ x-app-env: &app-env
   DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-false}
   DJANGO_SECURE_PROXY_SSL_HEADER: ${DJANGO_SECURE_PROXY_SSL_HEADER-HTTP_X_FORWARDED_PROTO,https}
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
-  DATABASE_URL: postgres://${POSTGRES_USER:-playtest}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}@db:5432/${POSTGRES_DB:-playtest_lab}
+  DATABASE_URL: ${DATABASE_URL:-}
+  POSTGRES_HOST: ${POSTGRES_HOST:-db}
+  POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+  POSTGRES_DB: ${POSTGRES_DB:-playtest_lab}
+  POSTGRES_USER: ${POSTGRES_USER:-playtest}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env or environment}
   DJANGO_CONN_MAX_AGE: ${DJANGO_CONN_MAX_AGE:-60}
   DJANGO_DB_LOCK_TIMEOUT_MS: ${DJANGO_DB_LOCK_TIMEOUT_MS:-2000}
   DJANGO_DB_STATEMENT_TIMEOUT_MS: ${DJANGO_DB_STATEMENT_TIMEOUT_MS:-10000}
+  DJANGO_CACHE_BACKEND: ${DJANGO_CACHE_BACKEND:-}
+  DJANGO_CACHE_LOCATION: ${DJANGO_CACHE_LOCATION:-}
+  GUNICORN_WORKER_CLASS: ${GUNICORN_WORKER_CLASS:-gthread}
   GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+  GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
   GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-30}
   GUNICORN_GRACEFUL_TIMEOUT: ${GUNICORN_GRACEFUL_TIMEOUT:-30}
   GUNICORN_KEEPALIVE: ${GUNICORN_KEEPALIVE:-5}
-  GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}
+  GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12}
+  PLAYTESTS_X_ACCEL_REDIRECT: ${PLAYTESTS_X_ACCEL_REDIRECT:-}
   PLAYTESTS_CLOUD_ENABLED: ${PLAYTESTS_CLOUD_ENABLED:-false}
   PLAYTESTS_CLOUD_MAX_PROJECTS: ${PLAYTESTS_CLOUD_MAX_PROJECTS:-3}
   PLAYTESTS_CLOUD_MAX_PARTICIPANTS: ${PLAYTESTS_CLOUD_MAX_PARTICIPANTS:-100}
@@ -67,8 +77,6 @@ services:
     image: ${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}
     build:
       context: .
-      args:
-        PLAYTESTS_REFERENCE_GAMES: ${PLAYTESTS_REFERENCE_GAMES:-false}
     restart: "no"
     depends_on:
       db:
@@ -104,7 +112,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import os, urllib.request; host = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '127.0.0.1').split(',')[0].strip() or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/readyz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200",
+          "import os, urllib.parse, urllib.request; raw = (os.environ.get('DJANGO_ALLOWED_HOSTS') or '').split(',')[0].strip(); host = raw.lstrip('.') or urllib.parse.urlsplit(os.environ.get('PUBLIC_BASE_URL') or '').hostname or '127.0.0.1'; req = urllib.request.Request('http://127.0.0.1:8000/healthz/', headers={'Host': host}); assert urllib.request.urlopen(req, timeout=3).status == 200",
         ]
       interval: 30s
       timeout: 5s
@@ -132,13 +140,33 @@ services:
       SUMMARY_TIME_BUDGET: ${SUMMARY_TIME_BUDGET:-15}
       SUMMARY_MAX_PASSES: ${SUMMARY_MAX_PASSES:-20}
     healthcheck:
-      test: ["CMD", "python", "manage.py", "playtest_status", "--check"]
-      interval: 30s
+      test: ["CMD", "python", "manage.py", "playtest_status", "--check-only"]
+      interval: 60s
       timeout: 10s
       start_period: 30s
       retries: 3
     command: ["python", "manage.py", "playtest_maintenance", "--loop"]
 
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   pgdata:
   builds:
+  caddy_data:
+  caddy_config:

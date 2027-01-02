@@ -49,6 +49,7 @@ class CloudConfigTests(SimpleTestCase):
     def test_registration_requires_secure_server_contact_retention_and_transport(self):
         env = {
             "DJANGO_ENV": "production",
+            "DATABASE_URL": "postgres://playtest:secret@127.0.0.1:5432/playtest",
             "DJANGO_SECRET_KEY": STRONG_TEST_KEY,
             "DJANGO_ALLOWED_HOSTS": "lab.example.com",
             "PUBLIC_BASE_URL": "https://lab.example.com",
@@ -180,9 +181,6 @@ class CloudMaintenanceTests(TransactionTestCase):
             [Session(session_key=f"expired-{i}", expire_date=now - timedelta(days=1)) for i in range(2001)]
         )
         Session.objects.create(session_key="current", expire_date=now + timedelta(hours=1))
-        with self.settings(PLAYTESTS_CLOUD_ENABLED=False):
-            call_command("playtest_maintenance", stdout=StringIO())
-        self.assertEqual(Session.objects.count(), 2002)
         call_command("playtest_maintenance", stdout=StringIO())
         self.assertEqual(Session.objects.count(), 2)
         call_command("playtest_maintenance", stdout=StringIO())

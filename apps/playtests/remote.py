@@ -8,14 +8,13 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from playtest_lab.manifest import ManifestError
 
-from .cohorts import cohort
 from .collection import collection_error
 from .configuration import apply_manifest, client_configuration, set_collection
 from .contract import depth, finite_float, reject_constant, unique_keys
@@ -25,6 +24,7 @@ from .ingestion import limits, load_batch, receive_batch
 from .models import PlaytestAccessToken, PlaytestRound, PlaytestRun
 from .permissions import can_configure
 from .receiver import charge_batch
+from .review import cached_cohort
 
 
 def failure(code, status, *, path="/", message="Check credentials, scope and configuration."):
@@ -158,6 +158,7 @@ def status(request, project, round_id):
     if round_ is None:
         return failure("round_unavailable", 404)
     runs = runs_for(round_)
+    stats = runs.aggregate(total=Count("pk"), latest=Max("last_received_at"))
     error = collection_error(round_, detail=True)
     origin_allowed = not round_.browser_origin or round_.browser_origin in settings.PLAYTESTS_ALLOWED_ORIGINS
     return JsonResponse(
@@ -169,8 +170,8 @@ def status(request, project, round_id):
             "is_test": round_.is_test,
             "accepts_collection": error is None and origin_allowed,
             "collection_error": error.code if error else (None if origin_allowed else "origin_not_allowlisted"),
-            "runs": runs.count(),
-            "latest_received_at": runs.aggregate(value=Max("last_received_at"))["value"],
+            "runs": stats["total"],
+            "latest_received_at": stats["latest"],
         }
     )
 
@@ -188,9 +189,7 @@ def report(request, project, round_id):
     round_ = round_for(project, round_id)
     if round_ is None:
         return failure("round_unavailable", 404)
-    summary = cohort(
-        runs_for(round_), round_.build.adapter, checkpoints=round_.build.telemetry_definition.get("checkpoints")
-    )
+    summary = cached_cohort(runs_for(round_), round_)
     return JsonResponse({"ok": True, "round_id": str(round_.pk), "is_test": round_.is_test, "summary": summary})
 
 

@@ -20,8 +20,7 @@ from .models import (
     PlaytestTester,
 )
 from .retention import purge, retention_expiry
-from .test_ingestion import FIXTURES
-from .tests import LabFixture
+from .tests import LabFixture, standard_batch, standard_resumed_batch
 
 
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=0)
@@ -33,10 +32,7 @@ class RetentionTests(LabFixture):
         self.round.closes_at = self.first + timedelta(days=10)
         self.round.collection_paused = False
         self.round.save()
-        self.body = json.loads((FIXTURES / "new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        self.body = standard_batch(self.round)
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first):
             self.receipt = receive_batch(self.body).receipt
         self.run = self.receipt.run
@@ -268,10 +264,7 @@ class RetentionTests(LabFixture):
         self.assertFalse(PlaytestRun.objects.exists())
 
     def test_resume_and_retry_do_not_extend_expiry(self):
-        body = json.loads((FIXTURES / "resumed-run.json").read_text())
-        body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        body = standard_resumed_batch(self.body)
         with patch("apps.playtests.ingestion.timezone.now", return_value=self.first + timedelta(days=1)):
             receive_batch(body)
             accepted = receive_batch(self.body)
@@ -351,6 +344,7 @@ class PurgeIsolationTests(LabFixture):
             build=build,
             label="Other round",
             question="Isolated?",
+            is_test=True,
             opened_at=opened,
             closes_at=opened + timedelta(days=10),
         )

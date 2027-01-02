@@ -9,7 +9,7 @@ x-demo: &demo
     DJANGO_SETTINGS_MODULE: settings_demo
   volumes:
     - ./demo:/demo:ro
-    - ./docs/walkthrough/seed.py:/walkthrough_seed.py:ro
+    - ./demo/seed.py:/walkthrough_seed.py:ro
     - demo-state:/demo-state
   labels:
     org.playtest-lab.purpose: "DEMO — synthetic data"

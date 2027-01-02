@@ -1,6 +1,10 @@
+import json
+
 from django import template
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
+
+from playtest_lab.label import canonical_bytes
 
 register = template.Library()
 
@@ -44,13 +48,9 @@ def outcome_label(value, fallback=""):
 
 @register.filter
 def detail(value):
-    import json
-
     return json.dumps(value, ensure_ascii=False, indent=2)
 
 
 @register.filter
 def canonical_number(value):
-    from playtest_lab.label import canonical_bytes
-
     return canonical_bytes(value).decode("utf-8")

@@ -4,9 +4,9 @@ from collections import Counter
 from statistics import median
 from typing import Any
 
-from apps.playtests.adapter_api import ContractViolation
-from apps.playtests.adapters.starter import StreamValidator as BaseStreamValidator
-from apps.playtests.adapters.starter import validate_batch as validate_batch
+from .adapter_api import ContractViolation
+from .stream import StreamValidator as BaseStreamValidator
+from .stream import validate_batch as validate_batch
 
 SUMMARY_VERSION = "standard-1:1"
 

@@ -172,6 +172,9 @@ class PlaytestMembership(TimeStampedModel):
                 condition=Q(role__in=["reader", "reviewer", "maintainer"]), name="playtest_valid_membership_role"
             ),
         ]
+        indexes = [
+            models.Index(fields=["user", "is_active", "project"], name="playtest_member_user_active"),
+        ]
 
     def __str__(self):
         return _("Account %(user)s · %(project)s · %(role)s") % {
@@ -205,6 +208,9 @@ class PlaytestBuild(ValidatedConfiguration):
         verbose_name = _("playtest build")
         verbose_name_plural = _("playtest builds")
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["project", "-created_at"], name="playtest_build_proj_created"),
+        ]
 
     def clean(self):
         super().clean()
@@ -212,7 +218,7 @@ class PlaytestBuild(ValidatedConfiguration):
 
         if self.adapter not in ADAPTERS:
             raise ValidationError({"adapter": _("Unknown adapter.")})
-        if self._state.adding and ADAPTERS[self.adapter].status != "active" and not getattr(self, "_importing", False):
+        if self._state.adding and ADAPTERS[self.adapter].status != "active":
             raise ValidationError({"adapter": _("New builds require an active adapter.")})
         if self.ruleset not in ADAPTERS[self.adapter].rulesets:
             raise ValidationError({"ruleset": _("The ruleset does not match this game's adapter.")})
@@ -231,14 +237,6 @@ class PlaytestBuild(ValidatedConfiguration):
         old = self.previous_values(fields)
         if old:
             self.require_unchanged(old, fields)
-
-    def save(self, *args, importing=False, **kwargs):
-        """Only the explicit configuration import may create historical builds."""
-        self._importing = importing
-        try:
-            return super().save(*args, **kwargs)
-        finally:
-            self._importing = False
 
     def __str__(self):
         return f"{self.label} · {self.project}"
@@ -291,6 +289,9 @@ class PlaytestRound(ValidatedConfiguration):
                 ),
                 name="playtest_valid_early_close",
             ),
+        ]
+        indexes = [
+            models.Index(fields=["build", "-created_at"], name="playtest_round_build_created"),
         ]
 
     def clean(self):
@@ -383,6 +384,10 @@ class PlaytestRound(ValidatedConfiguration):
 
     @property
     def label_status(self):
+        if self.label_sha256:
+            return "final"
+        if "label_canonical" in self.get_deferred_fields():
+            return "draft"
         return "final" if self.label_canonical is not None else "draft"
 
     @property
@@ -502,6 +507,7 @@ class PlaytestRun(models.Model):
                 condition=Q(rebuild_failed_at__isnull=False),
                 name="playtest_run_summary_failed",
             ),
+            models.Index(fields=["round", "-last_received_at"], name="playtest_run_round_last_rec"),
         ]
 
 

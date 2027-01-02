@@ -30,14 +30,18 @@ from config.settings import (
     DEFAULT_MAINTENANCE_MAX_AGE_MINUTES,
     configure_database,
     default_csrf_trusted_origins,
+    discrete_postgres_config,
     parse_adapter_registries,
     parse_ingestion_limits,
     parse_non_negative_int,
     parse_proxy_ssl_header,
+    resolve_allowed_hosts,
+    resolve_caches,
     resolve_csrf_trusted_origins,
     resolve_maintenance_max_age,
     resolve_secret_key,
     should_read_dotenv,
+    sqlite_database_config,
 )
 
 REPO_ROOT = Path(settings.BASE_DIR)
@@ -89,6 +93,7 @@ class PlatformSettingsTests(SimpleTestCase):
                 resolve_maintenance_max_age(bad)
         bad_env = _clean_env(
             DJANGO_ENV="production",
+            DJANGO_ALLOW_SQLITE="true",
             DJANGO_SECRET_KEY=STRONG_TEST_KEY,
             DJANGO_ALLOWED_HOSTS="playtests.example.com",
             PUBLIC_BASE_URL="https://playtests.example.com",
@@ -129,6 +134,122 @@ class PlatformSettingsTests(SimpleTestCase):
         for bad in ("-1", "invalid", "3.14"):
             with self.subTest(bad=bad), self.assertRaises(ImproperlyConfigured):
                 parse_non_negative_int(bad, name="DJANGO_CONN_MAX_AGE", default=60)
+
+    def test_production_database_fails_closed_and_supports_discrete_postgres_and_sqlite_wal(self):
+        special_pw = "p@ss/w?rd#1:2%3+4"
+        pg_cfg = discrete_postgres_config(
+            {
+                "POSTGRES_HOST": "db",
+                "POSTGRES_PORT": "5433",
+                "POSTGRES_DB": "playtest_lab",
+                "POSTGRES_USER": "playtest",
+                "POSTGRES_PASSWORD": special_pw,
+            }
+        )
+        assert pg_cfg is not None
+        self.assertEqual(pg_cfg["ENGINE"], "django.db.backends.postgresql")
+        self.assertEqual(pg_cfg["HOST"], "db")
+        self.assertEqual(pg_cfg["PORT"], "5433")
+        self.assertEqual(pg_cfg["NAME"], "playtest_lab")
+        self.assertEqual(pg_cfg["USER"], "playtest")
+        self.assertEqual(pg_cfg["PASSWORD"], special_pw)
+        self.assertIsNone(discrete_postgres_config({"POSTGRES_HOST": "db"}))
+
+        file_sqlite = sqlite_database_config(REPO_ROOT / "db.sqlite3")
+        self.assertEqual(file_sqlite["OPTIONS"]["timeout"], 20)
+        self.assertIn("PRAGMA journal_mode=WAL", file_sqlite["OPTIONS"]["init_command"])
+        self.assertNotIn("OPTIONS", sqlite_database_config(":memory:"))
+
+        # Production without DATABASE_URL, discrete PG, or DJANGO_ALLOW_SQLITE fails closed.
+        missing_db = subprocess.run(
+            [sys.executable, "-c", "import config.settings"],
+            cwd=REPO_ROOT,
+            env=_clean_env(
+                DJANGO_ENV="production",
+                DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+                PUBLIC_BASE_URL="https://playtests.example.com",
+            ),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(missing_db.returncode, 0)
+        self.assertIn("DJANGO_ALLOW_SQLITE", missing_db.stderr)
+
+        # Discrete PG env vars preserve URI-reserved characters verbatim without mangling.
+        probe = (
+            "import json, config.settings as s; "
+            "db = s.DATABASES['default']; "
+            "print(json.dumps({'engine': db['ENGINE'], 'password': db['PASSWORD'], 'host': db['HOST'], 'conn_max_age': db['CONN_MAX_AGE']}))"
+        )
+        discrete_ok = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=REPO_ROOT,
+            env=_clean_env(
+                DJANGO_ENV="production",
+                DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+                PUBLIC_BASE_URL="https://playtests.example.com",
+                POSTGRES_HOST="db",
+                POSTGRES_DB="playtest_lab",
+                POSTGRES_USER="playtest",
+                POSTGRES_PASSWORD=special_pw,
+            ),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        db_data = json.loads(discrete_ok.stdout)
+        self.assertEqual(db_data["engine"], "django.db.backends.postgresql")
+        self.assertEqual(db_data["password"], special_pw)
+        self.assertEqual(db_data["host"], "db")
+        self.assertEqual(db_data["conn_max_age"], DEFAULT_DB_CONN_MAX_AGE)
+
+    def test_allowed_hosts_auto_derived_from_public_base_url_and_cache_config(self):
+        self.assertEqual(
+            resolve_allowed_hosts([], "https://playtests.example.com:8443/subpath"),
+            ["playtests.example.com"],
+        )
+        self.assertEqual(
+            resolve_allowed_hosts(["custom.example.com"], "https://playtests.example.com"),
+            ["custom.example.com"],
+        )
+        self.assertEqual(resolve_allowed_hosts([], ""), [])
+        self.assertEqual(
+            resolve_allowed_hosts([], "http://dev.local:8000", debug=True),
+            ["localhost", "127.0.0.1", "testserver", "dev.local"],
+        )
+
+        probe = "import json, config.settings as s; print(json.dumps(s.ALLOWED_HOSTS))"
+        derived = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=REPO_ROOT,
+            env=_clean_env(
+                DJANGO_ENV="production",
+                DJANGO_ALLOW_SQLITE="true",
+                DJANGO_SECRET_KEY=STRONG_TEST_KEY,
+                PUBLIC_BASE_URL="https://playtests.example.com",
+            ),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(json.loads(derived.stdout), ["playtests.example.com"])
+
+        self.assertEqual(
+            resolve_caches()["default"]["BACKEND"],
+            "django.core.cache.backends.locmem.LocMemCache",
+        )
+        self.assertEqual(
+            resolve_caches("filebased", "/tmp/ptl-cache")["default"],
+            {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": "/tmp/ptl-cache"},
+        )
+        self.assertEqual(
+            resolve_caches(cache_url="redis://127.0.0.1:6379/1")["default"],
+            {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": "redis://127.0.0.1:6379/1"},
+        )
+        with self.assertRaises(ImproperlyConfigured):
+            resolve_caches("filebased", "")
+        with self.assertRaises(ImproperlyConfigured):
+            resolve_caches(cache_url="http://example.com")
 
     def test_proxy_ssl_header_csrf_and_ingestion_limits_parsing(self):
         self.assertIsNone(parse_proxy_ssl_header(""))
@@ -198,6 +319,7 @@ class PlatformSettingsTests(SimpleTestCase):
             reg_path.write_text(json.dumps({"envelope_version": "1.0", "adapters": {}}))
             prod_env = _clean_env(
                 DJANGO_ENV="production",
+                DJANGO_ALLOW_SQLITE="true",
                 DJANGO_SECRET_KEY=STRONG_TEST_KEY,
                 DJANGO_ALLOWED_HOSTS="playtests.example.com",
                 PUBLIC_BASE_URL="https://playtests.example.com",
@@ -246,6 +368,7 @@ class PlatformSettingsTests(SimpleTestCase):
         )
         prod_env = _clean_env(
             DJANGO_ENV="production",
+            DJANGO_ALLOW_SQLITE="true",
             DJANGO_SECRET_KEY=STRONG_TEST_KEY,
             DJANGO_ALLOWED_HOSTS="playtests.example.com",
             PUBLIC_BASE_URL="https://playtests.example.com",
@@ -303,6 +426,8 @@ class PlatformSettingsTests(SimpleTestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.assertGreater(module.timeout, 0)
+        self.assertEqual(module.worker_class, "gthread")
+        self.assertEqual(module.threads, 4)
         self.assertEqual(module.forwarded_allow_ips, "127.0.0.1")
         self.assertEqual(module.accesslog, "-")
         self.assertEqual(
@@ -375,6 +500,7 @@ class PlatformSettingsTests(SimpleTestCase):
     def test_deploy_check_fails_on_invalid_allowed_origin_in_clean_process(self):
         prod_env = _clean_env(
             DJANGO_ENV="production",
+            DJANGO_ALLOW_SQLITE="true",
             DJANGO_SECRET_KEY=STRONG_TEST_KEY,
             DJANGO_ALLOWED_HOSTS="playtests.example.com",
             PUBLIC_BASE_URL="https://playtests.example.com",
@@ -393,6 +519,7 @@ class PlatformSettingsTests(SimpleTestCase):
     def test_wsgi_startup_fails_fast_on_invalid_origins_or_ingestion_limits(self):
         base_env = _clean_env(
             DJANGO_ENV="production",
+            DJANGO_ALLOW_SQLITE="true",
             DJANGO_SECRET_KEY=STRONG_TEST_KEY,
             DJANGO_ALLOWED_HOSTS="playtests.example.com",
             PUBLIC_BASE_URL="https://playtests.example.com",
@@ -493,13 +620,22 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn('"playtest_maintenance", "--loop"', compose_yml)
         self.assertIn("playtest_maintenance --once", compose_yml)
         self.assertIn("PLAYTESTS_ADAPTER_REGISTRIES:", compose_yml)
+        self.assertIn("GUNICORN_WORKER_CLASS:", compose_yml)
+        self.assertIn("GUNICORN_THREADS:", compose_yml)
         self.assertIn("GUNICORN_GRACEFUL_TIMEOUT:", compose_yml)
         self.assertIn("GUNICORN_KEEPALIVE:", compose_yml)
+        self.assertIn(
+            "GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12}", compose_yml
+        )
+        self.assertIn("POSTGRES_HOST:", compose_yml)
         self.assertIn("DJANGO_CONN_MAX_AGE:", compose_yml)
         self.assertIn("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-false", compose_yml)
         self.assertIn("DJANGO_SECURE_HSTS_PRELOAD:-false", compose_yml)
         self.assertIn("disable: true", compose_yml)
-        self.assertIn('"playtest_status", "--check"', compose_yml)
+        self.assertIn("/healthz/", compose_yml)
+        self.assertIn('"playtest_status", "--check-only"', compose_yml)
+        self.assertIn('profiles: ["tls"]', compose_yml)
+        self.assertTrue((REPO_ROOT / "deploy" / "Caddyfile").is_file())
         dockerfile = (REPO_ROOT / "Dockerfile").read_text()
         self.assertNotIn("HEALTHCHECK", dockerfile)
         dockerignore = (REPO_ROOT / ".dockerignore").read_text()
@@ -596,6 +732,14 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("log_not_found off;", nginx_conf)
         self.assertIn('add_header Referrer-Policy "no-referrer" always;', nginx_conf)
         self.assertIn("error_log /var/log/nginx/playtest-lab.error.log crit;", nginx_conf)
+        self.assertIn("gzip on;", nginx_conf)
+        distribution_block = nginx_conf.split("distribution/$ {", 1)[1].split("}", 1)[0]
+        for timeout_dir in ("client_body_timeout  120s;", "proxy_send_timeout   120s;", "proxy_read_timeout   120s;"):
+            self.assertIn(timeout_dir, distribution_block)
+        jugar_block = nginx_conf.split("location ~ ^/jugar/ {", 1)[1].split("}", 1)[0]
+        self.assertIn("proxy_pass_header Content-Security-Policy;", jugar_block)
+        self.assertIn('add_header Referrer-Policy "no-referrer" always;', jugar_block)
+        self.assertNotIn("add_header Content-Security-Policy", jugar_block)
 
 
 def _resolved_imports(path: Path) -> set[str]:
@@ -666,10 +810,26 @@ class ImportLayeringContractTests(SimpleTestCase):
             ),
         )
 
+    def test_playtest_lab_never_imports_apps(self):
+        self._assert_no_forbidden(
+            sorted((REPO_ROOT / "playtest_lab").rglob("*.py")),
+            ("apps", "config", "django"),
+        )
+
+    def test_invitations_models_never_import_forms(self):
+        self._assert_no_forbidden(
+            [REPO_ROOT / "apps" / "playtests" / "invitations" / "models.py"],
+            ("apps.playtests.invitations.forms",),
+        )
+
     def test_adapters_never_import_django_http_views_or_orm(self):
         self._assert_no_forbidden(
             sorted((REPO_ROOT / "apps" / "playtests" / "adapters").rglob("*.py"))
-            + sorted((REPO_ROOT / "adapters_builtin").rglob("*.py")),
+            + [
+                REPO_ROOT / "playtest_lab" / "standard.py",
+                REPO_ROOT / "playtest_lab" / "stream.py",
+                REPO_ROOT / "playtest_lab" / "registry.py",
+            ],
             (
                 "django.http",
                 "django.views",
@@ -705,13 +865,7 @@ class ImportLayeringContractTests(SimpleTestCase):
             [REPO_ROOT / "apps" / "playtests" / "reporting.py"],
             (
                 "django",
-                "adapters_builtin.awakening",
-                "adapters_builtin.awakening3",
-                "adapters_builtin.awakening4",
-                "adapters_builtin.awakening5",
-                "adapters_builtin.awakening6",
-                "adapters_builtin.awakening_reporting",
-                "adapters_builtin.laneheroes",
+                "playtest_lab.standard",
                 "apps.playtests.adapters.starter",
             ),
         )
@@ -726,7 +880,7 @@ class ImportLayeringContractTests(SimpleTestCase):
 
     def test_replay_and_summary_layers_never_import_http_entry_points(self):
         self._assert_no_forbidden(
-            [REPO_ROOT / "apps" / "playtests" / f"{name}.py" for name in ("replay", "summaries", "importer")],
+            [REPO_ROOT / "apps" / "playtests" / f"{name}.py" for name in ("replay", "summaries")],
             (
                 "apps.playtests.receiver",
                 "apps.playtests.views",
@@ -765,8 +919,7 @@ class PostgresWebTimeoutTests(TransactionTestCase):
         import psycopg
 
         from apps.playtests.models import PlaytestProject, PlaytestRound
-        from apps.playtests.test_ingestion import FIXTURES
-        from apps.playtests.tests import create_build, healthy_purge
+        from apps.playtests.tests import create_build, healthy_purge, standard_batch
         from apps.registry.models import Project, Studio
 
         healthy_purge()
@@ -779,11 +932,12 @@ class PostgresWebTimeoutTests(TransactionTestCase):
             build=build,
             label="R1",
             question="Timeout?",
+            is_test=True,
             opened_at=now - timedelta(days=1),
             closes_at=now + timedelta(days=5),
             collection_paused=False,
         )
-        body = json.loads((FIXTURES / "new-run.json").read_text())
+        body = standard_batch(round_)
         body.update(collection_id=str(round_.collection_id), round_id=str(round_.pk), build_id=str(build.pk))
 
         params = connection.get_connection_params()

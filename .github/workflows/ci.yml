@@ -16,7 +16,6 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
   PYTHON_VERSION: "3.12"
   UV_VERSION: "0.12.18"
-  PLAYTESTS_ADAPTER_REGISTRIES: "adapters_builtin"
 
 jobs:
   demo:
@@ -102,10 +101,11 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync --frozen
-      - run: uv run python contracts/playtests/validate.py --registry adapters_builtin --self-test
+      - run: uv run python contracts/playtests/validate.py --self-test
       - run: uv run --script contracts/playtests/verify_export.py --self-test
       - run: uv run python contracts/playtests/verify_export.py --self-test
       - run: uv run python -m unittest discover -s tests -v
+      - run: uv run python manage.py test packages/godot --noinput -v 2
 
   django-checks:
     name: Django checks & migrations
@@ -113,6 +113,7 @@ jobs:
     env:
       DJANGO_ENV: production
       DJANGO_DEBUG: "false"
+      DJANGO_ALLOW_SQLITE: "true"
       DJANGO_SECRET_KEY: "ci-production-check-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE"
       DJANGO_ALLOWED_HOSTS: "playtests.example.com"
       PUBLIC_BASE_URL: "https://playtests.example.com"
@@ -252,6 +253,7 @@ jobs:
             -p 127.0.0.1:18000:8000 \
             -e DJANGO_ENV=production \
             -e DJANGO_DEBUG=false \
+            -e DJANGO_ALLOW_SQLITE=true \
             -e DJANGO_SECRET_KEY="ci-smoke-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDE" \
             -e DJANGO_ALLOWED_HOSTS="127.0.0.1,localhost" \
             playtest-lab:ci
@@ -272,7 +274,6 @@ jobs:
     name: Compose stack (PostgreSQL + migrate + web + maintenance)
     runs-on: ubuntu-latest
     env:
-      # The default image is core-only; the workflow-level reference registry does not exist inside it.
       PLAYTESTS_ADAPTER_REGISTRIES: ""
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

@@ -1,11 +1,11 @@
 """Bounded retention and summary maintenance for cron and long-running workers."""
 
+import argparse
 import json
 import os
 import signal
 from threading import Event
 
-from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, close_old_connections
@@ -13,6 +13,18 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.playtests import operations, retention, summaries
+
+
+def _typed_number(kind, env_name):
+    def parse(value):
+        if isinstance(value, bool):
+            raise argparse.ArgumentTypeError(f"{env_name}: expected {kind.__name__}, got boolean")
+        try:
+            return kind(value)
+        except (TypeError, ValueError) as exc:
+            raise argparse.ArgumentTypeError(f"{env_name}: expected {kind.__name__}, got {value!r}") from exc
+
+    return parse
 
 
 def clear_expired_sessions():
@@ -33,20 +45,22 @@ class Command(BaseCommand):
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument("--once", action="store_true", help=_("Run one maintenance cycle (default)."))
         mode.add_argument("--loop", action="store_true", help=_("Repeat cycles until SIGTERM or SIGINT."))
-        for flag, env, default, kind in (
-            ("purge-limit", "PURGE_LIMIT", 25, int),
-            ("purge-batch-size", "PURGE_BATCH_SIZE", 1, int),
-            ("purge-time-budget", "PURGE_TIME_BUDGET", 15, float),
-            ("purge-max-passes", "PURGE_MAX_PASSES", 20, int),
-            ("summary-max-passes", "SUMMARY_MAX_PASSES", 20, int),
-            ("limit", "SUMMARY_LIMIT", 100, int),
-            ("time-budget", "SUMMARY_TIME_BUDGET", 15, float),
-            ("interval-seconds", "MAINTENANCE_INTERVAL_SECONDS", 3600, float),
+        for flags, dest, env, default, kind in (
+            (("--purge-limit",), "purge_limit", "PURGE_LIMIT", 25, int),
+            (("--purge-batch-size",), "purge_batch_size", "PURGE_BATCH_SIZE", 1, int),
+            (("--purge-time-budget",), "purge_time_budget", "PURGE_TIME_BUDGET", 15, float),
+            (("--purge-max-passes",), "purge_max_passes", "PURGE_MAX_PASSES", 20, int),
+            (("--summary-max-passes",), "summary_max_passes", "SUMMARY_MAX_PASSES", 20, int),
+            (("--limit", "--summary-limit"), "limit", "SUMMARY_LIMIT", 100, int),
+            (("--time-budget", "--summary-time-budget"), "time_budget", "SUMMARY_TIME_BUDGET", 15, float),
+            (("--interval-seconds",), "interval_seconds", "MAINTENANCE_INTERVAL_SECONDS", 3600, float),
         ):
+            raw_env = (os.environ.get(env) or "").strip()
             parser.add_argument(
-                f"--{flag}",
-                type=kind,
-                default=os.environ.get(env) or default,
+                *flags,
+                dest=dest,
+                type=_typed_number(kind, env),
+                default=raw_env or default,
                 help=_("Default: %(env)s or %(default)s.") % {"env": env, "default": default},
             )
 
@@ -63,6 +77,8 @@ class Command(BaseCommand):
         }
         for name, (low, high) in bounds.items():
             value = options[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise CommandError(f"{name}: expected number, got {value!r}")
             if not low <= value <= high or (low == 0 and value == 0):
                 raise CommandError(f"{name}: out of bounds ({low}, {high})")
         stop = Event()
@@ -131,7 +147,7 @@ class Command(BaseCommand):
                 stop.wait(2)
         else:
             self.warning("playtest_summary_rebuild_incomplete")
-        if settings.PLAYTESTS_CLOUD_ENABLED and not stop.is_set():
+        if not stop.is_set():
             try:
                 clear_expired_sessions()
             except DatabaseError as exc:

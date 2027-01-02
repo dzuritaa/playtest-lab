@@ -1,7 +1,8 @@
 from copy import deepcopy
+from dataclasses import replace
 from datetime import timedelta
 import json
-from pathlib import Path
+from unittest.mock import patch
 import uuid
 
 from django.core.exceptions import ValidationError
@@ -9,6 +10,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .adapters import ADAPTERS, FilterField
 from .models import (
     PlaytestBuild,
     PlaytestComment,
@@ -17,9 +19,20 @@ from .models import (
     PlaytestRound,
     PlaytestRun,
 )
-from .tests import LabFixture, create_build
+from .tests import LabFixture, create_build, standard_batch, standard_event, standard_resumed_batch
 
-ROOT = Path(__file__).resolve().parents[2] / "contracts/playtests"
+OUTCOME_FILTER = FilterField(
+    name="outcome",
+    label="Outcome",
+    choices=(
+        ("", "All"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("abandoned", "Abandoned"),
+        ("unknown", "Unknown"),
+    ),
+    summary_key="outcome",
+)
 
 
 def ingest(client, round_, body):
@@ -43,17 +56,136 @@ class ReviewFixture(LabFixture):
             round_.save()
             round_.open()
         client = Client()
-        for name in ["new-run", "resumed-run", "legacy-partial-run", "gap-run", "unfinished-run", "loss-run"]:
-            body = json.loads((ROOT / f"v1/fixtures/{name}.json").read_text())
-            _, response = ingest(client, cls.round, body)
-            if name == "new-run":
-                cls.base_body = body
-                cls.base_run = PlaytestRun.objects.get(client_id=body["run_id"], project=cls.lab)
-                retry_body, first = ingest(client, cls.round, body)
-                assert response.json() == first.json()
-        for trace in json.loads((ROOT / "evidence/phase-4/awakening-streams.json").read_text()):
-            for body in trace["batches"]:
-                ingest(client, cls.round, body)
+        tester_1 = "00000000-0000-4000-8000-000000000004"
+        tester_2 = "00000000-0000-4000-8000-000000000005"
+        tester_3 = "00000000-0000-4000-8000-000000000006"
+        tester_4 = "00000000-0000-4000-8000-000000000007"
+
+        # 1. Multi-session completed run (with idempotent retry).
+        cls.base_body = standard_batch(cls.round, tester_id=tester_1)
+        _, response = ingest(client, cls.round, cls.base_body)
+        _, first = ingest(client, cls.round, cls.base_body)
+        assert response.json() == first.json()
+        ingest(client, cls.round, standard_resumed_batch(cls.base_body, outcome="completed"))
+        cls.base_run = PlaytestRun.objects.get(client_id=cls.base_body["run_id"], project=cls.lab)
+
+        # 2. Partial coverage run (unfinished).
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_1,
+                run_id=str(uuid.uuid4()),
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                coverage="partial",
+                events=[standard_event(3, "checkpoint", ms=2000, data={"name": "movement"})],
+            ),
+        )
+        # 3. Run with a capture_gap (unfinished).
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_1,
+                run_id=str(uuid.uuid4()),
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                events=[
+                    standard_event(1, "run_started", ms=0),
+                    standard_event(2, "capture_gap", ms=1000, data={"missing_events": 2, "reason": "queue_full"}),
+                    standard_event(3, "checkpoint", ms=2000, data={"name": "intro"}),
+                ],
+            ),
+        )
+        # 4. Unfinished run.
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_1,
+                run_id=str(uuid.uuid4()),
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                finished=False,
+            ),
+        )
+        # 5. Failed run (tester_2).
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_2,
+                run_id=str(uuid.uuid4()),
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                finished=True,
+                outcome="failed",
+            ),
+        )
+        # 6. Abandoned run (tester_2).
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_2,
+                run_id=str(uuid.uuid4()),
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                finished=True,
+                outcome="abandoned",
+            ),
+        )
+        # 7. Long run with >100 events for pagination tests (tester_3).
+        long_events = [standard_event(1, "run_started", ms=0)]
+        for seq in range(2, 120):
+            long_events.append(standard_event(seq, "checkpoint", ms=seq * 100, data={"name": "movement"}))
+        long_events.append(standard_event(120, "run_finished", ms=12000, data={"outcome": "completed"}))
+        long_run_id = str(uuid.uuid4())
+        long_session = str(uuid.uuid4())
+        for start in range(0, len(long_events), 40):
+            ingest(
+                client,
+                cls.round,
+                standard_batch(
+                    cls.round,
+                    tester_id=tester_3,
+                    run_id=long_run_id,
+                    session_id=long_session,
+                    batch_id=str(uuid.uuid4()),
+                    events=long_events[start : start + 40],
+                ),
+            )
+        # 8. Golden custom-event run (tester_4) with known action cost total = 60.
+        cls.golden_run_id = str(uuid.uuid4())
+        ingest(
+            client,
+            cls.round,
+            standard_batch(
+                cls.round,
+                tester_id=tester_4,
+                run_id=cls.golden_run_id,
+                session_id=str(uuid.uuid4()),
+                batch_id=str(uuid.uuid4()),
+                events=[
+                    standard_event(1, "run_started", ms=0),
+                    standard_event(2, "checkpoint", ms=1000, data={"name": "intro"}),
+                    standard_event(
+                        3, "custom_event", ms=2000, data={"name": "action", "properties": {"kind": "scout", "cost": 40}}
+                    ),
+                    standard_event(
+                        4, "custom_event", ms=3000, data={"name": "action", "properties": {"kind": "build", "cost": 20}}
+                    ),
+                    standard_event(5, "run_finished", ms=4000, data={"outcome": "completed"}),
+                ],
+            ),
+        )
+        # 9. Missing-start run (tester_1, outcome None).
         missing = deepcopy(cls.base_body)
         missing.update(run_id=str(uuid.uuid4()), batch_id=str(uuid.uuid4()))
         missing["events"] = [missing["events"][-1]]
@@ -68,7 +200,7 @@ class ReviewFixture(LabFixture):
         cls.foreign_run = PlaytestRun.objects.get(project=cls.other_lab)
         cls.follow_build = create_build(project=cls.lab, label="Build de seguimiento", source_revision="e5-next")
         cls.follow_round = PlaytestRound.objects.create(
-            build=cls.follow_build, label="Ensayo siguiente", question="¿Mejoró el recorrido?"
+            build=cls.follow_build, label="Ensayo siguiente", question="¿Mejoró el recorrido?", is_test=True
         )
         # Same random tester UUID in another round must not link the rounds.
         cls.follow_round.closes_at = timezone.now() + timedelta(days=1)
@@ -107,13 +239,12 @@ class ReviewAccessTests(ReviewFixture):
         self.client.force_login(self.reader)
         response = self.client.get(self.route())
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Observed choices")
-        self.assertNotContains(response, "Download aggregates only")
-        self.assertEqual(self.client.get(self.route("round_aggregates")).status_code, 404)
+        self.assertContains(response, "Capture coverage")
+        self.assertContains(response, "Download aggregates only")
+        self.assertEqual(self.client.get(self.route("round_aggregates")).status_code, 200)
         self.assertEqual(response.context["summary"]["runs"], 9)
         self.assertEqual(response.context["summary"]["testers"], 4)
-        self.assertEqual(response.context["summary"]["finished"], 4)
-        self.assertEqual(response.context["summary"]["abandoned"], 1)
+        self.assertEqual(response.context["summary"]["finished"], 5)
         self.assertEqual(response.context["summary"]["unfinished"], 4)
         self.assertIn("projects", self.client.get(reverse("playtests:projects")).json())
         self.assertNotContains(response, "Save decision")
@@ -187,19 +318,21 @@ class ReviewAccessTests(ReviewFixture):
 
     def test_filters_preserve_unknowns_and_tester_links_stay_in_round(self):
         self.client.force_login(self.reader)
-        unknown = self.client.get(self.route(), {"difficulty": "unknown"})
-        self.assertEqual(unknown.context["summary"]["runs"], 1)
-        self.assertIsNone(unknown.context["runs"][0]["first_action"])
-        filtered = self.client.get(self.route("round_export"), {"difficulty": "hard"}).json()
-        self.assertTrue(filtered["runs"])
-        self.assertTrue(all(run["difficulty"] == "hard" for run in filtered["runs"]))
-        tester = self.base_run.tester.client_id
-        related = self.client.get(self.route("round_export"), {"tester": tester}).json()
-        self.assertEqual(related["summary"]["runs"], 6)
-        self.assertNotIn(self.later_run.pk, [run["id"] for run in related["runs"]])
-        self.assertEqual(self.client.get(self.route(), {"difficulty": "bogus"}).status_code, 400)
-        self.assertEqual(self.client.get(self.route("round_export"), {"tester": "not-a-uuid"}).status_code, 400)
-        self.assertEqual(self.client.get(self.route(), {"tester": uuid.uuid4()}).status_code, 404)
+        patched = replace(ADAPTERS["standard-1"], filter_fields=(OUTCOME_FILTER,))
+        with patch.dict(ADAPTERS, {"standard-1": patched}):
+            unknown = self.client.get(self.route(), {"outcome": "unknown"})
+            self.assertEqual(unknown.context["summary"]["runs"], 4)
+            self.assertTrue(all(run["outcome"] is None for run in unknown.context["runs"]))
+            filtered = self.client.get(self.route("round_export"), {"outcome": "failed"}).json()
+            self.assertEqual(len(filtered["runs"]), 1)
+            self.assertTrue(all(run["outcome"] == "failed" for run in filtered["runs"]))
+            tester = self.base_run.tester.client_id
+            related = self.client.get(self.route("round_export"), {"tester": tester}).json()
+            self.assertEqual(related["summary"]["runs"], 5)
+            self.assertNotIn(self.later_run.pk, [run["id"] for run in related["runs"]])
+            self.assertEqual(self.client.get(self.route(), {"outcome": "bogus"}).status_code, 400)
+            self.assertEqual(self.client.get(self.route("round_export"), {"tester": "not-a-uuid"}).status_code, 400)
+            self.assertEqual(self.client.get(self.route(), {"tester": uuid.uuid4()}).status_code, 404)
 
     def test_project_build_round_picker_rejects_foreign_ids(self):
         self.client.force_login(self.reader)
@@ -232,13 +365,11 @@ class ReviewAccessTests(ReviewFixture):
     def test_golden_action_costs_match_received_data_and_comment_is_escaped(self):
         self.client.force_login(self.reader)
         exports = self.client.get(self.route("round_export")).json()
-        for expected in json.loads((ROOT / "evidence/phase-4/awakening-streams.json").read_text()):
-            run_id = expected["batches"][0]["run_id"]
-            run = PlaytestRun.objects.get(client_id=run_id)
-            report = next(row for row in exports["runs"] if row["id"] == run.pk)
-            self.assertEqual(report["outcome"], expected["outcome"])
-            for resource, value in expected["expected_costs"].items():
-                self.assertAlmostEqual(report["spent"][resource], value)
+        golden = PlaytestRun.objects.get(client_id=self.golden_run_id)
+        report = next(row for row in exports["runs"] if row["id"] == golden.pk)
+        self.assertEqual(report["outcome"], "completed")
+        self.assertEqual(report["metrics"]["action.cost"]["sum"], 60)
+        self.assertEqual(report["metrics"]["action.cost"]["count"], 2)
         PlaytestComment.objects.create(
             run=self.base_run, client_id=uuid.uuid4(), text='<script>alert("private")</script>'
         )
@@ -280,22 +411,24 @@ class ReviewAccessTests(ReviewFixture):
 class DecisionTests(ReviewFixture):
     def test_follow_up_choices_load_on_demand_with_or_without_htmx(self):
         self.client.force_login(self.reviewer)
-        page = self.client.get(self.route(), {"difficulty": "normal"})
-        self.assertContains(page, "?difficulty=normal&amp;decision=new#lab-new-decision")
-        self.assertNotContains(page, 'name="follow_up_build"')
-        full = self.client.get(self.route(), {"decision": "new"})
-        self.assertContains(full, 'name="follow_up_build"')
-        self.assertContains(full, 'name="follow_up_round"')
-        self.assertContains(full, 'id="lab-round-content"')
-        headers = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "lab-new-decision"}
-        fragment = self.client.get(self.route(), {"decision": "new"}, **headers)
-        self.assertNotContains(fragment, 'id="lab-round-content"')
-        self.assertContains(fragment, 'name="csrfmiddlewaretoken"')
-        self.assertContains(fragment, f'action="{self.route()}"')
-        self.assertContains(fragment, self.follow_round.label)
-        self.assertNotContains(fragment, self.other_round.label)
-        self.client.force_login(self.reader)
-        self.assertEqual(self.client.get(self.route(), {"decision": "new"}, **headers).status_code, 403)
+        patched = replace(ADAPTERS["standard-1"], filter_fields=(OUTCOME_FILTER,))
+        with patch.dict(ADAPTERS, {"standard-1": patched}):
+            page = self.client.get(self.route(), {"outcome": "completed"})
+            self.assertContains(page, "?outcome=completed&amp;decision=new#lab-new-decision")
+            self.assertNotContains(page, 'name="follow_up_build"')
+            full = self.client.get(self.route(), {"decision": "new"})
+            self.assertContains(full, 'name="follow_up_build"')
+            self.assertContains(full, 'name="follow_up_round"')
+            self.assertContains(full, 'id="lab-round-content"')
+            headers = {"HTTP_HX_REQUEST": "true", "HTTP_HX_TARGET": "lab-new-decision"}
+            fragment = self.client.get(self.route(), {"decision": "new"}, **headers)
+            self.assertNotContains(fragment, 'id="lab-round-content"')
+            self.assertContains(fragment, 'name="csrfmiddlewaretoken"')
+            self.assertContains(fragment, f'action="{self.route()}"')
+            self.assertContains(fragment, self.follow_round.label)
+            self.assertNotContains(fragment, self.other_round.label)
+            self.client.force_login(self.reader)
+            self.assertEqual(self.client.get(self.route(), {"decision": "new"}, **headers).status_code, 403)
 
     def test_reader_cannot_write_reviewer_can_record_a_follow_up(self):
         self.client.force_login(self.reader)

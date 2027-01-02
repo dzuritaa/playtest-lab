@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Exists, Max, Q, Subquery
 from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,11 +19,11 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
 from . import operations as operations_lib
-from .adapters import LEGACY_DEFAULT, descriptor
+from .adapters import descriptor
 from .cloud.policy import available, cloud_project, owned_studio
 from .cohorts import cohort, reports_for, run_report, standard_aggregate_download
 from .forms import DecisionForm, RoundFilterForm
-from .models import PlaytestDecision, PlaytestProject
+from .models import PlaytestDecision, PlaytestProject, PlaytestRound
 from .permissions import can_configure, can_review, is_operator
 from .policy import limits
 from .privacy import private
@@ -76,6 +76,38 @@ def runs_for(user, lab, round_):
 COHORT_CACHE_SECONDS = 30
 
 
+def cached_cohort(runs, round_, *, filters=None, total=None):
+    """Shared bounded cohort cache keyed by round, version, count, latest receipt and filters."""
+    adapter = round_.build.adapter
+    if total is None:
+        stats = runs.aggregate(total=Count("pk"), latest=Max("last_received_at"))
+        total = stats["total"]
+        latest = stats["latest"]
+    else:
+        latest = runs.aggregate(latest=Max("last_received_at"))["latest"] if total else None
+    active_filters = {key: value for key, value in (filters or {}).items() if value}
+    key_data = [
+        str(round_.build.project_id),
+        str(round_.pk),
+        descriptor(adapter).summary_version,
+        total,
+        latest.isoformat() if latest is not None else None,
+        active_filters,
+        limits(),
+    ]
+    key = "playtest-cohort:v3:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
+    summary = cache.get(key)
+    if summary is None:
+        summary = cohort(
+            runs,
+            adapter,
+            total=total,
+            checkpoints=round_.build.telemetry_definition.get("checkpoints"),
+        )
+        cache.set(key, summary, COHORT_CACHE_SECONDS)
+    return summary
+
+
 def filter_scope(user, lab, round_, filters):
     runs = runs_for(user, lab, round_)
     if filters.get("tester"):
@@ -84,15 +116,18 @@ def filter_scope(user, lab, round_, filters):
     return runs
 
 
-def summary_filter_exclusions(user, lab, round_, filters):
+def summary_filter_exclusions(user, lab, round_, filters, *, scope=None):
     if not any(filters.get(field.name) for field in descriptor(round_.build.adapter).filter_fields):
         return 0
-    scope = filter_scope(user, lab, round_, filters)
-    return scope.count() - available_runs(scope, round_.build.adapter).count()
+    if scope is None:
+        scope = filter_scope(user, lab, round_, filters)
+    version = descriptor(round_.build.adapter).summary_version
+    available = Q(summary_version=version, rebuild_failed_at__isnull=True) & ~Q(summary={})
+    return scope.aggregate(excluded=Count("pk", filter=~available))["excluded"]
 
 
-def filtered_runs(user, lab, round_, filters):
-    runs = filter_scope(user, lab, round_, filters)
+def filtered_runs(user, lab, round_, filters, *, scope=None):
+    runs = filter_scope(user, lab, round_, filters) if scope is None else scope
     if any(filters.get(field.name) for field in descriptor(round_.build.adapter).filter_fields):
         runs = available_runs(runs, round_.build.adapter)
     for field in descriptor(round_.build.adapter).filter_fields:
@@ -106,7 +141,7 @@ def filtered_runs(user, lab, round_, filters):
     return runs.order_by("-first_received_at", "-pk")
 
 
-def filters_for(request, adapter=LEGACY_DEFAULT):
+def filters_for(request, adapter="standard-1"):
     form = RoundFilterForm(request.GET, adapter=adapter)
     return form if form.is_valid() else None
 
@@ -141,14 +176,35 @@ def index(request):
 
 def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, operator_name, self_service=False):
     standard_build = next((build for build in builds if build.adapter == "standard-1"), None)
-    standard_rounds = lab_rounds(lab).filter(build__adapter="standard-1").values_list("pk", flat=True)
-    latest_round = standard_rounds.order_by("-created_at", "-pk").first()
-    if has_any_rounds and standard_build is None and latest_round is None:
+    if has_any_rounds and standard_build is None:
         return None
     has_build = standard_build is not None
+    latest_round = None
+    has_open_round = False
+    has_run = False
+    has_open_human = False
+    pending_human = None
+    if has_build and has_any_rounds:
+        standard_rounds = PlaytestRound.objects.filter(build__project=lab, build__adapter="standard-1")
+        annotations = {
+            "latest_round": Subquery(standard_rounds.order_by("-created_at", "-pk").values("pk")[:1]),
+            "has_open_round": Exists(standard_rounds.filter(opened_at__isnull=False)),
+            "has_run": Exists(lab_runs(user, lab).filter(round__build__adapter="standard-1")),
+        }
+        if not settings.PLAYTESTS_LOCAL_ONLY:
+            annotations["has_open_human"] = Exists(standard_rounds.filter(is_test=False, opened_at__isnull=False))
+            annotations["pending_human"] = Subquery(
+                standard_rounds.filter(is_test=False, opened_at__isnull=True, collection_revoked_at__isnull=True)
+                .order_by("-created_at", "-pk")
+                .values("pk")[:1]
+            )
+        state = PlaytestProject.objects.filter(pk=lab.pk).annotate(**annotations).values(*annotations).first() or {}
+        latest_round = state.get("latest_round")
+        has_open_round = bool(latest_round and state.get("has_open_round"))
+        has_run = bool(latest_round and state.get("has_run"))
+        has_open_human = bool(has_run and state.get("has_open_human"))
+        pending_human = state.get("pending_human") if has_run and not has_open_human else None
     has_round = latest_round is not None
-    has_run = has_round and lab_runs(user, lab).filter(round__build__adapter="standard-1").exists()
-    has_open_round = has_round and standard_rounds.filter(opened_at__isnull=False).exists()
     status_labels = {
         "done": _("Done"),
         "current": _("Next step"),
@@ -221,14 +277,6 @@ def _first_playtest_guide(user, lab, builds, *, has_any_rounds, configurable, op
         ),
     ]
     if not settings.PLAYTESTS_LOCAL_ONLY:
-        has_open_human = has_run and standard_rounds.filter(is_test=False, opened_at__isnull=False).exists()
-        pending_human = (
-            standard_rounds.filter(is_test=False, opened_at__isnull=True, collection_revoked_at__isnull=True)
-            .order_by("-created_at", "-pk")
-            .first()
-            if has_run and not has_open_human
-            else None
-        )
         steps.append(
             step(
                 _("Open a round for human playtesters")
@@ -344,9 +392,13 @@ def _uuid(value):
 @require_http_methods(["GET", "HEAD", "POST"])
 def round_detail(request, project_id, round_id):
     lab = project_for(request.user, project_id)
-    round_ = get_object_or_404(
-        lab_rounds(lab).select_related("invitation").defer("invitation__cover", "label_canonical"), pk=round_id
+    fragment = request.headers.get("HX-Request") == "true" and request.headers.get("HX-Target") == "lab-round-content"
+    rounds = (
+        lab_rounds(lab).defer("label_canonical")
+        if fragment
+        else lab_rounds(lab).select_related("invitation").defer("invitation__cover", "label_canonical")
     )
+    round_ = get_object_or_404(rounds, pk=round_id)
     reviewer = can_review(request.user, lab)
     decision_form = None
     if request.method == "POST" or request.GET.get("decision") == "new":
@@ -379,38 +431,29 @@ def round_detail(request, project_id, round_id):
     form = filters_for(request, round_.build.adapter)
     if form is None:
         return HttpResponseBadRequest(_("Invalid filter."))
-    runs = filtered_runs(request.user, lab, round_, form.cleaned_data)
+    scope = filter_scope(request.user, lab, round_, form.cleaned_data)
+    runs = filtered_runs(request.user, lab, round_, form.cleaned_data, scope=scope)
     page = page_of(runs, request.GET.get("page"))
     # Access has already been checked; no individual evidence or identifiers are cached.
-    key_data = [
-        str(lab.pk),
-        str(round_.pk),
-        descriptor(round_.build.adapter).summary_version,
-        page.paginator.count,
-        form.cleaned_data,
-        limits(),
-    ]
-    key = "playtest-cohort:v2:" + hashlib.sha256(json.dumps(key_data, sort_keys=True, default=str).encode()).hexdigest()
-    summary = cache.get(key)
-    if summary is None:
-        summary = cohort(
-            runs,
-            round_.build.adapter,
-            total=page.paginator.count,
-            checkpoints=round_.build.telemetry_definition.get("checkpoints"),
-        )
-        cache.set(key, summary, COHORT_CACHE_SECONDS)
-    excluded = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
+    summary = cached_cohort(runs, round_, filters=form.cleaned_data, total=page.paginator.count)
+    excluded = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data, scope=scope)
     page.object_list = list(reports_for(page.object_list, round_.build.adapter))
-    notes = page_of(
-        PlaytestDecision.objects.filter(round=round_).select_related(
-            "evidence_run", "follow_up_build", "follow_up_round"
-        ),
-        request.GET.get("notes_page"),
-        20,
-    )
-    for note in notes:
-        note.evidence_available = bool(note.evidence_run_id and note.evidence_run.expires_at > timezone.now())
+    notes = notes_next = notes_previous = None
+    if not fragment:
+        notes = page_of(
+            PlaytestDecision.objects.filter(round=round_).select_related(
+                "evidence_run", "follow_up_build", "follow_up_round"
+            ),
+            request.GET.get("notes_page"),
+            20,
+        )
+        now = timezone.now()
+        for note in notes:
+            note.evidence_available = bool(note.evidence_run_id and note.evidence_run.expires_at > now)
+        notes_next = page_link(request, "notes_page", notes.next_page_number()) if notes.has_next() else None
+        notes_previous = (
+            page_link(request, "notes_page", notes.previous_page_number()) if notes.has_previous() else None
+        )
     context = {
         "lab": lab,
         "round": round_,
@@ -427,12 +470,9 @@ def round_detail(request, project_id, round_id):
         "decision_form": decision_form,
         "next_page": page_link(request, "page", page.next_page_number()) if page.has_next() else None,
         "previous_page": page_link(request, "page", page.previous_page_number()) if page.has_previous() else None,
-        "notes_next": page_link(request, "notes_page", notes.next_page_number()) if notes.has_next() else None,
-        "notes_previous": page_link(request, "notes_page", notes.previous_page_number())
-        if notes.has_previous()
-        else None,
+        "notes_next": notes_next,
+        "notes_previous": notes_previous,
     }
-    fragment = request.headers.get("HX-Request") == "true" and request.headers.get("HX-Target") == "lab-round-content"
     return draw(
         request,
         "playtests/_round_content.html" if fragment else "playtests/round.html",
@@ -518,11 +558,7 @@ def round_aggregates(request, project_id, round_id):
         raise Http404
     if request.GET:
         return HttpResponseBadRequest(_("Aggregate downloads require an unfiltered round."))
-    summary = cohort(
-        filtered_runs(request.user, lab, round_, {}),
-        round_.build.adapter,
-        checkpoints=round_.build.telemetry_definition["checkpoints"],
-    )
+    summary = cached_cohort(filtered_runs(request.user, lab, round_, {}), round_)
     response = JsonResponse(
         {
             "report_version": "1.0",
@@ -544,12 +580,15 @@ def round_export(request, project_id, round_id):
     form = filters_for(request, round_.build.adapter)
     if form is None:
         return HttpResponseBadRequest(_("Invalid filter."))
-    runs = filtered_runs(request.user, lab, round_, form.cleaned_data)
+    scope = filter_scope(request.user, lab, round_, form.cleaned_data)
+    runs = filtered_runs(request.user, lab, round_, form.cleaned_data, scope=scope)
     # Freeze the upper insertion bound before aggregation, without materializing ids.
     last_pk = runs.aggregate(last=Max("pk"))["last"]
     runs = runs.filter(pk__lte=last_pk) if last_pk is not None else runs.none()
     summary = cohort(runs, round_.build.adapter, checkpoints=round_.build.telemetry_definition.get("checkpoints"))
-    summary["summary_filter_exclusions"] = summary_filter_exclusions(request.user, lab, round_, form.cleaned_data)
+    summary["summary_filter_exclusions"] = summary_filter_exclusions(
+        request.user, lab, round_, form.cleaned_data, scope=scope
+    )
     reports = reports_for(runs, round_.build.adapter, stream=True)
     metadata = {
         "report_version": "1.0",

@@ -9,7 +9,33 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.registry.validators import prohibit_controls
 
-QUESTIONS = ("enjoyment", "obstacle")
+SURVEY_QUESTIONS = (
+    (
+        "enjoyment",
+        _("How much did you enjoy the game?"),
+        (
+            ("1", _("Not at all")),
+            ("2", _("A little")),
+            ("3", _("Somewhat")),
+            ("4", _("A lot")),
+            ("5", _("Very much")),
+        ),
+    ),
+    (
+        "obstacle",
+        _("What got in your way most?"),
+        (
+            ("none", _("Nothing")),
+            ("goal", _("Unclear goal")),
+            ("controls", _("Controls")),
+            ("difficulty", _("Difficulty")),
+            ("technical", _("Technical problems")),
+            ("other", _("Something else")),
+        ),
+    ),
+)
+SURVEY_FIELDS = {name: (label, choices) for name, label, choices in SURVEY_QUESTIONS}
+QUESTIONS = tuple(name for name, _, _ in SURVEY_QUESTIONS)
 
 
 def _signer():
@@ -56,8 +82,5 @@ class PlaytestInvitation(models.Model):
 
     @property
     def results(self):
-        from .forms import SurveyForm
-
-        for name in QUESTIONS:
-            field = SurveyForm.base_fields[name]
-            yield field.label, [(label, self.totals.get(name, {}).get(value, 0)) for value, label in field.choices]
+        for name, label, choices in SURVEY_QUESTIONS:
+            yield label, [(choice_label, self.totals.get(name, {}).get(value, 0)) for value, choice_label in choices]

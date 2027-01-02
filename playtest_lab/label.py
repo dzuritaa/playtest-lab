@@ -14,16 +14,14 @@ from urllib.parse import urlsplit
 
 from jsonschema import Draft202012Validator
 
-from apps.playtests.contract import validate_bytes
-from apps.playtests.contract_limits import CLOCK_PARTS, LIMITS, ROOT, compact
-
 from .client_config import validate_config
+from .contract import validate_bytes
+from .contract_limits import CLOCK_PARTS, LIMITS, ROOT, compact
 from .definitions import DEFINITION_SCHEMA, closed, require_valid, validate_events
 from .records import EXPORT_SCHEMA, group_runs, stream_gaps
 from .text import CONTROL, CONTROL_PATTERN, safe_text
 
 ENVELOPE_SCHEMA = json.loads((ROOT / "v1/envelope.schema.json").read_text())
-STANDARD_SCHEMA = json.loads((ROOT / "standard-1/batch.schema.json").read_text())
 EVENT_TYPES = ["session_started", "run_started", "checkpoint", "custom_event", "run_finished", "capture_gap"]
 OUTCOMES = ["completed", "failed", "abandoned"]
 REDACTION = ["email", "phone", "url", "uuid"]

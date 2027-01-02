@@ -2,7 +2,7 @@
 
 This guide covers configuring, deploying, monitoring, maintaining, upgrading, and troubleshooting standalone Playtest Lab.
 
-For PostgreSQL backup (`pg_dump`), quarantine restore, and reverse-proxy edge configuration, see [deploy/README.md](../deploy/README.md) and [deploy/nginx.conf](../deploy/nginx.conf). For migrating an existing instance from `gtc-web`, see [docs/upgrading-from-gtc-web.md](upgrading-from-gtc-web.md).
+For PostgreSQL backup (`pg_dump`), quarantine restore, and reverse-proxy edge configuration, see [deploy/README.md](../deploy/README.md) and [deploy/nginx.conf](../deploy/nginx.conf).
 
 ## Environment variables
 
@@ -35,15 +35,21 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | Unset (SQLite `db.sqlite3`) | PostgreSQL connection URL in production, e.g. `postgres://playtest:<password>@db:5432/playtest_lab`. |
+| `DATABASE_URL` | Unset (discrete `POSTGRES_*`/`PG*`, or SQLite in dev/test) | PostgreSQL connection URL in production, e.g. `postgres://playtest:<password>@db:5432/playtest_lab`. Takes precedence over discrete PostgreSQL variables. |
+| `DJANGO_ALLOW_SQLITE` | `false` when hardened | Hardened startup (`DJANGO_DEBUG=false` outside `manage.py test`) refuses to fall back to SQLite unless `DJANGO_ALLOW_SQLITE=true` is explicitly set. SQLite lacks PostgreSQL row-lock guarantees; use only for single-process local evaluation. |
 | `DJANGO_CONN_MAX_AGE` | `60` (`0` in test/migrate) | PostgreSQL persistent connection age in seconds (`>= 0`; `CONN_HEALTH_CHECKS=True` is enabled automatically for PostgreSQL). Invalid or negative values fail startup with `ImproperlyConfigured`. |
 | `DJANGO_DB_LOCK_TIMEOUT_MS` | `2000` (`0` in test/migrate) | Web-side PostgreSQL `lock_timeout` in milliseconds (`0` disables). Lock contention maps `LockNotAvailable` to HTTP `503` with `Retry-After` instead of stalling Gunicorn workers. |
 | `DJANGO_DB_STATEMENT_TIMEOUT_MS` | `10000` (`0` in test/migrate) | Web-side PostgreSQL `statement_timeout` in milliseconds (`0` disables). |
-| `POSTGRES_DB` | `playtest_lab` | Used by `docker-compose.yml`. |
-| `POSTGRES_USER` | `playtest` | Used by `docker-compose.yml`. |
-| `POSTGRES_PASSWORD` | Required in Compose | No insecure fallback in `docker-compose.yml`. |
+| `POSTGRES_DB` / `PGDATABASE` | `playtest_lab` in Compose | PostgreSQL database name. Used by `docker-compose.yml` and as a discrete database setting in `config/settings.py` when `DATABASE_URL` is unset (avoids URL-encoding passwords). |
+| `POSTGRES_USER` / `PGUSER` | `playtest` in Compose | PostgreSQL user name (Compose and discrete `config/settings.py` fallback). |
+| `POSTGRES_PASSWORD` / `PGPASSWORD` | Required in Compose | PostgreSQL password (no insecure fallback in `docker-compose.yml`; also read by `config/settings.py` when `DATABASE_URL` is unset). |
+| `POSTGRES_HOST` / `PGHOST` | Unset (`db` in Compose) | PostgreSQL hostname when configuring PostgreSQL with discrete variables instead of `DATABASE_URL`. |
+| `POSTGRES_PORT` / `PGPORT` | `5432` | PostgreSQL port when configuring PostgreSQL with discrete variables instead of `DATABASE_URL`. |
 | `BIND_ADDRESS` | `127.0.0.1` | Host interface bound by Compose `web` service (keep loopback behind a reverse proxy). |
-| `PLAYTEST_LAB_IMAGE_TAG` | `local` | Compose image tag shared by migrate, web and maintenance; set a release-specific tag for deployment. |
+| `PLAYTEST_LAB_IMAGE` | `playtest-lab` | Compose image repository shared by `migrate`, `web`, and `maintenance` (for example `ghcr.io/dzuritaa/playtest-lab` for published releases). |
+| `PLAYTEST_LAB_IMAGE_TAG` | `local` | Compose image tag shared by `migrate`, `web`, and `maintenance`; set a release-specific tag for deployment. |
+| `PLAYTEST_LAB_PULL_POLICY` | `never` | Compose image pull policy for `web` and `maintenance` (`missing` when pulling a published `PLAYTEST_LAB_IMAGE`). |
+| `PLAYTESTS_REFERENCE_GAMES` | `false` | Docker build argument (`ARG`) controlling whether optional Awakening / Lane Heroes reference adapters remain in the built image. Rebuild the image when changing this flag and configure `PLAYTESTS_ADAPTER_REGISTRIES` separately. |
 | `WEB_PORT` | `8000` | Host port bound by Compose `web` service. |
 | `PORT` | Unset (`8000` fallback) | Standard container platform port. Used as `0.0.0.0:$PORT` by `config/gunicorn.conf.py` when `GUNICORN_BIND` is unset or empty. |
 | `GUNICORN_BIND` | `0.0.0.0:$PORT` or `0.0.0.0:8000` | Explicit bind address inside the container/process; overrides `PORT`. |
@@ -72,6 +78,25 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 | `SUMMARY_LIMIT` | `100` | Maximum runs per bounded summary pass. |
 | `SUMMARY_TIME_BUDGET` | `15` | Seconds per bounded summary pass. |
 | `SUMMARY_MAX_PASSES` | `20` | Maximum summary rebuild passes per maintenance cycle; bounded by `SUMMARY_LIMIT` and `SUMMARY_TIME_BUDGET`. |
+| `PLAYTESTS_BUILD_ROOT` | `""` (disabled) | Private filesystem directory outside the web root for storing opt-in round desktop build archives (`.zip`, up to 256 MiB per archive, 1 GiB per project). Requires per-project `allow_build_hosting=True` and non-local mode. |
+| `PLAYTESTS_X_ACCEL_REDIRECT` | `""` (disabled) | Optional internal Nginx `X-Accel-Redirect` location prefix (for example `/_playtest_builds`) to offload gated build-archive downloads from Gunicorn workers to the reverse proxy. When unset, Django streams archives directly via `FileResponse`. |
+
+### Self-service studios (Cloud) and SMTP
+
+Required only when enabling optional public studio signup (see [docs/cloud.md](cloud.md)).
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PLAYTESTS_CLOUD_ENABLED` | `false` | Enables self-service studio signup, project creation, and maintainer confirmation of human rounds. Requires hardened production HTTPS (`DJANGO_DEBUG=false`, valid HTTPS `PUBLIC_BASE_URL` in `DJANGO_ALLOWED_HOSTS`, `DJANGO_SECURE_SSL_REDIRECT=true`, secure cookies), `PLAYTESTS_OPERATOR_CONTACT`, non-zero `MAINTENANCE_MAX_AGE_MINUTES`, and valid SMTP settings below. |
+| `PLAYTESTS_CLOUD_MAX_PROJECTS` | `3` | Maximum projects a Cloud studio owner can create (`1`–`1000`). |
+| `PLAYTESTS_CLOUD_MAX_PARTICIPANTS` | `100` | Maximum distinct participant limit per Cloud human round (`1`–`100000`). |
+| `EMAIL_HOST` | `""` | Required SMTP hostname when `PLAYTESTS_CLOUD_ENABLED=true`. |
+| `EMAIL_PORT` | `587` | SMTP port (`1`–`65535`). |
+| `EMAIL_HOST_USER` | `""` | Optional SMTP username for authenticated relays. |
+| `EMAIL_HOST_PASSWORD` | `""` | Optional SMTP password for authenticated relays. |
+| `EMAIL_USE_TLS` | `true` | Use STARTTLS (`EMAIL_USE_TLS` and `EMAIL_USE_SSL` are mutually exclusive; exactly one must be `true` when Cloud is enabled). |
+| `EMAIL_USE_SSL` | `false` | Use implicit TLS/SSL (for example on port `465`; mutually exclusive with `EMAIL_USE_TLS`). |
+| `DEFAULT_FROM_EMAIL` | `""` | Required valid sender email address when `PLAYTESTS_CLOUD_ENABLED=true`. |
 
 ## Deploying with Docker Compose
 
@@ -79,7 +104,7 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 
 1. `db` — PostgreSQL 16 (`postgres:16-alpine`) with a `pg_isready` healthcheck and persistent `pgdata` volume.
 2. `migrate` — builds the shared `playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}` image once, disables healthchecks (`healthcheck: { disable: true }`) and DDL timeouts, and runs `python manage.py migrate --noinput` once `db` is healthy.
-3. `web` — reuses `playtest-lab:${PLAYTEST_LAB_IMAGE_TAG:-local}` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*`, `.mypy_cache`, and `contracts/playtests/evidence` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
+3. `web` — reuses `${PLAYTEST_LAB_IMAGE:-playtest-lab}:${PLAYTEST_LAB_IMAGE_TAG:-local}` (non-root Gunicorn runtime built from `uv.lock`, excluding `.env*` and `.mypy_cache` via `.dockerignore`), bound to `127.0.0.1:8000` with a `/readyz/` healthcheck and forwarding `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`, `GUNICORN_KEEPALIVE`, `DJANGO_CONN_MAX_AGE`, and web DB timeouts.
 4. `maintenance` runs `python manage.py playtest_maintenance --loop` hourly: bounded purge passes, cursor-based summary rebuilds and the shared retention readiness check. See the [command options](#playtest_maintenance). Pending or permanently failed summaries warn without failing readiness.
 
 Start the stack:
@@ -210,7 +235,7 @@ All player deletion requests go to the shared instance's `PLAYTESTS_OPERATOR_CON
 
 ## Scheduled retention purge and management commands
 
-Purge, reconcile and summary rebuild default to a dry-run. Purge and reconcile emit aggregate JSON; rebuild may report failed internal run IDs and a `next_after` cursor. Keep command output private. `import_playtest_config` also defaults to a dry-run; its conflict errors can include IDs from the supplied export. See [Upgrading from gtc-web](upgrading-from-gtc-web.md).
+Purge, reconcile and summary rebuild default to a dry-run. Purge and reconcile emit aggregate JSON; rebuild may report failed internal run IDs and a `next_after` cursor. Keep command output private.
 
 ### `playtest_maintenance`
 
@@ -257,10 +282,11 @@ Read-only diagnostic snapshot (project/round counts, retention heartbeat/backlog
 ```bash
 .venv/bin/python manage.py playtest_status
 .venv/bin/python manage.py playtest_status --check
+.venv/bin/python manage.py playtest_status --check-only
 .venv/bin/python manage.py playtest_status --format prometheus
 ```
 
-`--check` exits non-zero if `retention.problems` is non-empty, using the same `retention_problems()` function as `/readyz/` (stale heartbeat, failed/stalled purge, or expired runs older than `MAINTENANCE_MAX_AGE_MINUTES`). With max age `0`, or collection disabled and no stored runs/testers, historical failure codes are diagnostic only on both surfaces. A fresh, non-overdue, progressing backlog exits `0` and surfaces `retention.warnings = ["playtest_retention_progressing"]`.
+`--check` prints the full snapshot and exits non-zero if `retention.problems` is non-empty, using the same `retention_problems()` function as `/readyz/` (stale heartbeat, failed/stalled purge, or expired runs older than `MAINTENANCE_MAX_AGE_MINUTES`). `--check-only` runs only that lightweight retention readiness check (skipping table-size, row-count, and 24-hour traffic queries), making it suitable for frequent container healthchecks and cron probes. With max age `0`, or collection disabled and no stored runs/testers, historical failure codes are diagnostic only on both surfaces. A fresh, non-overdue, progressing backlog exits `0` and surfaces `retention.warnings = ["playtest_retention_progressing"]`.
 
 ### `reconcile_playtest_budget`
 
@@ -374,8 +400,6 @@ See [deploy/README.md](../deploy/README.md#3-postgresql-backup-and-restore) for 
 5. Rebuild static files (`manage.py collectstatic --noinput`; automatic in Docker image builds).
 6. If any adapter bumped `SUMMARY_VERSION`, run `manage.py rebuild_playtest_summaries --apply --after <next_after>` in bounded batches, starting at `--after 0` and carrying `next_after` until it is `null`.
 7. Confirm `/readyz/` returns `200 OK` and `manage.py playtest_status --check` succeeds.
-
-If you are migrating an existing deployment or live game client from `gtc-web`, follow [docs/upgrading-from-gtc-web.md](upgrading-from-gtc-web.md) instead of running `migrate` against a `gtc-web` dump.
 
 ### Dependency and base-image updates
 

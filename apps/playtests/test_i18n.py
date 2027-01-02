@@ -22,24 +22,22 @@ class LocalizationTests(ReviewFixture):
         en = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
         self.assertEqual(en.status_code, 200)
         self.assertContains(en, '<html lang="en">')
-        self.assertContains(en, "Observed choices")
-        self.assertContains(en, "Apply filter")
         self.assertContains(en, "Download per-run details")
+        self.assertContains(en, "Download aggregates only")
         self.assertContains(en, "Record a gameplay decision")
         self.assertContains(self.client.get(url, {"decision": "new"}, HTTP_ACCEPT_LANGUAGE="en"), "Save decision")
-        self.assertContains(en, "Difficulty")
-        self.assertContains(en, "First power")
+        self.assertContains(en, "Events")
+        self.assertContains(en, "Checkpoints")
 
         es = self.client.get(url, HTTP_ACCEPT_LANGUAGE="es")
         self.assertEqual(es.status_code, 200)
         self.assertContains(es, '<html lang="es">')
-        self.assertContains(es, "Elecciones observadas")
-        self.assertContains(es, "Aplicar filtro")
         self.assertContains(es, "Descargar detalle por partida")
+        self.assertContains(es, "Descargar solo agregados")
         self.assertContains(es, "Registrar una decisión de gameplay")
         self.assertContains(self.client.get(url, {"decision": "new"}, HTTP_ACCEPT_LANGUAGE="es"), "Guardar decisión")
-        self.assertContains(es, "Dificultad")
-        self.assertContains(es, "Primer poder")
+        self.assertContains(es, "Eventos")
+        self.assertContains(es, "Puntos de control")
 
     def test_index_and_run_follow_active_language(self):
         self.client.force_login(self.reader)
@@ -67,11 +65,11 @@ class LocalizationTests(ReviewFixture):
     def test_error_messages_translate_for_active_locale(self):
         self.client.force_login(self.reader)
 
-        bad_en = self.client.get(self.route(), {"difficulty": "bogus"}, HTTP_ACCEPT_LANGUAGE="en")
+        bad_en = self.client.get(self.route(), {"tester": "not-a-uuid"}, HTTP_ACCEPT_LANGUAGE="en")
         self.assertEqual(bad_en.status_code, 400)
         self.assertEqual(bad_en.content.decode(), "Invalid filter.")
 
-        bad_es = self.client.get(self.route(), {"difficulty": "bogus"}, HTTP_ACCEPT_LANGUAGE="es")
+        bad_es = self.client.get(self.route(), {"tester": "not-a-uuid"}, HTTP_ACCEPT_LANGUAGE="es")
         self.assertEqual(bad_es.status_code, 400)
         self.assertEqual(bad_es.content.decode(), "Filtro no válido.")
 
@@ -117,17 +115,17 @@ class DomainLocalizationTests(SimpleTestCase):
                 assert state_version is not None
                 self.assertTrue(state_version.endswith(ADAPTERS[adapter].summary_version))
 
-        telemetry = {"telemetry_v3": True, "reasons": [{"id": "conceded", "count": 1}]}
-        template = "adapters_builtin/awakening/_awakening3.html"
+        report = {"checkpoints": {}, "counts": {}}
+        template = "playtests/adapters/standard/run.html"
         with override("en"):
-            en = render_to_string(template, {"telemetry": telemetry, "cohort": True})
+            en = render_to_string(template, {"report": report})
         with override("es"):
-            es = render_to_string(template, {"telemetry": telemetry, "cohort": True})
-        self.assertIn("Voluntary concession: 1", en)
-        self.assertIn("Cierre voluntario: 1", es)
+            es = render_to_string(template, {"report": report})
+        self.assertIn("Checkpoints reached", en)
+        self.assertNotEqual(en, es)
 
-    def test_import_help_is_a_plain_string_for_argparse(self):
-        command = load_command_class("apps.playtests", "import_playtest_config")
+    def test_management_command_help_is_a_plain_string_for_argparse(self):
+        command = load_command_class("apps.playtests", "rebuild_playtest_summaries")
         self.assertIsInstance(command.help, str)
-        parser = command.create_parser("manage.py", "import_playtest_config")
-        self.assertIn("--include-runs", parser.format_help())
+        parser = command.create_parser("manage.py", "rebuild_playtest_summaries")
+        self.assertIn("--apply", parser.format_help())

@@ -4,7 +4,7 @@ import logging
 from time import perf_counter
 
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
@@ -12,12 +12,14 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .errors import ContractViolation, IngestionError
 from .ingestion import check_budget, check_collection, check_erasure, check_identity, limits, load_batch, receive_batch
-from .models import PlaytestRound
+from .models import PlaytestBudget, PlaytestRound
 from .operations import observe
 from .origins import valid_origin
 from .rates import cleanup_rate_windows, consume_rate
 
 logger = logging.getLogger(__name__)
+_CLEANUP_EVERY = 64
+_cleanup_counter = 0
 
 
 def allowed_origin(origin):
@@ -35,19 +37,37 @@ def finish(response, origin):
 
 
 def charge_batch(project_id, batch, configured):
-    project_count = consume_rate(f"project:{project_id}", configured["requests_per_project_per_minute"])
-    consume_rate(
-        "global",
-        configured["requests_global_per_minute"],
-        guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
-    )
-    cleanup_rate_windows()
-    consume_rate(
-        f"run:{project_id}:{batch['run_id']}",
-        configured["requests_per_run_per_minute"],
-        burst=True,
-        capacity=configured["requests_per_run_burst"],
-    )
+    global _cleanup_counter
+    now = timezone.now()
+    burst_capacity = configured["requests_per_run_burst"]
+    # Single transaction locking project -> global -> run in deterministic hierarchical order.
+    with transaction.atomic():
+        project_count = consume_rate(
+            f"project:{project_id}",
+            configured["requests_per_project_per_minute"],
+            now=now,
+            capacity=burst_capacity,
+            atomic=False,
+        )
+        consume_rate(
+            "global",
+            configured["requests_global_per_minute"],
+            guaranteed=project_count <= configured["requests_reserved_per_project_per_minute"],
+            now=now,
+            capacity=burst_capacity,
+            atomic=False,
+        )
+        consume_rate(
+            f"run:{project_id}:{batch['run_id']}",
+            configured["requests_per_run_per_minute"],
+            burst=True,
+            now=now,
+            capacity=burst_capacity,
+            atomic=False,
+        )
+    _cleanup_counter += 1
+    if _cleanup_counter % _CLEANUP_EVERY == 0:
+        cleanup_rate_windows(now)
 
 
 @csrf_exempt
@@ -106,22 +126,36 @@ def batches(request):
         raw = request.read(configured["max_body_bytes"] + 1)
         received_bytes = len(raw)
         batch = load_batch(raw)
+        now = timezone.now()
         round_ = (
-            PlaytestRound.objects.select_related("build__project").filter(collection_id=batch["collection_id"]).first()
+            PlaytestRound.objects.select_related("build__project__ingestion_budget")
+            .defer("label_canonical")
+            .filter(collection_id=batch["collection_id"])
+            .first()
         )
         if round_ is None:
             raise IngestionError("collection_unavailable", 404)
         # Reject unavailable collections and mismatched build identities before
         # charging any tenant or shared window. receive_batch rechecks under lock.
-        check_collection(round_, round_.build.project, timezone.now(), origin)
+        check_collection(round_, round_.build.project, now, origin)
         check_identity(round_, batch)
-        check_erasure(round_, batch, timezone.now())
+        check_erasure(round_, batch, now)
         configured = limits(round_.build.project)
-        check_budget(round_.build.project_id, configured, timezone.now(), batch=batch)
+        try:
+            budget = round_.build.project.ingestion_budget
+        except PlaytestBudget.DoesNotExist:
+            budget = None
+        check_budget(round_.build.project_id, configured, now, batch=batch, budget=budget)
         project_id = round_.build.project_id
         admitted = True
         charge_batch(project_id, batch, configured)
-        accepted = receive_batch(batch, origin=origin)
+        accepted = receive_batch(
+            batch,
+            origin=origin,
+            round_id=round_.pk,
+            project_id=project_id,
+            verified_build_id=round_.build_id,
+        )
         receipt, created = accepted.receipt, accepted.created
         accepted_events = receipt.accepted_events if created else 0
         accepted_bytes = accepted.new_payload_bytes

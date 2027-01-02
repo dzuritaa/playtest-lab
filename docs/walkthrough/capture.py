@@ -1,4 +1,4 @@
-"""Capture real local pages after seed.py; optional tools are not server dependencies."""
+"""Capture real local pages after demo/seed.py; optional tools are not server dependencies."""
 
 import json
 import os

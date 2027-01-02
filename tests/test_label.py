@@ -10,15 +10,14 @@ import tempfile
 import unittest
 
 from apps.playtests.comments import CONTACT
-from apps.playtests.contract_limits import LIMITS
 from playtest_lab.cli import main
+from playtest_lab.contract_limits import LIMITS, ROOT
 from playtest_lab.label import (
     ENVELOPE_SCHEMA,
     EVENT_TYPES,
     LABEL_VALIDATOR,
     OUTCOMES,
     REDACTION,
-    STANDARD_SCHEMA,
     canonical_bytes,
     label_sha256,
     render_markdown,
@@ -27,7 +26,8 @@ from playtest_lab.label import (
     verify_export,
 )
 
-FOLDER = Path(__file__).resolve().parents[1] / "contracts/playtests/label-1"
+FOLDER = ROOT / "label-1"
+STANDARD_SCHEMA = json.loads((ROOT / "standard-1/batch.schema.json").read_text())
 
 
 class LabelTests(unittest.TestCase):

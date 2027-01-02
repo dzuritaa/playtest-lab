@@ -17,7 +17,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.db.models import F, Q, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
@@ -124,21 +124,26 @@ def validate_limits(limit, batch_size, time_budget):
 
 
 def charges(runs):
-    ids = runs.values("pk") if isinstance(runs, QuerySet) else [run.pk for run in runs]
+    is_queryset = isinstance(runs, QuerySet)
+    ids = runs.values("pk") if is_queryset else [run.pk for run in runs]
+    if not is_queryset and not ids:
+        return {"runs": 0, "events": 0, "receipts": 0, "comments": 0, "bytes": 0, "sessions": 0}
     events = PlaytestEvent.objects.filter(run_id__in=ids)
     receipts = PlaytestReceipt.objects.filter(run_id__in=ids)
     comments = PlaytestComment.objects.filter(run_id__in=ids)
-    payload = events.aggregate(value=Sum("size_bytes"))["value"] or 0
-    metadata = receipts.aggregate(value=Sum("metadata_bytes"))["value"] or 0
-    payload += sum(
-        len(canonical({"comment_id": str(client_id), "text": text}))
-        for client_id, text in comments.values_list("client_id", "text").iterator(chunk_size=100)
-    )
+    event_stats = events.aggregate(total=Count("pk"), value=Sum("size_bytes"))
+    receipt_stats = receipts.aggregate(total=Count("pk"), value=Sum("metadata_bytes"))
+    payload = event_stats["value"] or 0
+    metadata = receipt_stats["value"] or 0
+    comment_count = 0
+    for client_id, text in comments.values_list("client_id", "text").iterator(chunk_size=100):
+        comment_count += 1
+        payload += len(canonical({"comment_id": str(client_id), "text": text}))
     return {
-        "runs": runs.count() if isinstance(runs, QuerySet) else len(ids),
-        "events": events.count(),
-        "receipts": receipts.count(),
-        "comments": comments.count(),
+        "runs": runs.count() if is_queryset else len(ids),
+        "events": event_stats["total"],
+        "receipts": receipt_stats["total"],
+        "comments": comment_count,
         "bytes": payload + metadata,
         "sessions": PlaytestSession.objects.filter(run_id__in=ids).count(),
     }

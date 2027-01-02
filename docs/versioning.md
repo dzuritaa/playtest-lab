@@ -1,6 +1,6 @@
 # Versioning and Compatibility
 
-Machine-readable response contracts: [`v1/receipt.schema.json`](../contracts/playtests/v1/receipt.schema.json) describes the `201`/`200` receipt body, including UTC `Z` expiry; [`v1/errors.json`](../contracts/playtests/v1/errors.json) maps API error codes to allowed HTTP `statuses`, client `action` (`retry`, `split`, `stop`) and whether `Retry-After` is expected. The catalog includes Nginx storage errors (`502`/`503`/`504`) and starter adapter conflicts. External adapters that introduce new conflict codes must document their extensions; invalid/too-large adapter failures still map to `schema_invalid`/`payload_too_large`. Split oversized batches; quarantine a single oversized event rather than retrying it forever.
+For the machine-readable receipt schema (`v1/receipt.schema.json`) and API error catalog (`v1/errors.json`), see [Ingestion internals](ingestion.md).
 
 Playtest Lab separates four independent version axes so games can evolve without breaking transport or rewriting stored runs.
 
@@ -28,7 +28,7 @@ The built-in catalog can be extended with trusted operator-supplied registry pat
 
 ## Registry statuses and deprecation policy
 
-`adapters_builtin/registry.json` and external package registries publish adapter lifecycle statuses. The core `contracts/playtests/registry.json` contains `standard-1`, envelope metadata and the legacy default. Awakening and Lane Heroes are optional [reference packages](reference-adapters.md). Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; live upload validation rejects retired adapters. `validate_bytes(..., allow_retired=True)` is reserved for historical fixtures and explicit imports of unexpired historical runs; `validate.py --self-test` uses this path for every historical batch and stream, so retirement preserves contract evidence. Ordinary CLI file validation and ingestion keep the rejecting default. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly. The import command uses the model's explicit `save(importing=True)` path to reconstruct historical builds:
+External package registries and `contracts/playtests/registry.json` publish adapter lifecycle statuses. The core `contracts/playtests/registry.json` contains `standard-1` and envelope metadata. Optional reference packages (such as Awakening and Lane Heroes in the separate `playtest-lab-reference-adapters` repository) plug in via `PLAYTESTS_ADAPTER_REGISTRIES` (see [adding an adapter](adding-an-adapter.md)). Unknown status values fail registry loading. `descriptor()` remains available for historical reads and replay; live upload validation rejects retired adapters. `validate_bytes(..., allow_retired=True)` is reserved for historical fixtures; `validate.py --self-test` uses this path for every registered batch and stream, so retirement preserves contract evidence. Ordinary CLI file validation and ingestion keep the rejecting default. Builds have no adapter or ruleset defaults: operators select an active adapter explicitly:
 
 | Status | Meaning | New builds / rounds | Existing rounds & queued batches |
 |---|---|---|---|
@@ -38,36 +38,20 @@ The built-in catalog can be extended with trusted operator-supplied registry pat
 
 ### Current adapter catalog
 
-Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
+Matches [contracts/playtests/registry.json](../contracts/playtests/registry.json):
 
 | Adapter | Rulesets | Schema | Status |
 |---|---|---|---|
-| `awakening-1` | `alignment-1`, `alignment-2` | `contracts/playtests/v1/batch.schema.json` | `deprecated` (legacy default) |
-| `awakening-2` | `alignment-3` | `contracts/playtests/awakening-2/batch.schema.json` | `deprecated` |
-| `awakening-3` | `alignment-3`, `alignment-4` | `contracts/playtests/awakening-3/batch.schema.json` | `deprecated` |
-| `awakening-4` | `alignment-5` | `contracts/playtests/awakening-4/batch.schema.json` | `deprecated` |
-| `awakening-5` | `alignment-6` | `contracts/playtests/awakening-5/batch.schema.json` | `deprecated` |
-| `awakening-6` | `alignment-7` | `contracts/playtests/awakening-6/batch.schema.json` | `active` |
-| `awakening-7` | `alignment-8`, `alignment-9` | `contracts/playtests/awakening-7/batch.schema.json` | `active` |
-| `awakening-8` | `alignment-10`, `alignment-11`, `alignment-12`, `alignment-13` | `contracts/playtests/awakening-8/batch.schema.json` | `active` |
-| `awakening-9` | `alignment-14` | `contracts/playtests/awakening-9/batch.schema.json` | `active` |
-| `laneheroes-1` | `prototype-1` | `contracts/playtests/laneheroes-1/batch.schema.json` | `active` |
+| `standard-1` | `standard-1` | `contracts/playtests/standard-1/batch.schema.json` | `active` |
+
+Historical Awakening (`awakening-1`..`awakening-9`) and Lane Heroes (`laneheroes-1`) adapters live in the separate `playtest-lab-reference-adapters` repository and are loaded optionally via `PLAYTESTS_ADAPTER_REGISTRIES`.
 
 ## Legacy default for omitted `adapter`
 
-Early `awakening-1` clients omitted the top-level `"adapter"` key in their v1.0 batches. To preserve wire compatibility with those clients, `contracts/playtests/registry.json` sets:
+Core `contracts/playtests/registry.json` defines no `legacy_default`: batches omitting `"adapter"` are rejected with `422 unsupported_version`. External registries that support pre-`adapter` clients (such as `awakening-1`) may declare `"legacy_default": "<adapter-id>"` in their registry JSON so `playtest_lab/contract.py` resolves omitted `"adapter"` fields when that external registry is loaded.
 
-```json
-"legacy_default": "awakening-1"
-```
-
-When a JSON object omits `"adapter"`, `apps/playtests/contract.py` defaults it to `LEGACY_DEFAULT` (`"awakening-1"`), which is marked `deprecated`.
-
-- Passing an explicit invalid or non-string `"adapter"` (such as `""`, `null`, `{}` , `[]`, or `"unknown-1"`) is always rejected with `422 unsupported_version`.
+- Passing an explicit invalid or non-string `"adapter"` (such as `""`, `null`, `{}`, `[]`, or `"unknown-1"`) is always rejected with `422 unsupported_version`.
 - All new clients and adapters **must** send `"adapter"` explicitly on every batch.
-- The legacy fallback will only be removed in a future envelope major version (`2.0`) or after `awakening-1` is retired.
-
-For migrating live *The Awakening of Cthulhu* builds from `gtc-web` to standalone Playtest Lab, see [docs/upgrading-from-gtc-web.md](upgrading-from-gtc-web.md).
 
 ## Contract ceilings and operator policy
 
@@ -131,7 +115,7 @@ schema or depend on reversing migrations to recover newly collected data.
 Server `0.10.0b3` uses the beta 2 migration graph and stored run summaries. No migration or summary rebuild is required for this upgrade. The standard report adds coverage counts and a separate aggregate download. The existing detailed export remains available.
 
 1. Back up the database and settings. Record the current image, active registries and output of `python manage.py playtest_adapters --check`.
-2. Check out `v0.10.0-beta.3` and install the server with `uv sync --frozen` or build the matching image. Include [all required adapters](reference-adapters.md). Run the adapter check against a restored copy and confirm `python manage.py migrate --check` succeeds.
+2. Check out `v0.10.0-beta.3` and install the server with `uv sync --frozen` or build the matching image. Include any external adapters required by stored builds via `PLAYTESTS_ADAPTER_REGISTRIES` (see [adding an adapter](adding-an-adapter.md)). Run `python manage.py playtest_adapters --check` against a restored copy and confirm `python manage.py migrate --check` succeeds.
 3. Update web and maintenance workers together. Check `/readyz/` and `python manage.py playtest_status --check`. Verify an existing round's label, coverage and review permissions. Use a synthetic round to test uploads.
 4. Update [Unity to 0.1.3](../packages/unity/README.md). Keep the same final configuration for an existing round. Players can export retained events and view their deletion ID after restart with sharing off.
 
@@ -143,7 +127,7 @@ Apply migration `playtests.0012` (adds the project `maintainer` role). Before re
 
 ### Upgrading from a reference-enabled installation
 
-The default distribution now contains standard telemetry only. Install the optional reference packages required by existing builds before replacing a server. Follow [reference packages and the read-only upgrade preflight](reference-adapters.md); missing stored adapters stop startup with `playtests.E012`. Migration `0010` adds hash-only, revocable project API credentials.
+The default distribution contains standard telemetry (`standard-1`) only. Install any optional external adapter packages required by existing builds via `PLAYTESTS_ADAPTER_REGISTRIES` before replacing a server (see [adding an adapter](adding-an-adapter.md)); missing stored adapters stop startup with `playtests.E012`. Migration `0010` adds hash-only, revocable project API credentials.
 
 ### Upgrading from v0.9.0-beta
 

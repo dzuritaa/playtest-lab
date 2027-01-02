@@ -137,12 +137,12 @@ Try `export-unbound.json` or `export-undeclared-event.json` in the same folder. 
 
 | Component | Path | What it does |
 |---|---|---|
-| **Shared Envelope & Adapter Contracts** | `contracts/playtests/`, `adapters_builtin/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`contracts/playtests/registry.json`), limits (`limits.json`), standard fixtures and an executable rejection corpus; optional reference packages preserve historical contracts, and a zero-Django offline validator (`validate.py`). |
+| **Shared Envelope & Adapter Contracts** | `contracts/playtests/` | Shared v1 envelope (`envelope.schema.json`), declarative built-in adapter catalog (`contracts/playtests/registry.json`), limits (`limits.json`), standard fixtures and an executable rejection corpus, and a zero-Django offline validator (`validate.py`). |
 | **Durable Ingestion API** | `apps/playtests/receiver.py`, `ingestion.py` | `POST /api/playtests/v1/batches/` with idempotent receipts (`201`/`200`), terminal erased-tester rejection (`410 tester_erased`), event deduplication, conflict rejection (`409`), comment redaction, quotas, per-run locks, incremental validation/summaries, and clock/sequence invariants. |
 | **Standard Telemetry, Unity 6 & Godot 4 SDKs & CLI** | `playtest_lab/`, `packages/unity/`, `packages/godot/`, `apps/playtests/setup_views.py` | Configurable `standard-1` adapter with immutable per-build definitions, operator setup & public config downloads, Unity 6 desktop and WebGL SDK, [Godot 4 desktop SDK](packages/godot/README.md) (`0.2.0` in this checkout) with editor pairing, no-code scene components, checkpoints, custom events, consent controls and exports, and portable `playtest` CLI (`init`, `validate`, `doctor`). |
-| **Pluggable Adapter Core** | `apps/playtests/adapter_api.py`, `apps/playtests/adapters/`, `adapters_builtin/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. The core ships `standard-1` (`playtest_lab/`); optional reference packages provide *The Awakening of Cthulhu* (`awakening-1`..`8`) and *Lane Heroes* (`laneheroes-1`) in `adapters_builtin`. |
+| **Pluggable Adapter Core** | `playtest_lab/adapter_api.py`, `playtest_lab/registry.py`, `apps/playtests/adapters/` | Versioned adapter API and registry-driven adapters owning schema, rulesets, summaries, filters, and review templates with zero model `choices` or core edits needed for new games. The core ships `standard-1` (`playtest_lab/`); external adapter packages plug in via `PLAYTESTS_ADAPTER_REGISTRIES`. |
 | **Private Review UI (EN / ES)** | `apps/playtests/review.py`, `templates/playtests/`, `locale/es/` | Project-scoped reader/reviewer/maintainer/operator access (Django + vendored HTMX, works without JS), SQL-paginated rounds and runs, bounded cohort aggregation, streamed JSON exports, design decision logs, and English + Spanish UI localization. |
-| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, ID-preserving `import_playtest_config`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx edge proxy. |
+| **Operations, Retention & Deploy** | `apps/playtests/management/commands/`, `deploy/`, `docker-compose.yml` | `playtest_maintenance`, `purge_playtests`, audited `purge_playtest_telemetry`, hash-only `playtest_erasures`, `playtest_status --check`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, `/healthz/`, `/readyz/`, hardened multi-stage `Dockerfile`, Compose `migrate` + `maintenance` services, and reference Nginx/Caddy edge proxies. |
 
 ## Architecture Overview
 
@@ -155,7 +155,7 @@ Reverse Proxy (deploy/nginx.conf: TLS, per-IP rate limit, 64 KB body cap)
        │
        ▼
 Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
-  ├─ Shared v1 Envelope + Adapter Registry (adapters_builtin/registry.json + external registries)
+  ├─ Shared v1 Envelope + Adapter Registry (contracts/playtests/registry.json + external registries)
   ├─ Transactional Ingestion (idempotent receipts, comment redaction, 409 conflicts)
   ├─ Private Project-Scoped Review UI & Decision Log (reader / reviewer / maintainer / operator, EN/ES)
   └─ Scheduled Retention Purge (6-month expiry + /readyz/ heartbeat check)
@@ -165,7 +165,6 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 
 - [Product vision](PRODUCT_VISION.md) — who Playtest Lab serves, the problems it addresses and how to evaluate new features.
 - [CLI and Agent Workflow](docs/agent-workflow.md) — self-defined observations, manifests, scoped credentials, dry-run/apply and reports.
-- [Optional Reference Adapters](docs/reference-adapters.md) — core-only distribution, packages, upgrade preflight and rollback.
 
 - [Standard Telemetry, CLI & Pilot Guide](docs/standard-telemetry.md) — configuring `standard-1` builds and rounds in the panel, report semantics, developer CLI, and pilot acceptance.
 - [Unity 6 Package](packages/unity/README.md) — installing the Unity desktop SDK, consent/queue/export behavior, tutorial sample, and PlayMode tests.
@@ -176,7 +175,6 @@ Playtest Lab Server (Django 5.2 + PostgreSQL + Vendored HTMX)
 - [Operations](docs/operations.md) — environment variables, Docker and non-Docker deployment, scheduled purge, readiness, and troubleshooting.
 - [Adding an Adapter](docs/adding-an-adapter.md) — step-by-step guide and PR checklist for registering a new game.
 - [Versioning & Compatibility](docs/versioning.md) — envelope vs. adapter versions, deprecation statuses, and legacy defaults.
-- [Upgrading from `gtc-web`](docs/upgrading-from-gtc-web.md) — ID-preserving migration and live build cutover.
 - [Deployment & Backups](deploy/README.md) — Nginx edge proxy, cron purge, `pg_dump`, and quarantine restore.
 - [Governance](GOVERNANCE.md) — current maintainer, proposals and objections, contract decisions, and continuity limits.
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Code of Conduct](CODE_OF_CONDUCT.md)

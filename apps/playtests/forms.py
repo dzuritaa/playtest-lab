@@ -2,14 +2,14 @@ from django import forms
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from .adapters import LEGACY_DEFAULT, descriptor
+from .adapters import descriptor
 from .models import PlaytestBuild, PlaytestDecision, PlaytestRound, PlaytestRun
 
 
 class RoundFilterForm(forms.Form):
     tester = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, *args, adapter=LEGACY_DEFAULT, **kwargs):
+    def __init__(self, *args, adapter="standard-1", **kwargs):
         super().__init__(*args, **kwargs)
         for field in descriptor(adapter).filter_fields:
             self.fields[field.name] = forms.ChoiceField(

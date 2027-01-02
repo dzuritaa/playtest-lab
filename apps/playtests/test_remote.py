@@ -195,7 +195,7 @@ class RemoteTests(RemoteFixture, TestCase):
         self.assertEqual(resumed.status_code, 403)
         self.assertEqual(resumed.json()["error"]["code"], "operator_required")
         # Non-standard rounds cannot be controlled through the standard-1 CLI endpoint.
-        PlaytestBuild.objects.filter(pk=opened.build_id).update(adapter="awakening-6", telemetry_definition={})
+        PlaytestBuild.objects.filter(pk=opened.build_id).update(adapter="starter-1", telemetry_definition={})
         for url in (open_url, pause_url):
             response = self.client.post(url, **self.headers)
             self.assertEqual(response.status_code, 404)
@@ -239,13 +239,34 @@ class RemoteTests(RemoteFixture, TestCase):
 
     def test_reference_upgrade_preflight_blocks_missing_historical_builds(self):
         self.apply()
-        PlaytestBuild.objects.update(adapter="awakening-6", telemetry_definition={})
+        PlaytestBuild.objects.update(adapter="external-1", telemetry_definition={})
         problems = check_stored_adapters(None, databases=["default"])
         self.assertEqual(problems[0].id, "playtests.E012")
         with self.assertRaises(CommandError):
             call_command("playtest_adapters", "--check", stdout=io.StringIO())
-        with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=["adapters_builtin"]):
-            self.assertEqual(check_stored_adapters(None, databases=["default"]), [])
+        with tempfile.TemporaryDirectory() as folder:
+            registry = Path(folder) / "external.registry.json"
+            starter = Path(__file__).resolve().parents[2] / "contracts/playtests/starter"
+            registry.write_text(
+                json.dumps(
+                    {
+                        "envelope_version": "1.0",
+                        "adapters": {
+                            "external-1": {
+                                "label": "External 1",
+                                "api_version": 1,
+                                "module": "apps.playtests.adapters.starter",
+                                "schema": str(starter / "batch.schema.json"),
+                                "fixtures": str(starter / "manifest.json"),
+                                "rulesets": ["starter-1"],
+                                "status": "active",
+                            }
+                        },
+                    }
+                )
+            )
+            with override_settings(PLAYTESTS_ADAPTER_REGISTRIES=[str(registry)]):
+                self.assertEqual(check_stored_adapters(None, databases=["default"]), [])
 
     def test_stored_adapter_preflight_lets_startup_continue_without_database(self):
         with patch.object(connection.introspection, "table_names", side_effect=OperationalError("unreachable")):

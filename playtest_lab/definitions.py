@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 import json
+import math
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -87,31 +88,84 @@ def validate_definition(value):
     return value
 
 
+class _EventValidator:
+    """Fast pure-Python equivalent of closed({name: const, properties: closed(...)}) JSON Schema."""
+
+    __slots__ = ("name", "fields", "field_count")
+
+    def __init__(self, name, fields):
+        self.name = name
+        self.fields = tuple(fields)
+        self.field_count = len(self.fields)
+
+    def is_valid(self, data):
+        if not isinstance(data, dict) or len(data) != 2:
+            return False
+        if data.get("name") != self.name:
+            return False
+        props = data.get("properties")
+        if not isinstance(props, dict) or len(props) != self.field_count:
+            return False
+        for field_name, kind, arg1, arg2 in self.fields:
+            if field_name not in props:
+                return False
+            val = props[field_name]
+            if kind == "boolean":
+                if type(val) is not bool:
+                    return False
+            elif kind == "enum":
+                if not isinstance(val, str) or val not in arg1:
+                    return False
+            elif kind == "integer":
+                if type(val) is int:
+                    if not (arg1 <= val <= arg2):
+                        return False
+                elif type(val) is float:
+                    if not (math.isfinite(val) and val.is_integer() and arg1 <= val <= arg2):
+                        return False
+                else:
+                    return False
+            else:  # "number"
+                if type(val) is int:
+                    if not (arg1 <= val <= arg2):
+                        return False
+                elif type(val) is float:
+                    if not (math.isfinite(val) and arg1 <= val <= arg2):
+                        return False
+                else:
+                    return False
+        return True
+
+
 @lru_cache(maxsize=128)
-def property_validators(encoded):
+def _compiled_definition(encoded):
     definition = validate_definition(json.loads(encoded))
+    checkpoints = frozenset(definition["checkpoints"])
     validators = {}
     for event in definition["events"]:
-        properties = {}
+        fields: list[tuple[str, str, Any, Any]] = []
         for field in event["fields"]:
             kind = field["type"]
-            properties[field["name"]] = (
-                {"enum": field["choices"], "type": "string"}
-                if kind == "enum"
-                else {"type": "boolean"}
-                if kind == "boolean"
-                else {"type": kind, "minimum": field["min"], "maximum": field["max"]}
-            )
+            if kind == "enum":
+                fields.append((field["name"], kind, frozenset(field["choices"]), None))
+            elif kind == "boolean":
+                fields.append((field["name"], kind, None, None))
+            else:
+                fields.append((field["name"], kind, field["min"], field["max"]))
         name = event["name"]
-        validators[name] = Draft202012Validator(closed({"name": {"const": name}, "properties": closed(properties)}))
-    return validators
+        validators[name] = _EventValidator(name, fields)
+    return checkpoints, validators
+
+
+def property_validators(encoded):
+    return _compiled_definition(encoded)[1]
 
 
 def validate_events(definition, events):
     # The cache validates the complete definition on a miss, including unique event names.
-    validators = property_validators(json.dumps(definition, sort_keys=True, allow_nan=False))
+    checkpoints, validators = _compiled_definition(json.dumps(definition, sort_keys=True, allow_nan=False))
     for event in events:
-        if event["type"] == "checkpoint" and event["data"]["name"] not in definition["checkpoints"]:
+        if event["type"] == "checkpoint" and event["data"]["name"] not in checkpoints:
             raise ValueError("checkpoint_not_declared")
         if event["type"] == "custom_event":
             data = event["data"]

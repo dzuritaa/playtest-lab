@@ -1,6 +1,5 @@
 {
   "envelope_version": "1.0",
-  "legacy_default": "awakening-1",
   "adapters": {
     "standard-1": {
       "label": "Standard telemetry",

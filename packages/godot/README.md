@@ -39,7 +39,7 @@ After opting in, choose **Show route**, hide it, reach the first checkpoint and 
 From the repository root with Godot 4 on `PATH` and the Django environment installed, run:
 
 ```sh
-PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin .venv/bin/python manage.py test packages.godot.test_client packages.godot.test_editor packages.godot.test_components
+.venv/bin/python manage.py test packages.godot.test_client packages.godot.test_editor packages.godot.test_components
 ```
 
 The editor test extracts the built SDK ZIP into a temporary project and checks local JSON import, cancellation, temporary editor pairing, autoload toggles, scene component insertion (including undo/redo and checkpoint-before-finish ordering) and a synthetic probe, while verifying that human rounds block probes.

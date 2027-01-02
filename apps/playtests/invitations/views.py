@@ -4,6 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import BooleanField, Case, Value, When
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -47,17 +48,13 @@ def _available(round_):
     )
 
 
-@private
-@require_http_methods(["GET", "POST"])
-@transaction.atomic
-def manage(request, project_id, round_id):
-    lab = project_for(request.user, project_id)
-    if not can_configure(request.user, lab):
-        return denied()
-    rounds = lab_rounds(lab).filter(build__adapter="standard-1", is_test=False)
-    posting = request.method == "POST"
+def _has_cover():
+    return Case(When(cover=b"", then=Value(False)), default=Value(True), output_field=BooleanField())
+
+
+def _manage_body(request, lab, rounds, project_id, round_id, posting):
     round_ = get_object_or_404(rounds.select_for_update(of=("self",)) if posting else rounds, pk=round_id)
-    invitation = PlaytestInvitation.objects.filter(round=round_).first()
+    invitation = PlaytestInvitation.objects.filter(round=round_).defer("cover").annotate(has_cover=_has_cover()).first()
     active = bool(invitation and invitation.link_key)
     if posting and request.POST.get("action") == "revoke":
         if active:
@@ -102,7 +99,25 @@ def manage(request, project_id, round_id):
     )
 
 
-def _invited(view, *, lock=False):
+@private
+@require_http_methods(["GET", "POST"])
+def manage(request, project_id, round_id):
+    lab = project_for(request.user, project_id)
+    if not can_configure(request.user, lab):
+        return denied()
+    rounds = (
+        lab_rounds(lab)
+        .filter(build__adapter="standard-1", is_test=False)
+        .defer("label_canonical", "build__telemetry_definition")
+    )
+    posting = request.method == "POST"
+    if posting:
+        with transaction.atomic():
+            return _manage_body(request, lab, rounds, project_id, round_id, True)
+    return _manage_body(request, lab, rounds, project_id, round_id, False)
+
+
+def _invited(view, *, with_cover=False):
     @wraps(view)
     def wrapped(request, token):
         key = PlaytestInvitation.key_for(token)
@@ -110,17 +125,30 @@ def _invited(view, *, lock=False):
             if not key:
                 raise Http404
             invitations = PlaytestInvitation.objects.select_related("round__build__project")
-            if request.method == "POST" or lock:
+            if with_cover:
+                invitations = invitations.defer("round__label_canonical", "round__build__telemetry_definition")
+            else:
+                invitations = invitations.defer(
+                    "cover", "round__label_canonical", "round__build__telemetry_definition"
+                ).annotate(has_cover=_has_cover())
+
+            def resolve_and_call():
+                invitation = get_object_or_404(invitations, link_key=key)
+                if not _available(invitation.round) or (
+                    invitation.hosted and not distribution.has_download(invitation.round)
+                ):
+                    raise Http404
+                return view(request, invitation)
+
+            if request.method == "POST":
                 # Use the same round lock as publication, revocation, early close and ZIP changes.
-                get_object_or_404(
-                    PlaytestRound.objects.select_for_update(of=("self",)).only("pk"), invitation__link_key=key
-                )
-            invitation = get_object_or_404(invitations, link_key=key)
-            if not _available(invitation.round) or (
-                invitation.hosted and not distribution.has_download(invitation.round)
-            ):
-                raise Http404
-            response = view(request, invitation)
+                with transaction.atomic():
+                    get_object_or_404(
+                        PlaytestRound.objects.select_for_update(of=("self",)).only("pk"), invitation__link_key=key
+                    )
+                    response = resolve_and_call()
+            else:
+                response = resolve_and_call()
         except Http404:
             response = render(request, "playtests/invitations/unavailable.html", status=404)
         response["Cache-Control"] = "private, no-store"
@@ -131,7 +159,6 @@ def _invited(view, *, lock=False):
     return wrapped
 
 
-@transaction.atomic
 @_invited
 @require_http_methods(["GET", "HEAD", "POST"])
 def play(request, invitation):
@@ -181,7 +208,7 @@ def play(request, invitation):
 
 
 @require_safe
-@_invited
+@partial(_invited, with_cover=True)
 def cover(request, invitation):
     if not invitation.cover:
         raise Http404
@@ -192,8 +219,7 @@ def cover(request, invitation):
 
 
 @require_safe
-@transaction.atomic
-@partial(_invited, lock=True)
+@_invited
 def download(request, invitation):
     if not invitation.hosted:
         raise Http404

@@ -157,7 +157,7 @@ export PUBLIC_BASE_URL=http://127.0.0.1:18765
 export WALKTHROUGH_DIR="$(mktemp -d)"
 export DATABASE_URL="sqlite:///$WALKTHROUGH_DIR/db.sqlite3"
 uv run python manage.py migrate --noinput
-uv run python manage.py shell < docs/walkthrough/seed.py
+uv run python manage.py shell < demo/seed.py
 uv run python manage.py runserver 127.0.0.1:18765 --noreload \
   > "$WALKTHROUGH_DIR/server.log" 2>&1 &
 WALKTHROUGH_SERVER_PID=$!

@@ -25,8 +25,8 @@ from .test_ingestion_incremental import STREAMS, IncrementalTestCase, load_strea
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
 class RebuildLifecycleTests(IncrementalTestCase):
     def setUp(self):
-        self.envelope, self.items = load_stream(STREAMS["awakening-1-resumed"][1])
-        self.round_ = self.collection("awakening-1", "alignment-1")
+        self.envelope, self.items = load_stream(STREAMS["standard-1-resumed"][1])
+        self.round_ = self.collection("standard-1", "standard-1")
 
     def stale_run(self, *, broken=False):
         """A stored run whose summary is pending; ``broken`` stores a stream replay rejects."""
@@ -34,12 +34,15 @@ class RebuildLifecycleTests(IncrementalTestCase):
         receipt = receive_batch(self.batch(envelope, self.round_, self.items[:5])).receipt
         run = receipt.run
         if broken:
-            # Schema-valid events whose order breaks a cross-event invariant (game month goes back).
+            # Schema-valid events whose clock reverses across consecutive events.
             event = run.events.get(sequence=3)
-            event.payload = {**event.payload, "game_month": 99}
+            event.payload = {
+                **event.payload,
+                "clock": {"elapsed_ms": 0, "simulation_ms": 0, "planning_ms": 0, "background_ms": 0, "excluded_ms": 0},
+            }
             event.save(update_fields=["payload"])
             with self.assertRaises(ContractViolation) as raised:
-                replay_lib.replay("awakening-1", replay_lib.stored_items(run, 100), run.coverage)
+                replay_lib.replay("standard-1", replay_lib.stored_items(run, 100), run.coverage)
             self.violation = raised.exception.code
         PlaytestRun.objects.filter(pk=run.pk).update(summary={}, summary_version="")
         return run
@@ -85,7 +88,7 @@ class RebuildLifecycleTests(IncrementalTestCase):
         self.assertIsNotNone(run.rebuild_failed_at)
         # Corrective change (here: repaired data); scheduled passes still skip the run.
         event = run.events.get(sequence=3)
-        event.payload = {**event.payload, "game_month": 0}
+        event.payload = {**event.payload, "clock": self.items[2][1]["clock"]}
         event.save(update_fields=["payload"])
         self.assertEqual(rebuild(apply=True)["selected"], 0)
         self.assertEqual(rebuild(retry_failed=True)["selected"], 1)
@@ -215,7 +218,7 @@ class RebuildLifecycleTests(IncrementalTestCase):
 
         # Repair the broken event and persist via replay_lib.store_replay directly.
         event = run.events.get(sequence=3)
-        event.payload = {**event.payload, "game_month": 0}
+        event.payload = {**event.payload, "clock": self.items[2][1]["clock"]}
         event.save(update_fields=["payload"])
         items = replay_lib.by_sequence(replay_lib.stored_items(run, 100))
         adapter = descriptor(run.round.build.adapter)

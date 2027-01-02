@@ -47,7 +47,7 @@ class SummaryConcurrencyTests(TransactionTestCase):
         run = PlaytestRun.objects.select_related("round__build").get()
         expected = summarize_for(run.round.build.adapter, run.events.values_list("session_id", "payload"), run.coverage)
         self.assertEqual(run.summary, expected)
-        self.assertEqual(run.summary["last_sequence"], event["sequence"])
+        self.assertEqual(run.summary["events"], len(self.body["events"]) + 1)
 
     def test_ingestion_proceeds_while_rebuild_replays_and_rebuild_then_skips_the_changed_run(self):
         from threading import Event

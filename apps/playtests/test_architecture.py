@@ -26,11 +26,11 @@ from django.urls import reverse
 from django.utils import timezone
 from jsonschema import Draft202012Validator
 
-from .adapters import ADAPTERS, Adapter, descriptor
+from .adapters import ADAPTERS, Adapter, configure_registries, descriptor
 from .contract import ENVELOPE, ROOT, compact, validate_bytes, validator_for
 from .errors import ContractViolation
 from .models import PlaytestBuild, PlaytestComment, PlaytestRateWindow, PlaytestRun, PlaytestTester
-from .tests import LabFixture
+from .tests import LabFixture, standard_batch
 
 
 class AdapterResourceTests(SimpleTestCase):
@@ -55,14 +55,14 @@ class AdapterResourceTests(SimpleTestCase):
                     adapter.run_heading_template,
                 ):
                     get_template(template)
-        self.assertEqual(catalog["legacy_default"], "awakening-1")
+        self.assertEqual(catalog.get("legacy_default", ""), "")
 
-    def test_reference_adapters_import_server_helpers_only_through_the_public_api(self):
-        root = ROOT.parents[1] / "adapters_builtin"
-        for path in [*root.glob("*.py"), ROOT.parents[1] / "apps/playtests/adapters/starter.py"]:
-            for node in ast.walk(ast.parse(path.read_text())):
-                if isinstance(node, ast.ImportFrom) and node.module and "playtests" in node.module:
-                    self.assertEqual(node.module, "apps.playtests.adapter_api", str(path))
+    def test_starter_adapter_uses_public_api_and_core_holds_no_reference_games(self):
+        starter = ROOT.parents[1] / "apps/playtests/adapters/starter.py"
+        for node in ast.walk(ast.parse(starter.read_text())):
+            if isinstance(node, ast.ImportFrom) and node.module and "playtests" in node.module:
+                self.assertEqual(node.module, "apps.playtests.adapter_api", str(starter))
+        self.assertFalse((ROOT.parents[1] / "adapters_builtin").exists())
         self.assertFalse(list((ROOT.parents[1] / "apps/playtests/adapters").glob("awakening*.py")))
         self.assertFalse((ROOT.parents[1] / "templates/playtests/adapters/awakening").exists())
 
@@ -90,16 +90,13 @@ class AdmissionPrivacyTests(LabFixture):
         self.round.collection_paused = False
         self.round.save()
         self.round.open()
-        self.body = json.loads((ROOT / "v1/fixtures/new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        self.body = standard_batch(self.round)
 
     def post(self, body):
         return self.client.post("/api/playtests/v1/batches/", compact(body), content_type="application/json")
 
     def test_malformed_discriminators_are_stable_4xx_before_rate_admission(self):
-        values: tuple[object, ...] = ({}, [], None, 3, True, "awakening-1\n", "")
+        values: tuple[object, ...] = ({}, [], None, 3, True, "standard-1\n", "")
         for value in values:
             with self.subTest(adapter=value):
                 body = {**self.body, "adapter": value}
@@ -131,9 +128,59 @@ class AdmissionPrivacyTests(LabFixture):
         self.assertEqual(self.post(self.body).status_code, 201)
         self.assertEqual(PlaytestRateWindow.objects.get(pk="global").count, 1)
 
-    def test_missing_adapter_uses_published_legacy_default(self):
-        self.body.pop("adapter")
-        self.assertEqual(self.post(self.body).status_code, 201)
+    def test_missing_adapter_is_rejected_by_default_and_honors_external_legacy_default(self):
+        missing = deepcopy(self.body)
+        missing.pop("adapter")
+        response = self.post(missing)
+        self.assertEqual((response.status_code, response.json()), (422, {"error": "unsupported_version"}))
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            registry_path = root / "legacy.registry.json"
+            registry_path.write_text(
+                json.dumps(
+                    {
+                        "envelope_version": "1.0",
+                        "legacy_default": "starter-1",
+                        "adapters": {
+                            "starter-1": {
+                                "label": "Starter 1",
+                                "api_version": 1,
+                                "module": "apps.playtests.adapters.starter",
+                                "schema": str(ROOT / "starter/batch.schema.json"),
+                                "fixtures": str(ROOT / "starter/manifest.json"),
+                                "rulesets": ["starter-1"],
+                                "status": "active",
+                            }
+                        },
+                    }
+                )
+            )
+            self.addCleanup(lambda: configure_registries([]))
+            configure_registries([str(registry_path)])
+            legacy_build = PlaytestBuild.objects.create(
+                project=self.lab,
+                label="Legacy",
+                source_revision="legacy",
+                adapter="starter-1",
+                ruleset="starter-1",
+            )
+            legacy_round = self.round.__class__.objects.create(
+                build=legacy_build,
+                label="Legacy",
+                question="Legacy default?",
+                collection_paused=False,
+                closes_at=timezone.now() + timedelta(days=1),
+            )
+            legacy_round.open()
+            body = json.loads((ROOT / "starter/batch.json").read_text())
+            body.pop("adapter")
+            body.update(
+                collection_id=str(legacy_round.collection_id),
+                round_id=str(legacy_round.pk),
+                build_id=str(legacy_build.pk),
+            )
+            self.assertEqual(self.post(body).status_code, 201)
 
     def test_comment_redaction_is_durable_and_idempotent(self):
         comment_id = str(uuid.uuid4())
@@ -185,6 +232,7 @@ class AdmissionPrivacyTests(LabFixture):
         self.round = self.build.rounds.create(
             label="No comments",
             question="Synthetic privacy check",
+            is_test=True,
             comments_enabled=False,
             closes_at=timezone.now() + timedelta(days=1),
             collection_paused=False,
@@ -384,7 +432,7 @@ class ReviewScalingTests(LabFixture):
         from .reporting import summarize_for
 
         self.tester = PlaytestTester.objects.create(round=self.round, client_id=uuid.uuid4())
-        summary = summarize_for("awakening-1", (), "partial")
+        summary = summarize_for("standard-1", (), "partial")
         PlaytestRun.objects.bulk_create(
             [
                 PlaytestRun(
@@ -395,7 +443,7 @@ class ReviewScalingTests(LabFixture):
                     coverage="partial",
                     expires_at=timezone.now() + timedelta(days=1),
                     summary=summary,
-                    summary_version=descriptor("awakening-1").summary_version,
+                    summary_version=descriptor("standard-1").summary_version,
                 )
                 for _ in range(1005)
             ]

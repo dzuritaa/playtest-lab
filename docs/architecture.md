@@ -50,10 +50,13 @@ The Unity and Godot editor plugins use a short-lived, project-scoped bearer toke
 | `apps/playtests/importer.py` | Reusable ID-preserving configuration and run import logic (validating imported events against the closed contract), invoked by `import_playtest_config`. |
 | `apps/playtests/queries.py` | Shared project and round scoping queries used by both HTML review views and JSON configuration endpoints. |
 | `apps/playtests/comments.py` | Regex redaction (`redact()`) stripping emails, phone numbers, URLs, and UUIDs from optional free-text comments before storage. |
+| `apps/playtests/erasure_keys.py` | Round-scoped SHA-256 erasure digest helper (`tester_erasure_hash()`) shared by tester creation, admission, and maintenance. |
+| `apps/playtests/forms.py` | Review filter form (`RoundFilterForm`), admin build form (`BuildForm`), and decision form (`DecisionForm`). |
 | `apps/playtests/models.py` | Configuration models (`PlaytestProject`, `PlaytestMembership`, `PlaytestBuild`, `PlaytestRound`), telemetry models (`PlaytestTester`, `PlaytestRun`, `PlaytestRunState`, `PlaytestSession`, `PlaytestEvent`, `PlaytestComment`, `PlaytestReceipt`), budgets/rates, `PlaytestDecision`, `PlaytestTrafficHour`, `PlaytestOperatorPurge`, and `PlaytestErasure`. |
-| `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), and `can_review`. |
+| `apps/playtests/permissions.py` | `is_active_user`, `is_operator` (`is_staff` + `playtests.manage_playtests`), `can_review`, and `can_configure`. |
 | `apps/playtests/privacy.py` | Uniform `@private` decorator for HTML and JSON review/config views. |
 | `apps/playtests/review.py` | Private HTML review UI, HTMX fragments, SQL-paginated listings, bounded cohort aggregation (`cohort_limit` in server policy, 1000 runs), streamed JSON exports, decision logging, and operator `/playtests/operations/`. |
+| `apps/playtests/setup_forms.py`, `setup_views.py` | Native game, build, and round setup forms/views, client configuration downloads, and public data-label pages for `standard-1` telemetry. |
 | `apps/playtests/views.py` | Private configuration JSON endpoints (`/playtests/projects/...`). |
 | `apps/playtests/reporting.py` | Pure adapter-dispatch facade (`summarize_for`, `cohort_for`) with no game vocabulary. |
 | `apps/playtests/summaries.py` | Stored summary reading (`observed_summary`) and bounded `rebuild()` for stale summaries. |
@@ -63,8 +66,8 @@ The Unity and Godot editor plugins use a short-lived, project-scoped bearer toke
 | `apps/playtests/policy.py` | Runtime enforcement and E010 for tighten-only wire ceilings, adjustable server policy and operator project rate/budget overrides; global rate stays above each project rate and reservations stay within project rates. |
 | `apps/playtests/health.py` | `/healthz/` (liveness) and `/readyz/` (database + retention heartbeat readiness). |
 | `apps/playtests/log_filters.py` | `PlaytestPrivacyFilter` stripping private `/playtests/`, `/api/playtests/`, and `/admin/playtests/` paths, query strings, referrers, and exception details from HTTP logs. |
-| `apps/playtests/management/commands/` | `purge_playtests`, `purge_playtest_telemetry`, `playtest_erasures`, `playtest_status`, `reconcile_playtest_budget`, `rebuild_playtest_summaries`, and `import_playtest_config`. |
-| `contracts/playtests/` | Shared v1 envelope schema, `limits.json`, `registry.json`, per-adapter schemas/fixtures, offline `validate.py`, and historical `evidence/`. |
+| `apps/playtests/management/commands/` | `import_playtest_config`, `playtest_access`, `playtest_adapters`, `playtest_cohort`, `playtest_erasures`, `playtest_maintenance`, `playtest_status`, `purge_playtests`, `purge_playtest_telemetry`, `rebuild_playtest_summaries`, and `reconcile_playtest_budget`. |
+| `contracts/playtests/` | Shared v1 envelope schema, `limits.json`, `registry.json`, `label-1/`, per-adapter schemas/fixtures, offline `validate.py`, and `verify_export.py`. |
 | `deploy/` | Reference Nginx reverse proxy (`deploy/nginx.conf`) and backup/restore runbook (`deploy/README.md`). |
 | `templates/` & `static/` | Django templates (English source with `i18n` tags), CSS, and vendored HTMX 2.0.4 (`static/js/htmx.min.js`). |
 | `locale/` & `scripts/i18n.py` | Spanish (`es`) `.po`/`.mo` catalog and pure-Python compilation/sync checker. |
@@ -199,6 +202,6 @@ For the full threat model—including why `collection_id` is a public write key 
 - **Fail-closed production defaults:** `DJANGO_DEBUG` defaults to `False`. Startup raises `ImproperlyConfigured` if `DJANGO_SECRET_KEY` is missing, short, low-entropy, or contains development placeholders. When `DEBUG=False`, HTTPS redirect, HSTS, secure cookies, and proxy SSL header default to enabled. `PLAYTESTS_COLLECTION_ENABLED` defaults to `False`, every new round starts paused (`collection_paused=True`), and unconfigured password-reset routes are omitted from `config/urls.py`.
 - **Edge protection:** The database rate windows protect quota accounting and act as a last-resort circuit breaker, not front-door DDoS protection. Production deployments must place a reverse proxy (such as `deploy/nginx.conf`) in front of Gunicorn for TLS termination, per-IP rate limiting, request timeouts, and a 64 KB body cap.
 
-WSGI startup checks stored build adapter IDs against the configured registry (`E012`). New installations load only the core registry; see [optional packages and upgrade preflight](reference-adapters.md).
+WSGI startup checks stored build adapter IDs against the configured registry (`E012`). New installations load only the core registry; external adapter packages plug in via `PLAYTESTS_ADAPTER_REGISTRIES` (see [adding an adapter](adding-an-adapter.md)).
 
 Adapter registries optionally declare `django_app`; settings install that app and its locale directory automatically for built-in and external assets. E011 rejects summary-version collisions across different modules. Pending/stale/failed summaries contain no observations: aggregate denominators use current summaries only, tables/exports mark absence, and summary filters disclose exclusions. Wire ceilings are separate from server policy defaults and operator project rate/budget overrides; see [ingestion](ingestion.md).

@@ -5,7 +5,7 @@ import logging
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
-from django.db.models import F, Max, Min, Sum
+from django.db.models import Count, F, Max, Min, Q, Sum
 from django.db.models.functions import Greatest
 from django.utils import timezone
 
@@ -109,11 +109,26 @@ def postgres_relation_tables():
     ]
 
 
+def health_check(now=None):
+    now = now or timezone.now()
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    problems = retention_problems(now)
+    return {
+        "checked_at": now.isoformat(),
+        "status": "degraded" if problems else "ok",
+        "problems": problems,
+    }
+
+
 def snapshot(now=None):
     now = now or timezone.now()
-    expired = PlaytestRun.objects.filter(expires_at__lte=now)
-    expired_runs = expired.count()
-    oldest_expiry = expired.aggregate(value=Min("expires_at"))["value"]
+    expired_stats = PlaytestRun.objects.filter(expires_at__lte=now).aggregate(
+        count=Count("pk"),
+        oldest=Min("expires_at"),
+    )
+    expired_runs = expired_stats["count"]
+    oldest_expiry = expired_stats["oldest"]
     orphan_testers = PlaytestTester.objects.filter(runs__isnull=True).count()
     beat = MaintenanceHeartbeat.objects.filter(name="purge_playtests").first()
     problems = retention_problems(now)
@@ -127,9 +142,12 @@ def snapshot(now=None):
     traffic_fields = [field.name for field in PlaytestTrafficHour._meta.fields if field.name not in ("hour", "max_ms")]
     hours = PlaytestTrafficHour.objects.filter(hour__gte=now - timedelta(hours=24), hour__lte=now)
     totals = {
-        name: value or 0 for name, value in hours.aggregate(**{field: Sum(field) for field in traffic_fields}).items()
+        name: value or 0
+        for name, value in hours.aggregate(
+            **{field: Sum(field) for field in traffic_fields},
+            max_ms=Max("max_ms"),
+        ).items()
     }
-    totals["max_ms"] = hours.aggregate(value=Max("max_ms"))["value"] or 0
     totals["mean_ms"] = round(totals["total_ms"] / totals["requests"], 2) if totals["requests"] else None
     cumulative = 0
     totals["p95_bucket_upper_ms"] = None
@@ -151,6 +169,14 @@ def snapshot(now=None):
     today = PlaytestBudget.objects.filter(quota_day=now.date()).aggregate(
         events=Sum("daily_events"), estimated_bytes=Sum("daily_bytes")
     )
+    project_counts = PlaytestProject.objects.aggregate(
+        total=Count("pk"),
+        enabled=Count("pk", filter=Q(is_enabled=True, is_archived=False)),
+    )
+    round_counts = PlaytestRound.objects.aggregate(
+        total=Count("pk"),
+        paused=Count("pk", filter=Q(collection_paused=True)),
+    )
     return {
         "generated_at": now.isoformat(),
         "collection_enabled": settings.PLAYTESTS_COLLECTION_ENABLED,
@@ -165,10 +191,10 @@ def snapshot(now=None):
             )
             if count
         ],
-        "projects": PlaytestProject.objects.count(),
-        "enabled_projects": PlaytestProject.objects.filter(is_enabled=True, is_archived=False).count(),
-        "rounds": PlaytestRound.objects.count(),
-        "paused_rounds": PlaytestRound.objects.filter(collection_paused=True).count(),
+        "projects": project_counts["total"],
+        "enabled_projects": project_counts["enabled"],
+        "rounds": round_counts["total"],
+        "paused_rounds": round_counts["paused"],
         "retention": {
             "expired_runs": expired_runs,
             "oldest_expiry": oldest_expiry,

@@ -1,7 +1,6 @@
 from copy import deepcopy
 from datetime import timedelta
 import json
-from pathlib import Path
 from unittest.mock import patch
 
 from django.test import override_settings
@@ -13,7 +12,7 @@ from .collection import clear_retention_cache, collection_error
 from .errors import IngestionError
 from .ingestion import check_collection, receive_batch
 from .models import PlaytestEvent, PlaytestRound, PlaytestRun
-from .tests import LabFixture
+from .tests import LabFixture, standard_batch
 
 
 @override_settings(PLAYTESTS_COLLECTION_ENABLED=True)
@@ -79,12 +78,7 @@ class CollectionPolicyTests(LabFixture):
         self.round.collection_paused = False
         self.round.save()
         self.round.open()
-        payload = json.loads(
-            (Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures/new-run.json").read_text()
-        )
-        payload.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        payload = standard_batch(self.round)
 
         def pause_after_admission(*args):
             check_collection(*args)
@@ -105,12 +99,7 @@ class CollectionPolicyTests(LabFixture):
         self.round.collection_paused = False
         self.round.save()
         self.round.open()
-        payload = json.loads(
-            (Path(__file__).resolve().parents[2] / "contracts/playtests/v1/fixtures/new-run.json").read_text()
-        )
-        payload.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        payload = standard_batch(self.round)
 
         def fail_retention_after_admission(*args):
             check_collection(*args)

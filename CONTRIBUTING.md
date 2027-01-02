@@ -56,14 +56,14 @@ PYTHONDONTWRITEBYTECODE=1 DJANGO_DEBUG=true uv run python manage.py makemigratio
 SQLite (fast local loop; skips PostgreSQL-only row-lock concurrency tests):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin uv run python manage.py test --noinput
+PYTHONDONTWRITEBYTECODE=1 uv run python manage.py test --noinput
 ```
 
 PostgreSQL (full suite with 0 skipped tests and coverage floor check, matching CI):
 
 ```bash
 DATABASE_URL=postgres://playtest:password@127.0.0.1:5432/playtest_lab \
-  PYTHONDONTWRITEBYTECODE=1 PLAYTESTS_ADAPTER_REGISTRIES=adapters_builtin uv run coverage run manage.py test --noinput && \
+  PYTHONDONTWRITEBYTECODE=1 uv run coverage run manage.py test --noinput && \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage run --append -m unittest discover -s tests -v && \
   PYTHONDONTWRITEBYTECODE=1 uv run coverage report
 ```
@@ -95,12 +95,12 @@ English is the source language for code, templates, and documentation; Spanish (
 
 ## Adding a Game Adapter
 
-New games and contract versions register declaratively through an external registry (`PLAYTESTS_ADAPTER_REGISTRIES`) or `adapters_builtin/registry.json` (for reference games) without editing core ingestion, models, migrations, or generic templates. Follow the full walkthrough and PR checklist in [docs/adding-an-adapter.md](docs/adding-an-adapter.md).
+New games and contract versions register declaratively through an external registry (`PLAYTESTS_ADAPTER_REGISTRIES`) without editing core ingestion, models, migrations, or generic templates. Follow the full walkthrough and PR checklist in [docs/adding-an-adapter.md](docs/adding-an-adapter.md).
 
 ## Commit and Pull Request Guidelines
 
 - Keep commits small and single-purpose with clear imperative summaries.
-- Preserve wire compatibility for every fixture listed in `adapters_builtin/registry.json` (see [docs/versioning.md](docs/versioning.md)).
+- Preserve wire compatibility for every fixture listed in `contracts/playtests/registry.json` (see [docs/versioning.md](docs/versioning.md)).
 - Never include real player telemetry, production UUIDs, or private local paths in fixtures or docs.
 - Fill out the pull request checklist and note whether you ran the PostgreSQL test suite.
 - For security or privacy vulnerabilities, do **not** open a PR or public issue—follow [SECURITY.md](SECURITY.md).

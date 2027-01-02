@@ -1,0 +1,38 @@
+# Automatic HTTPS reverse proxy for Playtest Lab (opt-in via: docker compose --profile tls up -d).
+# Set PUBLIC_DOMAIN=playtests.example.com in .env so Caddy provisions Let's Encrypt certificates.
+
+{$PUBLIC_DOMAIN:localhost} {
+	encode gzip
+
+	header {
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+	}
+
+	@ingest path /api/playtests /api/playtests/*
+	handle @ingest {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy web:8000
+	}
+
+	@distribution path_regexp ^/playtests/setup/projects/[^/]+/rounds/[^/]+/distribution/$
+	handle @distribution {
+		request_body {
+			max_size 257MB
+		}
+		reverse_proxy web:8000 {
+			transport http {
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy web:8000
+	}
+}

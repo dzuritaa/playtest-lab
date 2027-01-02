@@ -14,7 +14,7 @@
       <p>{% blocktranslate count minutes=invitation.minutes %}About {{ minutes }} minute{% plural %}About {{ minutes }} minutes{% endblocktranslate %} · {% translate "Closes" %} {{ invitation.round.closes_at }} UTC</p>
     </div>
   </header>
-  {% if invitation.cover %}<img src="{% url 'invitations:cover' invitation.token %}" alt="">{% endif %}
+  {% if invitation.has_cover %}<img src="{% url 'invitations:cover' invitation.token %}" alt="" decoding="async">{% endif %}
   <section class="lab-card">
     <h2>{{ invitation.goal }}</h2>
     <p>{{ invitation.instructions|linebreaksbr }}</p>

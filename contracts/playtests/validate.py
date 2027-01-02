@@ -6,7 +6,7 @@
 
 Examples (from the repository root):
   uv run --script contracts/playtests/validate.py --self-test
-  uv run --script contracts/playtests/validate.py --json contracts/playtests/v1/fixtures/new-run.json
+  uv run --script contracts/playtests/validate.py --json contracts/playtests/standard-1/unity-batch.json
 Exit codes: 0 valid, 1 rejected input/self-test failure, 2 usage/dependency error.
 """
 
@@ -22,7 +22,7 @@ try:
     from jsonschema import Draft202012Validator
     from jsonschema.exceptions import SchemaError, ValidationError
 
-    from apps.playtests.contract import LIMITS, compact, validate_bytes
+    from playtest_lab.contract import LIMITS, compact, validate_bytes
 except ImportError:
     print("Run with: uv run --script contracts/playtests/validate.py --self-test", file=sys.stderr)
     raise SystemExit(2)
@@ -138,7 +138,7 @@ def self_test():
             rejected += 1
         else:
             raise AssertionError(f"Invalid input accepted: {name}")
-    from apps.playtests.adapters import ADAPTERS
+    from playtest_lab.registry import ADAPTERS
 
     valid_count = streams = 0
     adapter_checks = []
@@ -188,7 +188,7 @@ def main():
     if not args.paths and not args.self_test:
         parser.error("Provide batch paths or --self-test")
     if args.registry is not None:
-        from apps.playtests.adapters import configure_registries
+        from playtest_lab.registry import configure_registries
 
         try:
             configure_registries(args.registry)

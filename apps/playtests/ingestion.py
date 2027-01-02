@@ -8,6 +8,7 @@ UPDATE first, so it never overlaps a batch of the same project.
 """
 
 from dataclasses import dataclass
+import hashlib
 import json
 
 from django.db import IntegrityError, connection, transaction
@@ -20,6 +21,7 @@ from .cloud.policy import participant_limit
 from .collection import collection_error
 from .comments import redact
 from .contract import InvalidJSON, compact, depth, validate_bytes
+from .contract_limits import LIMITS
 from .contract_limits import six_months_after as six_months_after
 from .erasure_keys import tester_erasure_hash
 from .errors import ContractViolation, IngestionError
@@ -42,13 +44,13 @@ from .replay import (
     by_sequence,
     canonical,
     digest,
-    event_hash,
-    mark_stale,
     normalized,
     replay,
     save_state,
     stored_items,
 )
+
+_UNSET = object()
 
 
 def load_batch(raw, *, allow_retired=False):
@@ -59,7 +61,7 @@ def load_batch(raw, *, allow_retired=False):
         batch = validate_bytes(raw, allow_retired=allow_retired)
         if any(len(compact(event)) > configured["max_event_bytes"] for event in batch["events"]):
             raise IngestionError("payload_too_large", 413)
-        if depth(batch) > configured["max_json_depth"]:
+        if configured["max_json_depth"] < LIMITS["max_json_depth"] and depth(batch) > configured["max_json_depth"]:
             raise IngestionError("invalid_json", 400)
         if any(value > configured["max_clock_ms"] for event in batch["events"] for value in event["clock"].values()):
             raise IngestionError("schema_invalid", 422)
@@ -118,13 +120,14 @@ def check_identity(round_, batch):
             raise IngestionError("schema_invalid", 422) from exc
 
 
-def check_budget(project_id, configured, now, *, batch):
+def check_budget(project_id, configured, now, *, batch, budget=_UNSET):
     """Reject exhausted tenants before rate admission; charge_budget still checks atomically.
 
     This unlocked snapshot intentionally avoids holding a project-wide lock through
     validation. Concurrent admissions are finally bounded by the conditional charge.
     """
-    budget = PlaytestBudget.objects.filter(project_id=project_id).first()
+    if budget is _UNSET:
+        budget = PlaytestBudget.objects.filter(project_id=project_id).first()
     if budget is None:
         return
     daily_events, daily_bytes = (budget.daily_events, budget.daily_bytes) if budget.quota_day == now.date() else (0, 0)
@@ -263,23 +266,31 @@ def charge_budget(project, events, byte_count, today, configured):
 
 def event_row(run, session, session_id, event):
     """The stored form of one contract-valid event: normalized payload, size and content hash."""
+    norm = normalized(event)
+    raw_event = compact(norm)
+    content_hash = hashlib.sha256(
+        b'{"event":' + raw_event + b',"session_id":' + compact(str(session_id)) + b"}"
+    ).hexdigest()
     return PlaytestEvent(
         run=run,
         session=session,
         client_id=event["event_id"],
         sequence=event["sequence"],
-        content_hash=event_hash(session_id, event),
-        payload=normalized(event),
-        size_bytes=len(canonical(event)),
+        content_hash=content_hash,
+        payload=norm,
+        size_bytes=len(raw_event),
     )
 
 
-def fresh_events(run, session, batch):
+def fresh_events(run, session, batch, *, created=False):
     """Deduplicate only IDs/sequences mentioned in this batch, rejecting changed content."""
+    session_id = batch["session_id"]
+    if created:
+        return [event_row(run, session, session_id, event) for event in batch["events"]]
     hash_by_id, hash_by_sequence = stored_matches(run, batch["events"])
     fresh = []
     for event in batch["events"]:
-        row = event_row(run, session, batch["session_id"], event)
+        row = event_row(run, session, session_id, event)
         old = hash_by_id.get(event["event_id"]) or hash_by_sequence.get(event["sequence"])
         if old:
             if old != row.content_hash:
@@ -335,7 +346,7 @@ def redacted_comment(comment, configured):
     return {**comment, "text": text[: configured["max_comment_characters"]]}, redacted
 
 
-def prepare_comment(run, round_, batch, configured):
+def prepare_comment(run, round_, batch, configured, *, created=False):
     """Redact and deduplicate an allowed comment without persisting anything."""
     # Acknowledge disabled comments by dropping them, so legacy clients do not retry.
     comment = batch.get("comment") if round_.comments_enabled else None
@@ -345,13 +356,16 @@ def prepare_comment(run, round_, batch, configured):
         comment, redacted = redacted_comment(comment, configured)
     new_comment = False
     if comment:
-        old = run.comments.filter(client_id=comment["comment_id"]).first()
-        if old and (old.content_hash != comment_hash if old.content_hash else old.text != comment["text"]):
-            raise IngestionError("content_conflict", 409)
-        if not old:
-            if run.comments.count() >= configured["max_comments_per_run"]:
-                raise IngestionError("quota_exceeded", 429, 86400)
+        if created:
             new_comment = True
+        else:
+            old = run.comments.filter(client_id=comment["comment_id"]).first()
+            if old and (old.content_hash != comment_hash if old.content_hash else old.text != comment["text"]):
+                raise IngestionError("content_conflict", 409)
+            if not old:
+                if run.comments.count() >= configured["max_comments_per_run"]:
+                    raise IngestionError("quota_exceeded", 429, 86400)
+                new_comment = True
     return comment, comment_hash, redacted, new_comment
 
 
@@ -362,28 +376,38 @@ class Accepted:
     new_payload_bytes: int = 0
 
 
-def receive_batch(batch, *, origin=None) -> Accepted:
+def receive_batch(batch, *, origin=None, round_id=None, project_id=None, verified_build_id=None) -> Accepted:
     """Commit events, comment, derived summary and receipt as one unit, or nothing."""
-    initial = (
-        PlaytestRound.objects.filter(collection_id=batch["collection_id"]).values("pk", "build__project_id").first()
-    )
-    if initial is None:
-        raise IngestionError("collection_unavailable", 404)
-    with transaction.atomic():
-        share_lock(PlaytestProject, initial["build__project_id"])
-        share_lock(PlaytestRound, initial["pk"])
-        project = PlaytestProject.objects.filter(pk=initial["build__project_id"]).first()
-        round_ = PlaytestRound.objects.select_related("build").filter(pk=initial["pk"]).first()
-        if project is None or round_ is None:
+    if round_id is None or project_id is None:
+        initial = (
+            PlaytestRound.objects.filter(collection_id=batch["collection_id"]).values("pk", "build__project_id").first()
+        )
+        if initial is None:
             raise IngestionError("collection_unavailable", 404)
+        round_id = initial["pk"]
+        project_id = initial["build__project_id"]
+    with transaction.atomic():
+        share_lock(PlaytestProject, project_id)
+        share_lock(PlaytestRound, round_id)
+        rounds = PlaytestRound.objects.select_related("build__project__ingestion_budget").defer("label_canonical")
+        if verified_build_id is not None:
+            rounds = rounds.defer("build__telemetry_definition")
+        round_ = rounds.filter(pk=round_id, build__project_id=project_id).first()
+        if round_ is None:
+            raise IngestionError("collection_unavailable", 404)
+        project = round_.build.project
         now = timezone.now()
         check_collection(round_, project, now, origin)
         if descriptor(round_.build.adapter).status == "retired":
             raise IngestionError("unsupported_version", 422)
-        check_identity(round_, batch)
+        if verified_build_id is None or round_.build_id != verified_build_id:
+            check_identity(round_, batch)
         check_erasure(round_, batch, now)
         configured = limits(project)
-        PlaytestBudget.objects.get_or_create(project=project)
+        try:
+            budget = project.ingestion_budget
+        except PlaytestBudget.DoesNotExist:
+            budget, _ = PlaytestBudget.objects.get_or_create(project=project)
         batch_hash = digest(batch)
         # The run lock serializes every batch of this run, including retries of this batch.
         run = locked_run(project, batch["run_id"])
@@ -407,19 +431,21 @@ def receive_batch(batch, *, origin=None) -> Accepted:
             or run.coverage != batch["coverage"]
         ):
             raise IngestionError("content_conflict", 409)
-        if run.receipts.count() >= configured["max_receipts_per_run"]:
+        if not created and run.receipts.count() >= configured["max_receipts_per_run"]:
             raise IngestionError("quota_exceeded", 429, 86400)
-        session, new_session = PlaytestSession.objects.get_or_create(run=run, client_id=batch["session_id"])
-        if new_session and run.sessions.count() > configured["max_session_count"]:
-            raise IngestionError("quota_exceeded", 429, 86400)
-        fresh = fresh_events(run, session, batch)
+        if created:
+            session = PlaytestSession.objects.create(run=run, client_id=batch["session_id"])
+        else:
+            session, new_session = PlaytestSession.objects.get_or_create(run=run, client_id=batch["session_id"])
+            if new_session and run.sessions.count() > configured["max_session_count"]:
+                raise IngestionError("quota_exceeded", 429, 86400)
+        fresh = fresh_events(run, session, batch, created=created)
         adapter = descriptor(round_.build.adapter)
         appended, row, items, event_count, outcome = fold_events(adapter, run, batch, fresh, created, configured)
-        comment, comment_hash, redacted, new_comment = prepare_comment(run, round_, batch, configured)
+        comment, comment_hash, redacted, new_comment = prepare_comment(run, round_, batch, configured, created=created)
         byte_count = sum(item.size_bytes for item in fresh) + configured["receipt_metadata_bytes"]
         if new_comment:
             byte_count += len(canonical(comment))
-        budget = PlaytestBudget.objects.get(project=project)
         # Early rejection without writes; charge_budget() below is the atomic check.
         if over_budget(budget, len(fresh), byte_count, now.date(), configured):
             raise IngestionError("quota_exceeded", 429, 86400)
@@ -432,15 +458,17 @@ def receive_batch(batch, *, origin=None) -> Accepted:
                 redacted=redacted,
                 content_hash=comment_hash,
             )
+        run_updates = {"last_received_at": now}
         if outcome is None:
             if fresh:
-                mark_stale(run)
+                run_updates.update(summary={}, summary_version="")
+                PlaytestRunState.objects.filter(run=run).delete()
         elif fresh or not appended:
             has_gaps, summary, state = outcome
             if state is not None:
                 last_sequence = items[-1][1]["sequence"] if items else 0
                 save_state(run, adapter, state, last_sequence, event_count + len(fresh), exists=row is not None)
-            PlaytestRun.objects.filter(pk=run.pk).update(
+            run_updates.update(
                 has_gaps=has_gaps,
                 summary=summary,
                 summary_version=adapter.summary_version,
@@ -462,7 +490,7 @@ def receive_batch(batch, *, origin=None) -> Accepted:
         except IntegrityError:
             # The same batch_id was committed concurrently for another run: different content.
             raise IngestionError("content_conflict", 409) from None
-        PlaytestRun.objects.filter(pk=run.pk).update(last_received_at=now)
+        PlaytestRun.objects.filter(pk=run.pk).update(**run_updates)
         cap = participant_limit(round_) if new_tester else None
         if not charge_budget(project, len(fresh), byte_count, now.date(), configured):
             raise IngestionError("quota_exceeded", 429, 86400)

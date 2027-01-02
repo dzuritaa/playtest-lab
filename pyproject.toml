@@ -21,7 +21,6 @@ classifiers = [
 dependencies = [
     "Django>=5.2,<5.3",
     "django-environ>=0.11,<1.0",
-    "django-htmx>=1.21,<2.0",
     "jsonschema==4.23.0",
     "psycopg[binary]>=3.2,<4.0",
     "whitenoise>=6.8,<7.0",
@@ -50,7 +49,6 @@ target-version = "py311"
 line-length = 120
 exclude = [
     "*/migrations/*",
-    "contracts/playtests/evidence",
 ]
 
 [tool.ruff.lint]
@@ -62,7 +60,7 @@ force-sort-within-sections = true
 
 [tool.coverage.run]
 branch = true
-source = ["apps", "config", "adapters_builtin", "playtest_lab"]
+source = ["apps", "config", "playtest_lab"]
 omit = [
     "*/migrations/*",
     "*/test_*.py",
@@ -76,9 +74,9 @@ skip_empty = true
 fail_under = 90
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.11"
 files = ["."]
-exclude = ["migrations/", "contracts/playtests/evidence/"]
+exclude = ["migrations/"]
 check_untyped_defs = true
 warn_unused_ignores = true
 

@@ -9,7 +9,7 @@ from zipfile import BadZipFile, ZipFile
 from django import forms
 from django.conf import settings
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -82,11 +82,17 @@ def download(request, round_):
     """Called only after checking the invitation and round in invitations.views."""
     if not has_download(round_):
         raise Http404
-    try:
-        stream = _path(round_).open("rb")
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    response = FileResponse(stream, as_attachment=True, filename="playtest.zip", content_type="application/zip")
+    accel_prefix = getattr(settings, "PLAYTESTS_X_ACCEL_REDIRECT", "")
+    if accel_prefix:
+        response = HttpResponse(content_type="application/zip")
+        response["X-Accel-Redirect"] = f"{accel_prefix.rstrip('/')}/{round_.build.project_id}/{round_.pk}.zip"
+        response["Content-Disposition"] = 'attachment; filename="playtest.zip"'
+    else:
+        try:
+            stream = _path(round_).open("rb")
+        except FileNotFoundError as exc:
+            raise Http404 from exc
+        response = FileResponse(stream, as_attachment=True, filename="playtest.zip", content_type="application/zip")
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
     return response
@@ -107,35 +113,58 @@ def manage(request, project_id, round_id):
     form = ArchiveForm(request.POST if posting else None, request.FILES or None)
     if removing:
         del form.fields["archive"]
-    if removing or (posting and form.is_valid()):
+    if removing:
         try:
             with transaction.atomic():
                 lab = PlaytestProject.objects.select_for_update().get(pk=lab.pk)
                 round_ = lab_rounds(lab).select_for_update(of=("self",)).get(pk=round_.pk)
                 if PlaytestInvitation.objects.filter(round=round_, hosted=True, link_key__isnull=False).exists():
                     form.add_error(None, _("Revoke the active download link before changing this file."))
-                elif removing:
+                else:
                     path.unlink(missing_ok=True)
                     return redirect("playtests:distribution", lab.pk, round_.pk)
-                elif not _enabled(lab) or round_.status != "open" or round_.collection_revoked_at:
-                    form.add_error(None, _("Open the round and ask the operator to enable ZIP hosting for this game."))
-                elif path.exists():
-                    form.add_error(None, _("Remove the existing archive before uploading a replacement."))
-                else:
-                    upload = form.cleaned_data["archive"]
-                    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    if sum(p.stat().st_size for p in path.parent.glob("*.zip")) + upload.size > PROJECT_BYTES:
-                        form.add_error(None, _("This game has reached its 1 GiB limit. Remove older archives first."))
-                    else:
-                        with NamedTemporaryFile(dir=path.parent) as tmp:
-                            for chunk in upload.chunks():
-                                tmp.write(chunk)
-                            tmp.flush()
-                            os.fsync(tmp.fileno())
-                            os.link(tmp.name, path)
-                        return redirect("invitations:manage", lab.pk, round_.pk)
         except OSError:
             form.add_error(None, _("Storage is unavailable. Ask the operator to check the private volume."))
+    elif posting and form.is_valid():
+        if PlaytestInvitation.objects.filter(round=round_, hosted=True, link_key__isnull=False).exists():
+            form.add_error(None, _("Revoke the active download link before changing this file."))
+        elif not _enabled(lab) or round_.status != "open" or round_.collection_revoked_at:
+            form.add_error(None, _("Open the round and ask the operator to enable ZIP hosting for this game."))
+        elif path.exists():
+            form.add_error(None, _("Remove the existing archive before uploading a replacement."))
+        else:
+            upload = form.cleaned_data["archive"]
+            try:
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                # Stream and fsync the archive before taking any DB row locks so large uploads
+                # never stall concurrent ingestion or round operations.
+                with NamedTemporaryFile(dir=path.parent) as tmp:
+                    for chunk in upload.chunks():
+                        tmp.write(chunk)
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                    with transaction.atomic():
+                        lab = PlaytestProject.objects.select_for_update().get(pk=lab.pk)
+                        round_ = lab_rounds(lab).select_for_update(of=("self",)).get(pk=round_.pk)
+                        if PlaytestInvitation.objects.filter(
+                            round=round_, hosted=True, link_key__isnull=False
+                        ).exists():
+                            form.add_error(None, _("Revoke the active download link before changing this file."))
+                        elif not _enabled(lab) or round_.status != "open" or round_.collection_revoked_at:
+                            form.add_error(
+                                None, _("Open the round and ask the operator to enable ZIP hosting for this game.")
+                            )
+                        elif path.exists():
+                            form.add_error(None, _("Remove the existing archive before uploading a replacement."))
+                        elif sum(p.stat().st_size for p in path.parent.glob("*.zip")) + upload.size > PROJECT_BYTES:
+                            form.add_error(
+                                None, _("This game has reached its 1 GiB limit. Remove older archives first.")
+                            )
+                        else:
+                            os.link(tmp.name, path)
+                            return redirect("invitations:manage", lab.pk, round_.pk)
+            except OSError:
+                form.add_error(None, _("Storage is unavailable. Ask the operator to check the private volume."))
     return draw(
         request,
         "playtests/setup/distribution.html",

@@ -33,8 +33,7 @@ from .models import (
     PlaytestTester,
 )
 from .retention import PurgeRefused, apply_erasures, export_erasures, operator_purge, purge, tester_erasure_hash
-from .test_ingestion import FIXTURES
-from .tests import LabFixture, create_build, healthy_purge
+from .tests import LabFixture, create_build, healthy_purge, standard_batch
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
 
@@ -50,12 +49,8 @@ class OperatorPurgeTests(LabFixture):
         self.round.closes_at = timezone.now() + timedelta(days=5)
         self.round.collection_paused = False
         self.round.save()
-        self.body = json.loads((FIXTURES / "new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id),
-            round_id=str(self.round.pk),
-            build_id=str(self.build.pk),
-            comment={"comment_id": str(uuid.uuid4()), "text": "Fake run from a flooding script."},
+        self.body = standard_batch(
+            self.round, comment={"comment_id": str(uuid.uuid4()), "text": "Fake run from a flooding script."}
         )
         self.receipt = receive_batch(self.body).receipt
         self.run = self.receipt.run
@@ -313,16 +308,12 @@ class OperatorPurgeAtomicityTests(TransactionTestCase):
             build=self.build,
             label="Round 1",
             question="Atomic?",
+            is_test=True,
             opened_at=now - timedelta(days=1),
             closes_at=now + timedelta(days=5),
             collection_paused=False,
         )
-        self.body = json.loads((FIXTURES / "new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id),
-            round_id=str(self.round.pk),
-            build_id=str(self.build.pk),
-        )
+        self.body = standard_batch(self.round)
 
     def ingest_run(self, *, with_comment=False):
         body = {**self.body, "batch_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4())}

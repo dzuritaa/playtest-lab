@@ -25,8 +25,7 @@ from .ingestion import receive_batch
 from .models import PlaytestBudget, PlaytestErasure, PlaytestProject, PlaytestRateWindow, PlaytestRun, PlaytestTester
 from .policy import DEFAULTS, ingestion_policy_check, limits
 from .retention import PurgeRefused, apply_erasures, operator_purge, purge, tester_erasure_hash
-from .test_ingestion import FIXTURES
-from .tests import LabFixture, create_build
+from .tests import LabFixture, create_build, standard_batch, standard_event, starter_adapter
 
 ENDPOINT = "/api/playtests/v1/batches/"
 
@@ -41,10 +40,7 @@ class AdmissionTests(LabFixture):
         self.round.browser_origin = "https://game.example"
         self.round.save()
         self.round.open()
-        self.body = json.loads((ROOT / "v1/fixtures/new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        self.body = standard_batch(self.round)
 
     def post(self, body=None, **headers):
         return self.client.post(
@@ -65,15 +61,19 @@ class AdmissionTests(LabFixture):
                 self.body[field] = str(uuid.uuid4())
                 self.assert_rejected_without_windows(404, "collection_unavailable")
                 self.body[field] = old
-        body = json.loads((ROOT / "awakening-6/fixtures/partial.json").read_text())
-        body.update(
-            collection_id=self.body["collection_id"], round_id=self.body["round_id"], build_id=self.body["build_id"]
-        )
-        response = self.post(body)
-        self.assertEqual((response.status_code, response.json()["error"]), (404, "collection_unavailable"))
-        self.assertFalse(PlaytestRateWindow.objects.exists())
-        self.body["events"][0]["data"]["ruleset"] = "alignment-2"
-        self.assert_rejected_without_windows(422, "unsupported_version")
+        adapter = starter_adapter()
+        with patch.dict(ADAPTERS, {adapter.name: adapter}):
+            body = json.loads((ROOT / "starter/batch.json").read_text())
+            body.update(
+                collection_id=self.body["collection_id"],
+                round_id=self.body["round_id"],
+                build_id=self.body["build_id"],
+            )
+            response = self.post(body)
+            self.assertEqual((response.status_code, response.json()["error"]), (404, "collection_unavailable"))
+            self.assertFalse(PlaytestRateWindow.objects.exists())
+        self.body["events"][1]["data"]["name"] = "undeclared_checkpoint"
+        self.assert_rejected_without_windows(422, "schema_invalid")
 
     def test_unavailable_rounds_and_projects_spend_no_window(self):
         cases = [
@@ -104,7 +104,7 @@ class AdmissionTests(LabFixture):
         self.assert_rejected_without_windows(403, "origin_denied")
 
     def test_retired_adapter_and_preflight_spend_no_window(self):
-        original = descriptor("awakening-1")
+        original = descriptor("standard-1")
         with patch.dict(ADAPTERS, {original.name: replace(original, status="retired")}):
             self.assert_rejected_without_windows(422, "unsupported_version")
         response = self.client.options(
@@ -236,59 +236,36 @@ class AdmissionPolicyTests(SimpleTestCase):
 
 
 class ContractStateBoundsTests(SimpleTestCase):
-    def test_capstones_are_bounded_across_batches_for_partial_and_gapped_runs(self):
-        for name in ("awakening-5", "awakening-6"):
-            adapter = descriptor(name)
-            fixture = json.loads((ROOT / name / "fixtures/too-many-capstones.json").read_text())
-            for coverage in ("partial", "from_start"):
-                # A gap removes complete-prefix ownership knowledge; it must not remove the cap.
-                state = adapter.start_state(coverage)
-                events = deepcopy(fixture["events"][-7:])
-                for event in events[:6]:
-                    # Feed one event per delivery and restore JSON state between deliveries.
-                    state.validate([(fixture["session_id"], event)])
-                    state.summarize([(fixture["session_id"], event)])
-                    stream, summary = state.dump()
-                    state = adapter.resume_state(
-                        coverage, json.loads(json.dumps(stream)), json.loads(json.dumps(summary))
-                    )
-                self.assertEqual(len(state.stream.observed["invocations"]), 6)
-                self.assertEqual(len(state.result()["capstone_invocations"]), 6)
-                with self.assertRaisesRegex(ContractViolation, "content_conflict"):
-                    state.validate([(fixture["session_id"], events[6])])
+    def test_distinct_event_names_are_bounded_across_batches_for_partial_and_from_start_runs(self):
+        adapter = descriptor("standard-1")
+        session_id = str(uuid.uuid4())
+        for coverage in ("partial", "from_start"):
+            state = adapter.start_state(coverage)
+            start = 1
+            if coverage == "from_start":
+                event = standard_event(1, "run_started", ms=0)
+                state.validate([(session_id, event)])
+                state.summarize([(session_id, event)])
+                start = 2
+            for index in range(56):
+                seq = start + index
+                event = standard_event(seq, "checkpoint", ms=seq * 100, data={"name": f"cp_{index}"})
+                state.validate([(session_id, event)])
+                state.summarize([(session_id, event)])
+                stream, summary = state.dump()
+                state = adapter.resume_state(coverage, json.loads(json.dumps(stream)), json.loads(json.dumps(summary)))
+            self.assertEqual(len(state.stream.names), 56)
+            self.assertEqual(len(state.result()["checkpoints"]), 56)
+            overflow = standard_event(start + 56, "checkpoint", ms=(start + 56) * 100, data={"name": "cp_56"})
+            with self.assertRaisesRegex(ContractViolation, "too_many_event_names"):
+                state.validate([(session_id, overflow)])
 
-    def test_partial_snapshot_names_and_later_talents_share_one_six_talent_bound(self):
-        for name in ("awakening-5", "awakening-6"):
-            fixture = json.loads((ROOT / name / "fixtures/partial.json").read_text())
-            snapshot = fixture["events"][-1]
-            snapshot["data"].update(talents=6, yields={f"observed_{i}": 0 for i in range(6)})
-            state = descriptor(name).start_state("partial")
-            items = [(fixture["session_id"], event) for event in fixture["events"]]
-            state.validate(items)
-            state.summarize(items)
-            self.assertEqual(len(state.stream.known), 6)
-            self.assertEqual(len(state.summary.yields), 6)
-            talent = deepcopy(snapshot)
-            talent.update(sequence=4, event_id=str(uuid.uuid4()), type="talent_taken")
-            talent["data"] = {
-                "talent": "seventh",
-                "branch": "congregation",
-                "tier": 1,
-                "slot": 1,
-                "spent": {"influence": 0, "dread": 0, "followers": 0},
-            }
-            # Its event schema is valid; the cumulative stream domain is exhausted.
-            validate_bytes(compact({**fixture, "events": [talent]}))
-            with self.assertRaisesRegex(ContractViolation, "content_conflict"):
-                state.validate([(fixture["session_id"], talent)])
-
-    def test_madness_dread_accepts_ceiling_and_rejects_oversized_finite_value(self):
-        fixture = json.loads((ROOT / "awakening-6/fixtures/partial.json").read_text())
-        snapshot = fixture["events"][-1]
-        snapshot["data"]["madness_dread"] = 1_000_000_000
+    def test_numeric_property_accepts_ceiling_and_rejects_oversized_finite_value(self):
+        fixture = standard_batch()
+        fixture["events"][3]["data"]["properties"]["cost"] = 1_000_000_000
         validate_bytes(compact(fixture))
         for value in (1_000_000_001, 1e308):
-            snapshot["data"]["madness_dread"] = value
+            fixture["events"][3]["data"]["properties"]["cost"] = value
             with self.assertRaisesRegex(ValueError, "schema_invalid"):
                 validate_bytes(compact(fixture))
 
@@ -300,10 +277,7 @@ class PrivacyPolicyTests(LabFixture):
         self.round.collection_paused = False
         self.round.save()
         self.round.open()
-        self.body = json.loads((FIXTURES / "new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        self.body = standard_batch(self.round)
 
     def post(self, body=None):
         return self.client.post(ENDPOINT, compact(body or self.body), content_type="application/json")
@@ -408,10 +382,9 @@ class PrivacyPolicyTests(LabFixture):
             if place == "comment":
                 body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "hello\0world"}
             elif place == "event":
-                # region is an allowed free-form string in the Awakening action event.
-                body["events"][0]["data"]["seed"] = "bad\0seed"
+                body["events"][1]["data"]["name"] = "bad\0name"
             else:
-                body["events"][0]["data"]["bad\0key"] = "value"
+                body["events"][1]["data"]["bad\0key"] = "value"
             with self.subTest(place=place), patch("apps.playtests.receiver.consume_rate") as rate:
                 with self.assertRaises(InvalidJSON):
                     validate_bytes(compact(body))

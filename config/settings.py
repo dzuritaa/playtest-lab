@@ -115,6 +115,79 @@ def default_csrf_trusted_origins(public_base_url_value):
     return []
 
 
+def resolve_allowed_hosts(raw_hosts, public_base_url_value, *, debug=False, testing=False):
+    cleaned = [str(host).strip() for host in (raw_hosts or []) if str(host).strip()]
+    if cleaned:
+        return cleaned
+    defaults = ["localhost", "127.0.0.1", "testserver"] if (debug or testing) else []
+    hostname = urlsplit(public_base_url_value or "").hostname
+    if hostname and hostname not in defaults:
+        return [*defaults, hostname]
+    return defaults
+
+
+def discrete_postgres_config(environ_map=None):
+    source = os.environ if environ_map is None else environ_map
+    host = (source.get("PGHOST") or source.get("POSTGRES_HOST") or "").strip()
+    name = (source.get("PGDATABASE") or source.get("POSTGRES_DB") or "").strip()
+    user = (source.get("PGUSER") or source.get("POSTGRES_USER") or "").strip()
+    if not (host and name and user):
+        return None
+    password = source.get("PGPASSWORD") or source.get("POSTGRES_PASSWORD") or ""
+    port = (source.get("PGPORT") or source.get("POSTGRES_PORT") or "5432").strip()
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": name,
+        "USER": user,
+        "PASSWORD": password,
+        "HOST": host,
+        "PORT": port,
+    }
+
+
+def sqlite_database_config(name):
+    config = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": name,
+    }
+    if str(name) != ":memory:":
+        config["OPTIONS"] = {
+            "timeout": 20,
+            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=20000;",
+        }
+    return config
+
+
+_CACHE_BACKEND_ALIASES = {
+    "locmem": "django.core.cache.backends.locmem.LocMemCache",
+    "filebased": "django.core.cache.backends.filebased.FileBasedCache",
+    "db": "django.core.cache.backends.db.DatabaseCache",
+    "redis": "django.core.cache.backends.redis.RedisCache",
+}
+
+
+def resolve_caches(backend="", location="", *, cache_url=""):
+    raw_backend = (backend or "").strip()
+    raw_location = (location or "").strip()
+    raw_url = (cache_url or "").strip()
+    if not raw_backend and raw_url:
+        scheme = urlsplit(raw_url).scheme.lower()
+        if scheme in ("redis", "rediss"):
+            return {"default": {"BACKEND": _CACHE_BACKEND_ALIASES["redis"], "LOCATION": raw_url}}
+        raise ImproperlyConfigured(
+            "CACHE_URL/REDIS_URL must use redis:// or rediss://, or set DJANGO_CACHE_BACKEND and DJANGO_CACHE_LOCATION."
+        )
+    if not raw_backend:
+        return {"default": {"BACKEND": _CACHE_BACKEND_ALIASES["locmem"]}}
+    resolved_backend = _CACHE_BACKEND_ALIASES.get(raw_backend.lower(), raw_backend)
+    config = {"BACKEND": resolved_backend}
+    if raw_location:
+        config["LOCATION"] = raw_location
+    elif resolved_backend != _CACHE_BACKEND_ALIASES["locmem"]:
+        raise ImproperlyConfigured(f"DJANGO_CACHE_LOCATION must be set when DJANGO_CACHE_BACKEND is {raw_backend!r}.")
+    return {"default": config}
+
+
 def resolve_csrf_trusted_origins(raw_origins, public_base_url_value):
     cleaned = [str(origin).strip() for origin in (raw_origins or []) if str(origin).strip()]
     return cleaned or default_csrf_trusted_origins(public_base_url_value)
@@ -172,12 +245,16 @@ if should_read_dotenv() and env_file.exists():
 
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 SECRET_KEY = resolve_secret_key(env.str("DJANGO_SECRET_KEY", default=""), debug=DEBUG, testing=_IS_TEST_COMMAND)
-_DEFAULT_ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"] if (DEBUG or _IS_TEST_COMMAND) else []
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=_DEFAULT_ALLOWED_HOSTS)
 PUBLIC_BASE_URL = env.str(
     "PUBLIC_BASE_URL",
     default="http://localhost:8000" if (DEBUG or _IS_TEST_COMMAND) else "",
 ).rstrip("/")
+ALLOWED_HOSTS = resolve_allowed_hosts(
+    env.list("DJANGO_ALLOWED_HOSTS", default=[]),
+    PUBLIC_BASE_URL,
+    debug=DEBUG,
+    testing=_IS_TEST_COMMAND,
+)
 
 PLAYTESTS_ADAPTER_REGISTRIES = parse_adapter_registries(env.str("PLAYTESTS_ADAPTER_REGISTRIES", default=""))
 # Resolve trusted resources before app population. Invalid declarations are reported
@@ -198,7 +275,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "django_htmx",
     "apps.core",
     "apps.alumni",
     "apps.registry",
@@ -217,7 +293,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "django_htmx.middleware.HtmxMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -260,6 +335,7 @@ DB_STATEMENT_TIMEOUT_MS = parse_non_negative_int(
     default=_DB_DEFAULT_STATEMENT_TIMEOUT_MS,
 )
 
+_ALLOW_SQLITE = env.bool("DJANGO_ALLOW_SQLITE", default=False)
 if env("DATABASE_URL", default=""):
     DATABASES = {
         "default": configure_database(
@@ -269,13 +345,30 @@ if env("DATABASE_URL", default=""):
             statement_timeout_ms=DB_STATEMENT_TIMEOUT_MS,
         )
     }
-else:
+elif (_pg_config := discrete_postgres_config()) is not None:
     DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
+        "default": configure_database(
+            _pg_config,
+            conn_max_age=DB_CONN_MAX_AGE,
+            lock_timeout_ms=DB_LOCK_TIMEOUT_MS,
+            statement_timeout_ms=DB_STATEMENT_TIMEOUT_MS,
+        )
     }
+elif DEBUG or _IS_TEST_COMMAND or _IS_SCHEMA_COMMAND or _ALLOW_SQLITE:
+    DATABASES = {
+        "default": sqlite_database_config(BASE_DIR / "db.sqlite3"),
+    }
+else:
+    raise ImproperlyConfigured(
+        "DATABASE_URL (or PGHOST/POSTGRES_HOST) must be set when DJANGO_DEBUG is False. "
+        "Set DJANGO_ALLOW_SQLITE=true only for local checks or single-instance smoke tests."
+    )
+
+CACHES = resolve_caches(
+    env.str("DJANGO_CACHE_BACKEND", default=""),
+    env.str("DJANGO_CACHE_LOCATION", default=""),
+    cache_url=env.str("CACHE_URL", default="") or env.str("REDIS_URL", default=""),
+)
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -353,6 +446,7 @@ if CONTROL.search(PUBLIC_BASE_URL):
 
 # Playtest Lab collection defaults: disabled until explicitly configured.
 PLAYTESTS_BUILD_ROOT = env.str("PLAYTESTS_BUILD_ROOT", default="")
+PLAYTESTS_X_ACCEL_REDIRECT = env.str("PLAYTESTS_X_ACCEL_REDIRECT", default="").strip()
 PLAYTESTS_LOCAL_ONLY = False
 PLAYTESTS_COLLECTION_ENABLED = env.bool("PLAYTESTS_COLLECTION_ENABLED", default=False)
 PLAYTESTS_ALLOWED_ORIGINS = env.list("PLAYTESTS_ALLOWED_ORIGINS", default=[])

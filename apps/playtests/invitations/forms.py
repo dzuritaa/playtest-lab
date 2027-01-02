@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.registry.validators import prohibit_controls
 
 from .covers import INVALID, clean_cover
-from .models import PlaytestInvitation
+from .models import SURVEY_FIELDS, PlaytestInvitation
 
 
 class InvitationForm(forms.ModelForm):
@@ -59,26 +59,13 @@ class InvitationForm(forms.ModelForm):
 
 class SurveyForm(forms.Form):
     enjoyment = forms.ChoiceField(
-        label=_("How much did you enjoy the game?"),
-        choices=[
-            ("1", _("Not at all")),
-            ("2", _("A little")),
-            ("3", _("Somewhat")),
-            ("4", _("A lot")),
-            ("5", _("Very much")),
-        ],
+        label=SURVEY_FIELDS["enjoyment"][0],
+        choices=list(SURVEY_FIELDS["enjoyment"][1]),
         widget=forms.RadioSelect,
     )
     obstacle = forms.ChoiceField(
-        label=_("What got in your way most?"),
-        choices=[
-            ("none", _("Nothing")),
-            ("goal", _("Unclear goal")),
-            ("controls", _("Controls")),
-            ("difficulty", _("Difficulty")),
-            ("technical", _("Technical problems")),
-            ("other", _("Something else")),
-        ],
+        label=SURVEY_FIELDS["obstacle"][0],
+        choices=list(SURVEY_FIELDS["obstacle"][1]),
         widget=forms.RadioSelect,
     )
     consent = forms.BooleanField(

@@ -12,7 +12,27 @@ docker compose up -d --no-build
 docker compose exec web python manage.py createsuperuser
 ```
 
-The final command is a one-time interactive administrator setup inside the container; the host does not need Python. The shared image also runs migrations and scheduled maintenance. A source checkout can continue using the default image name and `docker compose up -d --build`. No registry image is published merely by editing this repository; the tagged distribution workflow must complete first.
+The final command is a one-time interactive administrator setup inside the container; the host does not need Python. For automated or headless provisioning, pass Django's standard non-interactive variables:
+
+```sh
+docker compose exec -T \
+  -e DJANGO_SUPERUSER_USERNAME=admin \
+  -e DJANGO_SUPERUSER_EMAIL=admin@example.com \
+  -e DJANGO_SUPERUSER_PASSWORD='replace-with-strong-password' \
+  web python manage.py createsuperuser --noinput
+```
+
+The shared image also runs migrations and scheduled maintenance. A source checkout can continue using the default image name and `docker compose up -d --build`. No registry image is published merely by editing this repository; the tagged distribution workflow must complete first.
+
+## Zero-config HTTPS with Caddy (optional profile)
+
+For a single VPS without an existing host Nginx server, enable the bundled `tls` Compose profile (powered by [Caddyfile](Caddyfile)). Point your domain's DNS A/AAAA records to the server, set `PUBLIC_DOMAIN=playtests.example.com` and `PUBLIC_BASE_URL=https://playtests.example.com` in `.env`, and start the stack with:
+
+```sh
+docker compose --profile tls up -d
+```
+
+Caddy terminates TLS automatically via Let's Encrypt on ports 80/443 and forwards requests to `web:8000` over the internal Compose network (`GUNICORN_FORWARDED_ALLOW_IPS` already includes `172.16.0.0/12`). Omit `--profile tls` if you terminate TLS in host Nginx or a cloud load balancer.
 
 Once signed in, use **Create a game** in the panel and follow [the standard Unity playtest guide](../docs/standard-telemetry.md).
 
@@ -41,7 +61,7 @@ Why the proxy is required in production:
 15 * * * * cd /srv/playtest-lab && .venv/bin/python manage.py playtest_maintenance --once
 ```
 
-Defaults: 25 runs/purge pass × 20 passes/cycle (up to 500 runs), batch size 1, 15 seconds/pass; summaries use 100 runs/pass, 15 seconds/pass and at most 20 passes, carrying `next_after` until null or `complete=true`. Configure `PURGE_LIMIT`, `PURGE_BATCH_SIZE`, `PURGE_TIME_BUDGET`, `PURGE_MAX_PASSES`, `SUMMARY_LIMIT`, `SUMMARY_TIME_BUDGET`, `SUMMARY_MAX_PASSES`, and `MAINTENANCE_INTERVAL_SECONDS`, or use the command's bounded CLI options (see [operations](../docs/operations.md#playtest_maintenance)). The container healthcheck remains `playtest_status --check`.
+Defaults: 25 runs/purge pass × 20 passes/cycle (up to 500 runs), batch size 1, 15 seconds/pass; summaries use 100 runs/pass, 15 seconds/pass and at most 20 passes, carrying `next_after` until null or `complete=true`. Configure `PURGE_LIMIT`, `PURGE_BATCH_SIZE`, `PURGE_TIME_BUDGET`, `PURGE_MAX_PASSES`, `SUMMARY_LIMIT`, `SUMMARY_TIME_BUDGET`, `SUMMARY_MAX_PASSES`, and `MAINTENANCE_INTERVAL_SECONDS`, or use the command's bounded CLI options (see [operations](../docs/operations.md#playtest_maintenance)). The container healthcheck uses `playtest_status --check-only` so periodic Docker probes stay lightweight.
 
 ## 3. PostgreSQL Backup and Restore
 

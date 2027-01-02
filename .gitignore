@@ -11,6 +11,8 @@ staticfiles/
 media/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.playwright-cli/
 .coverage
 htmlcov/
 *.log

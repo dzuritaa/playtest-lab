@@ -74,7 +74,7 @@ class ExternalRegistryTests(LabFixture):
         self.addCleanup(lambda: sys.path.remove(str(self.root)))
         sys.path.insert(0, str(self.root))
         self.addCleanup(lambda: sys.modules.pop("external_game", None))
-        self.addCleanup(lambda: configure_registries(["adapters_builtin"]))
+        self.addCleanup(lambda: configure_registries([]))
         (self.root / "external_game.py").write_text(
             "from apps.playtests.adapters.starter import (SUMMARY_VERSION, validate_batch, validate_stream, "
             "RunSummary, summarize_cohort)\n"

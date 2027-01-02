@@ -24,7 +24,7 @@ from .models import (
     PlaytestTester,
     PlaytestTrafficHour,
 )
-from .operations import observe, postgres_relation_tables, snapshot
+from .operations import health_check, observe, postgres_relation_tables, snapshot
 from .tests import LabFixture
 
 
@@ -230,6 +230,35 @@ class OperationalAccessTests(LabFixture):
         self.assertEqual(json.loads(output.getvalue())["retention"]["orphan_testers"], 1)
         self.assertFalse(MaintenanceHeartbeat.objects.exists())
         self.assertFalse(PlaytestTrafficHour.objects.exists())
+
+    @override_settings(PLAYTESTS_COLLECTION_ENABLED=True, MAINTENANCE_MAX_AGE_MINUTES=1500)
+    def test_status_check_only_uses_lightweight_health_check_without_snapshot(self):
+        now = timezone.now()
+        MaintenanceHeartbeat.objects.create(name="purge_playtests", last_run_at=now, last_success_at=now)
+        output = StringIO()
+        with patch("apps.playtests.management.commands.playtest_status.snapshot") as snap_mock:
+            call_command("playtest_status", check_only=True, stdout=output)
+        snap_mock.assert_not_called()
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["problems"], [])
+        self.assertIn("checked_at", payload)
+        self.assertNotIn("stored", payload)
+
+        MaintenanceHeartbeat.objects.all().delete()
+        bad_output = StringIO()
+        with self.assertRaises(CommandError):
+            call_command("playtest_status", check_only=True, stdout=bad_output)
+        bad_payload = json.loads(bad_output.getvalue())
+        self.assertEqual(bad_payload["status"], "degraded")
+        self.assertEqual(bad_payload["problems"], ["playtest_purge_stale"])
+
+        self.assertEqual(health_check(now)["status"], "degraded")
+        with (
+            patch("apps.playtests.operations.connection.cursor", side_effect=DatabaseError("db down")),
+            self.assertRaises(CommandError),
+        ):
+            call_command("playtest_status", check_only=True, stdout=StringIO())
 
     def test_pending_summaries_warn_in_json_and_prometheus_without_failing_readiness(self):
         now = timezone.now()

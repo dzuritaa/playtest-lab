@@ -16,6 +16,13 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS staging
+
+WORKDIR /src
+
+COPY . .
+
+
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -29,21 +36,16 @@ RUN groupadd --gid 10001 app && \
 WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
-COPY --chown=app:app . .
+COPY --from=staging --chown=app:app /src /app
 
-# Historical installations opt in and configure registries before upgrading.
-ARG PLAYTESTS_REFERENCE_GAMES=false
-RUN if [ "$PLAYTESTS_REFERENCE_GAMES" != "true" ]; then \
-      rm -rf adapters_builtin contracts/playtests/awakening-* contracts/playtests/laneheroes-* \
-        contracts/playtests/v1/fixtures contracts/playtests/v1/batch.schema.json; \
-    fi
-
-# Build compressed hashed static assets without persisting any build-time secret key.
-RUN DJANGO_DEBUG=false \
+# Pre-compile bytecode and build compressed hashed static assets without persisting any build-time secret key.
+RUN python -m compileall -q apps config playtest_lab && \
+    DJANGO_DEBUG=false \
+    DJANGO_ALLOW_SQLITE=true \
     DJANGO_SECRET_KEY=build-only-collectstatic-0123456789abcdefghijklmnopqrstuvwxyz \
     python manage.py collectstatic --noinput && \
     install -d -m 0700 -o app -g app /app/private-builds && \
-    chown -R app:app /app/staticfiles
+    chown -R app:app /app/apps /app/config /app/playtest_lab /app/staticfiles
 
 USER app
 

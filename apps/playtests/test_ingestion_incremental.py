@@ -28,40 +28,83 @@ from .models import PlaytestBudget, PlaytestEvent, PlaytestRun, PlaytestRunState
 from .policy import limits
 from .replay import replay, replay_run, stored_items
 from .summaries import pending_rebuild, rebuild
-from .tests import LabFixture, create_build
+from .tests import LabFixture, create_build, standard_batch, standard_event
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts/playtests"
 
 
-def numbered(folder, pattern, count):
-    return [f"{folder}/{pattern % index}" for index in range(1, count + 1)]
+def _resumed_standard_stream():
+    """Multi-session 45-event standard-1 stream with checkpoints, custom events, and completion."""
+    session1 = "00000000-0000-4000-8000-000000000101"
+    session2 = "00000000-0000-4000-8000-000000000102"
+    first_events = [standard_event(1, "run_started", ms=0)]
+    checkpoints = ["intro", "movement", "finish"]
+    kinds = ["scout", "build", "ritual"]
+    for seq in range(2, 23):
+        if seq % 2 == 0:
+            first_events.append(
+                standard_event(seq, "checkpoint", ms=(seq - 1) * 500, data={"name": checkpoints[seq % 3]})
+            )
+        else:
+            first_events.append(
+                standard_event(
+                    seq,
+                    "custom_event",
+                    ms=(seq - 1) * 500,
+                    data={"name": "action", "properties": {"kind": kinds[seq % 3], "cost": seq * 10}},
+                )
+            )
+    second_events = [standard_event(23, "session_started", ms=0, data={"mode": "resume"})]
+    for seq in range(24, 45):
+        ms = (seq - 23) * 400
+        if seq % 2 == 0:
+            second_events.append(standard_event(seq, "checkpoint", ms=ms, data={"name": checkpoints[seq % 3]}))
+        else:
+            second_events.append(
+                standard_event(
+                    seq,
+                    "custom_event",
+                    ms=ms,
+                    data={"name": "action", "properties": {"kind": kinds[seq % 3], "cost": seq * 5}},
+                )
+            )
+    second_events.append(standard_event(45, "run_finished", ms=9500, data={"outcome": "completed"}))
+    base = standard_batch(session_id=session1, events=first_events)
+    resumed = {**deepcopy(base), "session_id": session2, "batch_id": str(uuid.uuid4()), "events": second_events}
+    return [base, resumed]
 
 
-# One multi-batch run per adapter, taken from the published fixtures.
-STREAMS = {
-    "awakening-1-resumed": ("awakening-1", ["v1/fixtures/new-run.json", "v1/fixtures/resumed-run.json"]),
-    "awakening-1-reference": ("awakening-1", numbered("v1/fixtures", "reference-run-%d.json", 4)),
-    "awakening-2": ("awakening-2", ["awakening-2/fixtures/threat-answers.json"]),
-    "awakening-3": (
-        "awakening-3",
-        numbered("awakening-3/fixtures/unity", "batch-session-strategy-early-rlyeh-%02d.json", 7),
-    ),
-    "awakening-4": ("awakening-4", numbered("awakening-4/fixtures", "unity-batch-manual-alignment5-%02d.json", 3)),
-    "awakening-5": ("awakening-5", numbered("awakening-5/fixtures", "batch-alignment6-procession-%02d.json", 7)),
-    "awakening-6": ("awakening-6", numbered("awakening-6/fixtures", "batch-alignment7-normal-%02d.json", 6)),
-    "awakening-7": ("awakening-7", ["awakening-7/fixtures/whisper.json"]),
-    "awakening-8": ("awakening-8", ["awakening-8/fixtures/page.json"]),
-    "awakening-9": ("awakening-9", ["awakening-9/fixtures/relic.json"]),
-    "laneheroes-1": ("laneheroes-1", ["laneheroes-1/fixtures/two-battles.json"]),
+def _partial_standard_stream():
+    """Partial-coverage standard-1 stream with a capture_gap and custom events."""
+    events = [
+        standard_event(3, "checkpoint", ms=2000, data={"name": "intro"}),
+        standard_event(4, "capture_gap", ms=2500, data={"missing_events": 1, "reason": "queue_full"}),
+        standard_event(
+            5, "custom_event", ms=3000, data={"name": "action", "properties": {"kind": "scout", "cost": 15}}
+        ),
+        standard_event(6, "checkpoint", ms=4000, data={"name": "movement"}),
+        standard_event(7, "run_finished", ms=5000, data={"outcome": "abandoned"}),
+    ]
+    return [standard_batch(coverage="partial", events=events)]
+
+
+# Multi-batch runs covering published and synthetic standard-1 fixtures.
+STREAMS: dict[str, tuple[str, Any]] = {
+    "standard-1-complete": ("standard-1", ["standard-1/batch.json"]),
+    "standard-1-resumed": ("standard-1", _resumed_standard_stream),
+    "standard-1-partial": ("standard-1", _partial_standard_stream),
 }
 
 
-def load_stream(files):
-    """Return (envelope, [(session_id, event)...]) for the first run found in the files."""
-    batches = []
-    for name in files:
-        value = json.loads((CONTRACTS / name).read_text())
-        batches.extend(value if isinstance(value, list) else [value])
+def load_stream(source):
+    """Return (envelope, [(session_id, event)...]) for the first run found in the source."""
+    if callable(source):
+        batches = source()
+    else:
+        batches = []
+        for name in source:
+            value = json.loads((CONTRACTS / name).read_text())
+            batches.extend(value if isinstance(value, list) else [value])
     run_id = batches[0]["run_id"]
     events = {}
     for batch in batches:
@@ -76,7 +119,7 @@ def load_stream(files):
 
 def ruleset_of(adapter, events):
     for _, event in events:
-        if event["type"] in ("run_started", "capture_started"):
+        if event["type"] in ("run_started", "capture_started") and "ruleset" in event["data"]:
             return event["data"]["ruleset"]
     return ADAPTERS[adapter].rulesets[0]
 
@@ -129,6 +172,7 @@ class IncrementalTestCase(LabFixture):
             build=build,
             label=adapter,
             question="Same summary as a full replay?",
+            is_test=True,
             collection_paused=False,
             closes_at=timezone.now() + timedelta(days=2),
         )
@@ -189,9 +233,9 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
                         self.assertEqual(loaded.call_count, 0)
 
     def test_stale_or_unreadable_state_falls_back_to_full_replay(self):
-        envelope, events = load_stream(STREAMS["awakening-6"][1])
-        round_ = self.collection("awakening-6", ruleset_of("awakening-6", events))
-        receive_batch(self.batch(envelope, round_, events[:20]))
+        envelope, events = load_stream(STREAMS["standard-1-resumed"][1])
+        round_ = self.collection("standard-1", "standard-1")
+        receive_batch(self.batch(envelope, round_, events[:6]))
         run = PlaytestRun.objects.get(round=round_)
         for tamper in (
             {"version": "0:old"},
@@ -207,13 +251,13 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
                 self.assert_matches_full_replay(run)
 
     def test_rebuild_refreshes_state_and_next_batch_resumes_it(self):
-        envelope, events = load_stream(STREAMS["awakening-5"][1])
-        round_ = self.collection("awakening-5", ruleset_of("awakening-5", events))
-        receive_batch(self.batch(envelope, round_, events[:30]))
+        envelope, events = load_stream(STREAMS["standard-1-resumed"][1])
+        round_ = self.collection("standard-1", "standard-1")
+        receive_batch(self.batch(envelope, round_, events[:22]))
         run = PlaytestRun.objects.get(round=round_)
         self.assertEqual(rebuild(apply=True, force=True)["rebuilt"], 1)
         self.assertTrue(PlaytestRunState.objects.filter(run=run).exists())
-        receive_batch(self.batch(envelope, round_, events[30:40]))
+        receive_batch(self.batch(envelope, round_, events[22:32]))
         self.assert_matches_full_replay(run)
 
     def test_rebuild_command_upgrades_legacy_label_summaries_without_force(self):
@@ -243,32 +287,31 @@ class IncrementalEquivalenceTests(IncrementalTestCase):
             self.assertNotIn("reason_label", run.summary)
 
     def test_adapter_without_incremental_support_keeps_full_replay(self):
-        envelope, events = load_stream(STREAMS["awakening-1-resumed"][1])
-        round_ = self.collection("awakening-1", ruleset_of("awakening-1", events))
-        source = ADAPTERS["awakening-1"].implementation
+        envelope, events = load_stream(STREAMS["standard-1-resumed"][1])
+        round_ = self.collection("standard-1", "standard-1")
+        source = ADAPTERS["standard-1"].implementation
         module = ModuleType("full_replay_only_adapter")
         for name in ("SUMMARY_VERSION", "validate_batch", "validate_stream", "RunSummary", "summarize_cohort"):
             setattr(module, name, getattr(source, name))
-        with patch.dict(ADAPTERS, {"awakening-1": replace(ADAPTERS["awakening-1"], module=module)}):
-            self.assertIsNone(ADAPTERS["awakening-1"].state_version)
-            receive_batch(self.batch(envelope, round_, events[:5]))
-            receive_batch(self.batch(envelope, round_, events[5:]))
+        with patch.dict(ADAPTERS, {"standard-1": replace(ADAPTERS["standard-1"], module=module)}):
+            self.assertIsNone(ADAPTERS["standard-1"].state_version)
+            receive_batch(self.batch(envelope, round_, events[:10]))
+            receive_batch(self.batch(envelope, round_, events[10:22]))
         run = PlaytestRun.objects.get(round=round_)
         self.assertFalse(PlaytestRunState.objects.exists())
-        has_gaps, summary, state = replay("awakening-1", stored_items(run, LIMITS["max_sequence"]), run.coverage)
+        has_gaps, summary, state = replay("standard-1", stored_items(run, LIMITS["max_sequence"]), run.coverage)
         self.assertIsNotNone(state)
         self.assertEqual((run.summary, run.has_gaps), (as_stored(summary), has_gaps))
 
     def test_conflicts_and_quotas_are_unchanged_on_the_incremental_path(self):
-        envelope, events = load_stream(STREAMS["awakening-6"][1])
-        round_ = self.collection("awakening-6", ruleset_of("awakening-6", events))
+        envelope, events = load_stream(STREAMS["standard-1-resumed"][1])
+        round_ = self.collection("standard-1", "standard-1")
         receive_batch(self.batch(envelope, round_, events[:10]))
-        # Continuing the sequence from a session that never started is a run-wide conflict.
-        self.assertNotEqual(events[10][1]["type"], "session_started")
-        stranger = [(str(uuid.uuid4()), event) for _, event in events[10:12]]
+        # Sending a second run_started after sequence 10 is a run-wide conflict.
+        duplicate_start = [(events[0][0], standard_event(11, "run_started", ms=9000))]
         with self.assertRaises(ContractViolation) as raised:
-            receive_batch(self.batch(envelope, round_, stranger))
-        self.assertEqual((raised.exception.code, raised.exception.kind), ("session_conflict", "conflict"))
+            receive_batch(self.batch(envelope, round_, duplicate_start))
+        self.assertEqual((raised.exception.code, raised.exception.kind), ("duplicate_run_start", "conflict"))
         # A stored event repeated under another session is changed content, never overwritten.
         moved = [(str(uuid.uuid4()), event) for _, event in events[9:10]]
         with self.assertRaises(ingestion.IngestionError) as raised:
@@ -296,14 +339,22 @@ class StateCodecTests(TestCase):
 
 
 def long_run_events(count):
-    """A valid active-adapter run with speed transitions up to max_sequence."""
-    start = json.loads((CONTRACTS / "awakening-6/fixtures/batch-alignment7-normal-01.json").read_text())
-    events = deepcopy(start["events"][:3])
+    """A valid standard-1 run with custom events up to max_sequence."""
+    start = standard_batch()
+    events = [
+        standard_event(1, "run_started", ms=0),
+        standard_event(2, "checkpoint", ms=100, data={"name": "intro"}),
+        standard_event(3, "checkpoint", ms=200, data={"name": "movement"}),
+    ]
     for sequence in range(4, count + 1):
-        event = deepcopy(events[2])
-        event.update(event_id=str(uuid.uuid4()), sequence=sequence, type="speed_changed")
-        event["data"] = {"previous": sequence % 2, "new": (sequence + 1) % 2}
-        events.append(event)
+        events.append(
+            standard_event(
+                sequence,
+                "custom_event",
+                ms=sequence * 100,
+                data={"name": "speed", "properties": {"step": sequence % 2}},
+            )
+        )
     return start, events
 
 
@@ -314,7 +365,7 @@ class LongRunBenchmarkTests(IncrementalTestCase):
         total = LIMITS["max_sequence"]
         envelope, events = long_run_events(total)
         envelope = {key: value for key, value in envelope.items() if key != "events"}
-        round_ = self.collection("awakening-6", "alignment-7")
+        round_ = self.collection("standard-1", "standard-1")
         session = envelope["session_id"]
         parts = [[(session, event) for event in events[index : index + size]] for index in range(0, total, size)]
 
@@ -357,17 +408,13 @@ class LongRunBenchmarkTests(IncrementalTestCase):
         self.assertLess(len(compact(state.summary)), 16000)
         self.assertLess(len(compact(run.summary)) - early_bytes, 100)
         self.assertLess(len(compact(state.summary)) - early_state_bytes, 100)
-        self.assertEqual(
-            run.summary["history_samples"]["speeds"], {"received": total - 3, "sampled": 32, "truncated": True}
-        )
-        self.assertEqual(sum(row["count"] for row in run.summary["speed_transitions"]), total - 3)
+        self.assertEqual(run.summary["counts"]["custom_event:speed"], total - 3)
         self.client.force_login(self.reader)
         from django.urls import reverse
 
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(reverse("playtests:run", args=[self.lab.pk, round_.pk, run.pk]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "first 32 of 19997 observations shown")
         self.assertEqual(len(response.context["events"]), limits()["page_size"])
         self.assertLess(len(response.content), 100000)
         self.assertTrue(
@@ -386,7 +433,7 @@ class GapFillBoundTests(IncrementalTestCase):
         envelope, events = long_run_events(total)
         envelope = {key: value for key, value in envelope.items() if key != "events"}
         session = envelope["session_id"]
-        round_ = self.collection("awakening-6", "alignment-7")
+        round_ = self.collection("standard-1", "standard-1")
         receive_batch(self.batch(envelope, round_, [(session, event) for event in events[:3]]))
         run = PlaytestRun.objects.get(round=round_)
         stored = run.sessions.get()
@@ -395,7 +442,7 @@ class GapFillBoundTests(IncrementalTestCase):
         PlaytestEvent.objects.bulk_create(
             (ingestion.event_row(run, stored, session, event) for event in rest), batch_size=2000
         )
-        replay_run(run, "awakening-6", stored_items(run, LIMITS["max_sequence"]))
+        replay_run(run, "standard-1", stored_items(run, LIMITS["max_sequence"]))
         return envelope, round_, run, [(session, event) for event in gap]
 
     def test_twenty_thousand_event_gap_fill_defers_the_replay_to_rebuild(self):
@@ -431,6 +478,13 @@ class GapFillBoundTests(IncrementalTestCase):
         # Later in-order batches of a pending run stay bounded too, until maintenance runs.
         extra = deepcopy(gap[0][1])
         extra.update(event_id=str(uuid.uuid4()), sequence=total + 1)
+        extra["clock"] = {
+            "elapsed_ms": (total + 1) * 100,
+            "simulation_ms": (total + 1) * 100,
+            "planning_ms": 0,
+            "background_ms": 0,
+            "excluded_ms": 0,
+        }
         with patch.object(ingestion, "stored_items", wraps=ingestion.stored_items) as loaded:
             receive_batch(self.batch(envelope, round_, [(gap[0][0], extra)]))
         self.assertEqual(loaded.call_count, 0)

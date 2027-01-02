@@ -19,7 +19,7 @@ from apps.playtests.models import PlaytestProject, PlaytestRound  # noqa: E402
 
 folder = Path("/demo-state")
 call_command("migrate", interactive=False)
-spec = importlib.util.spec_from_file_location("walkthrough_seed", "/walkthrough_seed.py")
+spec = importlib.util.spec_from_file_location("demo_seed", Path(__file__).resolve().with_name("seed.py"))
 assert spec and spec.loader
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

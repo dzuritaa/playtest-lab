@@ -5,10 +5,9 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_safe
 
-from .cohorts import cohort
 from .privacy import private
 from .queries import lab_rounds, lab_runs, project_for
-from .review import draw
+from .review import cached_cohort, draw
 
 
 class ComparisonChoice(forms.ModelChoiceField):
@@ -23,7 +22,7 @@ def snapshot(user, lab, round_):
         .select_related("tester", "round__build")
         .order_by("-first_received_at", "-pk")
     )
-    summary = cohort(runs, "standard-1", checkpoints=round_.build.telemetry_definition["checkpoints"])
+    summary = dict(cached_cohort(runs, round_))
     summary["completed"] = next((row["count"] for row in summary["outcomes"] if row["id"] == "completed"), 0)
     return summary
 
@@ -33,13 +32,18 @@ def snapshot(user, lab, round_):
 def compare(request, project_id, round_id):
     lab = project_for(request.user, project_id)
     rounds = lab_rounds(lab).filter(build__adapter="standard-1")
-    current = get_object_or_404(rounds, pk=round_id)
-    choices = rounds.filter(is_test=current.is_test).exclude(build=current.build)
+    current = get_object_or_404(rounds.defer("label_canonical"), pk=round_id)
+    other_rounds = rounds.filter(is_test=current.is_test).exclude(build=current.build)
+    choice_list = list(other_rounds.defer("label_canonical", "build__telemetry_definition"))
     form = forms.Form(request.GET or None)
-    form.fields["other"] = ComparisonChoice(
-        queryset=choices, label=_("Round from another build"), empty_label=_("Choose a round")
+    field = ComparisonChoice(
+        queryset=other_rounds.defer("label_canonical"),
+        label=_("Round from another build"),
+        empty_label=_("Choose a round"),
     )
-    context = {"lab": lab, "round": current, "form": form, "has_choices": choices.exists()}
+    field.choices = [("", _("Choose a round")), *((obj.pk, field.label_from_instance(obj)) for obj in choice_list)]
+    form.fields["other"] = field
+    context = {"lab": lab, "round": current, "form": form, "has_choices": bool(choice_list)}
     if form.is_valid():
         other = form.cleaned_data["other"]
         left, right = (snapshot(request.user, lab, r) for r in (current, other))

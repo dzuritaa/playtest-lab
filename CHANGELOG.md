@@ -6,9 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-- The [Awakening 9 adapter](contracts/playtests/awakening-9/README.md) supports 0.16.0 with `alignment-14`. Review the investigation trail and counter-ritual and filter migrated runs separately.
+- The Awakening 9 adapter (now maintained in the separate `playtest-lab-reference-adapters` repository) supports 0.16.0 with `alignment-14`. Review the investigation trail and counter-ritual and filter migrated runs separately.
 
-- The optional `awakening-8` adapter accepts `alignment-11`, `alignment-12` and `alignment-13` for Awakening 0.13.0 through 0.15.0. Update the [reference package](docs/reference-adapters.md) before importing those builds.
+- The optional `awakening-8` adapter (now in `playtest-lab-reference-adapters`) accepts `alignment-11`, `alignment-12` and `alignment-13` for Awakening 0.13.0 through 0.15.0. Update the reference package before importing those builds.
 - Apply migration `0013_cloud_workspace` before using this checkout. New self-service studio signup and ZIP hosting are opt-in. See [Cloud setup](docs/cloud.md).
 - Prepare a build from a design question, invite players by revocable link and review separate survey totals. Compare two builds in the same project without mixing human and synthetic rounds.
 - Pair the Unity Editor with a temporary token, import settings into the scene, test synthetic uploads and add consent and checkpoint components. Unity WebGL and Godot 4 desktop support session-only collection.

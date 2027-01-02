@@ -6,6 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.checks import Error, register
 from django.core.exceptions import ImproperlyConfigured
+from django.test.signals import setting_changed
 
 from .contract_limits import LIMITS
 
@@ -58,15 +59,39 @@ def validate_relations(effective):
         raise ImproperlyConfigured("page_size must not exceed max_page_size.")
 
 
-def limits(project=None):
-    overrides = getattr(settings, "PLAYTESTS_INGESTION_LIMITS", {})
-    validate_overrides(overrides, POLICY_KEYS, {**LIMITS, **POLICY_MAXIMA}, "PLAYTESTS_INGESTION_LIMITS")
-    effective = {**LIMITS, **DEFAULTS, **overrides}
-    validate_relations(effective)
-    if project is not None:
-        validate_overrides(project.ingestion_limits, PROJECT_KEYS, POLICY_MAXIMA, "project ingestion_limits")
-        effective.update(project.ingestion_limits)
+_server_limits_cache = None
+
+
+def _clear_limits_cache(*, setting=None, **kwargs):
+    global _server_limits_cache
+    if setting is None or setting == "PLAYTESTS_INGESTION_LIMITS":
+        _server_limits_cache = None
+
+
+setting_changed.connect(_clear_limits_cache)
+
+
+def _server_limits():
+    global _server_limits_cache
+    if _server_limits_cache is None:
+        overrides = getattr(settings, "PLAYTESTS_INGESTION_LIMITS", {})
+        validate_overrides(overrides, POLICY_KEYS, {**LIMITS, **POLICY_MAXIMA}, "PLAYTESTS_INGESTION_LIMITS")
+        effective = {**LIMITS, **DEFAULTS, **overrides}
         validate_relations(effective)
+        _server_limits_cache = effective
+    return _server_limits_cache
+
+
+def limits(project=None):
+    base = _server_limits()
+    if project is None:
+        return dict(base)
+    project_overrides = project.ingestion_limits
+    if type(project_overrides) is dict and not project_overrides:
+        return dict(base)
+    validate_overrides(project_overrides, PROJECT_KEYS, POLICY_MAXIMA, "project ingestion_limits")
+    effective = {**base, **project_overrides}
+    validate_relations(effective)
     return effective
 
 

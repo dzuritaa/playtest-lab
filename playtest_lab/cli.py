@@ -5,19 +5,19 @@ import json
 from pathlib import Path
 import sys
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request, build_opener
 import uuid
 
 from jsonschema import Draft202012Validator
 
-from apps.playtests.contract import reject_constant, unique_keys, validate_bytes
-from apps.playtests.contract_limits import compact
-
 from .client_config import validate_config, validate_configured_batch
+from .contract import reject_constant, unique_keys, validate_bytes
+from .contract_limits import compact
 from .definitions import require_valid
 from .label import label_sha256, render_markdown, render_verification, validate_label, verify_export
 from .manifest import MANIFEST_SCHEMA, ManifestError, new_manifest, validate_manifest
 from .records import EXPORT_SCHEMA, group_runs, stream_gaps
+from .remote_client import NoRedirect
 from .remote_client import request as remote_request
 from .text import safe_text
 
@@ -86,11 +86,6 @@ def validate_record(raw, config_path):
         "history_omitted": document["history_omitted"] if exported else 0,
         "uploaded": False,
     }
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 class _DoctorUnavailable(Exception):

@@ -1,4 +1,4 @@
-"""Prove the shipped core and optional archives work without source-tree fallbacks."""
+"""Prove the shipped core and optional external adapter archives work without source-tree fallbacks."""
 
 import json
 import os
@@ -9,10 +9,9 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
 from zipfile import ZipFile
 
-from scripts import build_godot_sdk, build_reference_packages
+from scripts import build_godot_sdk
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -68,7 +67,7 @@ func _initialize() -> void:
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("SDK READY", result.stdout, result.stderr)
 
-    def test_isolated_core_starts_and_optional_packages_restore_historical_contracts(self):
+    def test_isolated_core_starts_and_optional_external_adapter_archive_loads(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder)
             for name in ("apps", "config", "playtest_lab", "templates", "static", "locale"):
@@ -89,11 +88,6 @@ for adapter in ADAPTERS.values():
     manifest = json.loads(adapter.fixtures_path.read_text())
     for filename in manifest['valid_batches']:
         validate_bytes((adapter.fixtures_path.parent / filename).read_bytes(), allow_retired=True)
-if "awakening-8" in ADAPTERS and "laneheroes-1" not in ADAPTERS:
-    from contextlib import redirect_stdout
-    from django.core.management import call_command
-    with redirect_stdout(sys.stderr):
-        call_command("test", "apps.playtests.test_awakening8", verbosity=0, interactive=False)
 print(json.dumps(sorted(ADAPTERS)))
 """
             env = {
@@ -118,34 +112,39 @@ print(json.dumps(sorted(ADAPTERS)))
             result = run_probe([])
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout), ["standard-1"])
-            with patch.object(build_reference_packages, "ROOT", target):
-                shutil.copytree(
-                    ROOT / "adapters_builtin", target / "adapters_builtin", ignore=shutil.ignore_patterns("__pycache__")
+
+            # Package a standalone external adapter archive and extract it into the isolated core.
+            staging = Path(folder) / "staging"
+            pkg_dir = staging / "ext_adapter"
+            pkg_dir.mkdir(parents=True)
+            (pkg_dir / "__init__.py").write_text("")
+            (pkg_dir / "game.py").write_text("from apps.playtests.adapters.starter import *\n")
+            shutil.copytree(ROOT / "contracts/playtests/starter", staging / "contracts/playtests/starter")
+            (pkg_dir / "registry.json").write_text(
+                json.dumps(
+                    {
+                        "envelope_version": "1.0",
+                        "adapters": {
+                            "starter-1": {
+                                "label": "Starter 1",
+                                "api_version": 1,
+                                "module": "ext_adapter.game",
+                                "schema": "../contracts/playtests/starter/batch.schema.json",
+                                "fixtures": "../contracts/playtests/starter/manifest.json",
+                                "rulesets": ["starter-1"],
+                                "status": "active",
+                            }
+                        },
+                    }
                 )
-                for path in (ROOT / "contracts/playtests").glob("awakening-*"):
-                    shutil.copytree(path, core / path.name)
-                shutil.copytree(ROOT / "contracts/playtests/laneheroes-1", core / "laneheroes-1")
-                shutil.copytree(ROOT / "contracts/playtests/v1/fixtures", core / "v1/fixtures")
-                shutil.copy(ROOT / "contracts/playtests/v1/batch.schema.json", core / "v1/batch.schema.json")
-                build_reference_packages.main()
-            shutil.rmtree(target / "adapters_builtin")
-            for path in [*core.glob("awakening-*"), core / "laneheroes-1", core / "v1/fixtures"]:
-                shutil.rmtree(path)
-            (core / "v1/batch.schema.json").unlink()
-            registries = []
-            for game in ("awakening", "laneheroes"):
-                with tarfile.open(target / f"dist/playtest-{game}-adapters.tar.gz") as archive:
-                    archive.extractall(target, filter="data") if sys.version_info >= (3, 12) else archive.extractall(
-                        target
-                    )
-                registries.append(str(target / f"adapters_builtin/{game}.registry.json"))
-                result = run_probe(registries)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                if game == "awakening":
-                    installed = json.loads(result.stdout)
-                    self.assertIn("awakening-7", installed)
-                    self.assertIn("awakening-8", installed)
-                    self.assertIn("awakening-9", installed)
-                    self.assertNotIn("laneheroes-1", installed)
-            references = json.loads((ROOT / "adapters_builtin/registry.json").read_text())["adapters"]
-            self.assertEqual(json.loads(result.stdout), sorted(["standard-1", *references]))
+            )
+            archive_path = Path(folder) / "ext-adapter.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                archive.add(pkg_dir, arcname="ext_adapter")
+                archive.add(staging / "contracts/playtests/starter", arcname="contracts/playtests/starter")
+
+            with tarfile.open(archive_path) as archive:
+                archive.extractall(target, filter="data") if sys.version_info >= (3, 12) else archive.extractall(target)
+            result = run_probe([str(target / "ext_adapter/registry.json")])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), ["standard-1", "starter-1"])

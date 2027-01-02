@@ -25,37 +25,46 @@ from .policy import ingestion_policy_check, limits
 from .replay import replay
 from .summaries import rebuild
 from .test_ingestion_incremental import STREAMS, IncrementalTestCase, chunks, load_stream, ruleset_of
-from .tests import LabFixture, healthy_purge
+from .tests import TEST_DEFINITION, LabFixture, healthy_purge, standard_batch
 
 
 class AdapterLifecycleTests(LabFixture):
     def test_registry_rejects_unknown_status_at_descriptor_construction(self):
         with self.assertRaisesRegex(ValueError, "Invalid adapter status"):
-            replace(descriptor("awakening-1"), status="retierd")
+            replace(descriptor("standard-1"), status="retierd")
 
-    def test_new_builds_require_active_adapter_and_import_is_explicit(self):
-        original = descriptor("awakening-6")
+    def test_new_builds_require_active_adapter_and_existing_builds_stay_editable(self):
+        original = descriptor("standard-1")
         for status in ("active", "deprecated", "retired"):
-            with self.subTest(status=status), patch.dict(ADAPTERS, {original.name: replace(original, status=status)}):
-                build = PlaytestBuild(
+            with self.subTest(status=status):
+                existing_build = PlaytestBuild.objects.create(
                     project=self.lab,
-                    label=status,
-                    source_revision=status,
+                    label=f"existing-{status}",
+                    source_revision=f"existing-{status}",
                     adapter=original.name,
                     ruleset=original.rulesets[0],
+                    telemetry_definition=deepcopy(TEST_DEFINITION),
                 )
-                if status == "active":
-                    build.save()
-                else:
-                    with self.assertRaises(ValidationError):
-                        build.save()
-                    build.save(importing=True)
-                build.release_notes = "Historical builds remain editable."
-                build.save()
-                form = BuildForm()
-                self.assertEqual(original.name in dict(form.fields["adapter"].choices), status == "active")
-                existing = BuildForm(instance=build)
-                self.assertIn(original.name, dict(existing.fields["adapter"].choices))
+                with patch.dict(ADAPTERS, {original.name: replace(original, status=status)}):
+                    new_build = PlaytestBuild(
+                        project=self.lab,
+                        label=status,
+                        source_revision=status,
+                        adapter=original.name,
+                        ruleset=original.rulesets[0],
+                        telemetry_definition=deepcopy(TEST_DEFINITION),
+                    )
+                    if status == "active":
+                        new_build.save()
+                    else:
+                        with self.assertRaises(ValidationError):
+                            new_build.save()
+                    existing_build.release_notes = "Historical builds remain editable."
+                    existing_build.save()
+                    form = BuildForm()
+                    self.assertEqual(original.name in dict(form.fields["adapter"].choices), status == "active")
+                    existing = BuildForm(instance=existing_build)
+                    self.assertIn(original.name, dict(existing.fields["adapter"].choices))
         self.assertFalse(PlaytestBuild._meta.get_field("adapter").has_default())
         self.assertFalse(PlaytestBuild._meta.get_field("ruleset").has_default())
 
@@ -66,11 +75,8 @@ class AdapterLifecycleTests(LabFixture):
         self.round.closes_at = timezone.now() + timedelta(days=1)
         self.round.save()
         self.round.open()
-        body = json.loads((ROOT / "v1/fixtures/new-run.json").read_text())
-        body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
-        original = descriptor("awakening-1")
+        body = standard_batch(self.round)
+        original = descriptor("standard-1")
         for status in ("active", "deprecated", "retired"):
             with self.subTest(status=status), patch.dict(ADAPTERS, {original.name: replace(original, status=status)}):
                 response = self.client.post(
@@ -101,7 +107,7 @@ class PolicyTests(SimpleTestCase):
         with override_settings(PLAYTESTS_INGESTION_LIMITS={"max_events_per_batch": 2, "page_size": 10}):
             self.assertEqual(ingestion_policy_check(None), [])
             self.assertEqual(limits()["max_events_per_batch"], 2)
-            body = (ROOT / "v1/fixtures/new-run.json").read_bytes()
+            body = compact(standard_batch())
             with self.assertRaises(IngestionError) as raised:
                 load_batch(body)
             self.assertEqual((raised.exception.code, raised.exception.status), ("schema_invalid", 422))
@@ -116,10 +122,7 @@ class UnicodeOriginTests(LabFixture):
         self.round.closes_at = timezone.now() + timedelta(days=1)
         self.round.save()
         self.round.open()
-        self.body = json.loads((ROOT / "v1/fixtures/new-run.json").read_text())
-        self.body.update(
-            collection_id=str(self.round.collection_id), round_id=str(self.round.pk), build_id=str(self.build.pk)
-        )
+        self.body = standard_batch(self.round)
 
     def post(self, body, **headers):
         return self.client.post(
@@ -135,6 +138,7 @@ class UnicodeOriginTests(LabFixture):
             round_ = self.build.rounds.create(
                 label="Unicode policy check",
                 question="Synthetic input check",
+                is_test=True,
                 comments_enabled=comments,
                 closes_at=timezone.now() + timedelta(days=1),
                 collection_paused=False,
@@ -143,11 +147,18 @@ class UnicodeOriginTests(LabFixture):
             self.body.update(round_id=str(round_.pk), collection_id=str(round_.collection_id))
             for name in ("surrogate-comment", "surrogate-key", "surrogate-event", "surrogate-nested-key"):
                 with self.subTest(comments=comments, fixture=name):
-                    raw = (ROOT / f"v1/fixtures/{name}.json").read_bytes()
+                    body = deepcopy(self.body)
+                    if name == "surrogate-comment":
+                        body["comment"] = {"comment_id": str(uuid.uuid4()), "text": "bad\ud800text"}
+                    elif name == "surrogate-key":
+                        body["bad\ud800key"] = "value"
+                    elif name == "surrogate-event":
+                        body["events"][1]["data"]["name"] = "bad\ud800name"
+                    else:
+                        body["events"][1]["data"]["bad\ud800key"] = "value"
+                    raw = json.dumps(body, ensure_ascii=True).encode("utf-8")
                     with self.assertRaises(InvalidJSON):
                         validate_bytes(raw)
-                    body = json.loads(raw)
-                    body.update({key: self.body[key] for key in ("collection_id", "round_id", "build_id")})
                     response = self.post(body)
                     self.assertEqual((response.status_code, response.json()), (400, {"error": "invalid_json"}))
         self.assertFalse(PlaytestRun.objects.exists())
@@ -208,10 +219,10 @@ class ReplayRegressionTests(IncrementalTestCase):
             self.assertTrue(PlaytestRunState.objects.filter(run=run).exists())
 
     def test_failed_run_rolls_back_and_rebuild_continues(self):
-        envelope, items = load_stream(STREAMS["awakening-1-resumed"][1])
+        envelope, items = load_stream(STREAMS["standard-1-resumed"][1])
         runs = []
         for _ in range(2):
-            round_ = self.collection("awakening-1", "alignment-1")
+            round_ = self.collection("standard-1", "standard-1")
             receive_batch(self.batch({**envelope, "run_id": str(uuid.uuid4())}, round_, items[:3]))
             runs.append(PlaytestRun.objects.get(round=round_))
         original = replay

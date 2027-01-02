@@ -19,11 +19,131 @@ from apps.core.models import MaintenanceHeartbeat
 from apps.registry.models import Project, Studio
 from playtest_lab.definitions import DEFAULT_DEFINITION
 
+from .adapters import ADAPTERS, Adapter
 from .collection import clear_retention_cache
+from .contract_limits import ROOT
 from .models import PlaytestBuild, PlaytestMembership, PlaytestProject, PlaytestRound
 from .permissions import can_review, is_operator
 
 User = get_user_model()
+
+TEST_DEFINITION = {
+    "version": 1,
+    "checkpoints": ["intro", "movement", "finish"],
+    "events": [
+        {
+            "name": "action",
+            "fields": [
+                {"name": "kind", "type": "enum", "choices": ["scout", "build", "ritual"]},
+                {"name": "cost", "type": "integer", "min": 0, "max": 1000},
+            ],
+        },
+        {
+            "name": "speed",
+            "fields": [
+                {"name": "step", "type": "integer", "min": 0, "max": 10},
+            ],
+        },
+    ],
+}
+
+_BASE_TESTER_ID = "00000000-0000-4000-8000-000000000004"
+_BASE_RUN_ID = "00000000-0000-4000-8000-00000000000b"
+_BASE_SESSION_1 = "00000000-0000-4000-8000-000000000015"
+_BASE_SESSION_2 = "00000000-0000-4000-8000-000000000016"
+_BASE_BATCH_1 = "00000000-0000-4000-8000-00000000001f"
+_BASE_BATCH_2 = "00000000-0000-4000-8000-000000000020"
+
+
+def standard_event(sequence, kind, *, ms=None, data=None, event_id=None, planning_ms=0):
+    sim = (sequence - 1) * 1000 if ms is None else ms
+    return {
+        "event_id": event_id or f"00000000-0000-4000-8000-{sequence:012d}",
+        "sequence": sequence,
+        "type": kind,
+        "phase": "playtest",
+        "clock": {
+            "elapsed_ms": sim + planning_ms,
+            "simulation_ms": sim,
+            "planning_ms": planning_ms,
+            "background_ms": 0,
+            "excluded_ms": 0,
+        },
+        "data": {} if data is None else data,
+    }
+
+
+def standard_batch(
+    round_=None,
+    *,
+    finished=False,
+    outcome="completed",
+    coverage="from_start",
+    events=None,
+    tester_id=_BASE_TESTER_ID,
+    run_id=_BASE_RUN_ID,
+    session_id=_BASE_SESSION_1,
+    batch_id=_BASE_BATCH_1,
+    comment=None,
+):
+    if events is None:
+        events = [
+            standard_event(1, "run_started", ms=0),
+            standard_event(2, "checkpoint", ms=1000, data={"name": "intro"}),
+            standard_event(3, "checkpoint", ms=2000, data={"name": "movement"}),
+            standard_event(
+                4, "custom_event", ms=3000, data={"name": "action", "properties": {"kind": "scout", "cost": 30}}
+            ),
+            standard_event(5, "run_finished", ms=4000, data={"outcome": outcome})
+            if finished
+            else standard_event(5, "checkpoint", ms=4000, data={"name": "finish"}),
+        ]
+    body = {
+        "schema_version": "1.0",
+        "adapter": "standard-1",
+        "collection_id": str(round_.collection_id) if round_ else "00000000-0000-4000-8000-000000000001",
+        "build_id": str(round_.build_id) if round_ else "00000000-0000-4000-8000-000000000002",
+        "round_id": str(round_.pk) if round_ else "00000000-0000-4000-8000-000000000003",
+        "tester_id": tester_id,
+        "run_id": run_id,
+        "session_id": session_id,
+        "batch_id": batch_id,
+        "participation_version": "playtests-v1",
+        "coverage": coverage,
+        "events": events,
+    }
+    if comment is not None:
+        body["comment"] = comment
+    return body
+
+
+def standard_resumed_batch(base, *, outcome="completed", finish=True):
+    events = [
+        standard_event(6, "session_started", ms=0, data={"mode": "resume"}),
+        standard_event(7, "checkpoint", ms=1000, data={"name": "intro"}),
+        standard_event(8, "checkpoint", ms=2000, data={"name": "movement"}),
+        standard_event(9, "checkpoint", ms=3000, data={"name": "finish"}),
+        standard_event(10, "run_finished", ms=4000, data={"outcome": outcome})
+        if finish
+        else standard_event(10, "checkpoint", ms=4000, data={"name": "finish"}),
+    ]
+    return {
+        **deepcopy(base),
+        "session_id": _BASE_SESSION_2,
+        "batch_id": _BASE_BATCH_2,
+        "events": events,
+    }
+
+
+def starter_adapter(name="starter-1", ruleset="starter-1"):
+    return Adapter(
+        name,
+        "Starter",
+        "apps.playtests.adapters.starter",
+        ROOT / "starter/batch.schema.json",
+        ROOT / "starter/manifest.json",
+        (ruleset,),
+    )
 
 
 class StreamingClient(Client):
@@ -40,10 +160,12 @@ class StreamingClient(Client):
 
 
 def create_build(**kwargs):
-    kwargs.setdefault("adapter", "awakening-1")
-    kwargs.setdefault("ruleset", "alignment-1")
+    kwargs.setdefault("adapter", "standard-1")
+    kwargs.setdefault("ruleset", "standard-1")
+    if kwargs["adapter"] == "standard-1" and "telemetry_definition" not in kwargs:
+        kwargs["telemetry_definition"] = deepcopy(TEST_DEFINITION)
     build = PlaytestBuild(**kwargs)
-    build.save(importing=True)
+    build.save()
     return build
 
 
@@ -91,10 +213,10 @@ class LabFixture(ProjectFixture):
         cls.build = create_build(project=cls.lab, label="Build A", source_revision="fixture-commit-a")
         cls.other_build = create_build(project=cls.other_lab, label="Build B", source_revision="fixture-commit-b")
         cls.round = PlaytestRound.objects.create(
-            build=cls.build, label="Round A", question="What happens at the start?"
+            build=cls.build, label="Round A", question="What happens at the start?", is_test=True
         )
         cls.other_round = PlaytestRound.objects.create(
-            build=cls.other_build, label="Round B", question="What do players use?"
+            build=cls.other_build, label="Round B", question="What do players use?", is_test=True
         )
 
     def detail(self, project=None):
@@ -103,10 +225,16 @@ class LabFixture(ProjectFixture):
 
 class ProjectAccessTests(LabFixture):
     def test_legacy_build_rejects_standard_definition_and_has_no_public_label(self):
-        self.assertEqual(self.client.get(reverse("playtests:label", args=[self.round.pk])).status_code, 404)
-        self.build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
-        with self.assertRaises(ValidationError):
-            self.build.save()
+        adapter = starter_adapter()
+        with patch.dict(ADAPTERS, {adapter.name: adapter}):
+            legacy_build = create_build(
+                project=self.lab, label="Legacy", source_revision="legacy", adapter=adapter.name, ruleset="starter-1"
+            )
+            legacy_round = PlaytestRound.objects.create(build=legacy_build, label="Legacy round", question="Legacy?")
+            self.assertEqual(self.client.get(reverse("playtests:label", args=[legacy_round.pk])).status_code, 404)
+            legacy_build.telemetry_definition = deepcopy(DEFAULT_DEFINITION)
+            with self.assertRaises(ValidationError):
+                legacy_build.save()
 
     def test_project_rounds_are_paginated_and_preserve_build_filter(self):
         PlaytestRound.objects.bulk_create(
@@ -251,10 +379,16 @@ class LifecycleTests(LabFixture):
     def test_legacy_build_cannot_add_a_standard_definition_or_publish_a_label(self):
         from playtest_lab.definitions import DEFAULT_DEFINITION
 
-        self.build.telemetry_definition = DEFAULT_DEFINITION
-        with self.assertRaises(ValidationError):
-            self.build.save()
-        self.assertEqual(self.client.get(reverse("playtests:label", args=[self.round.pk])).status_code, 404)
+        adapter = starter_adapter()
+        with patch.dict(ADAPTERS, {adapter.name: adapter}):
+            legacy_build = create_build(
+                project=self.lab, label="Legacy", source_revision="legacy", adapter=adapter.name, ruleset="starter-1"
+            )
+            legacy_round = PlaytestRound.objects.create(build=legacy_build, label="Legacy round", question="Legacy?")
+            legacy_build.telemetry_definition = DEFAULT_DEFINITION
+            with self.assertRaises(ValidationError):
+                legacy_build.save()
+            self.assertEqual(self.client.get(reverse("playtests:label", args=[legacy_round.pk])).status_code, 404)
 
     def test_database_constraints_reject_invalid_window_without_model_validation(self):
         now = timezone.now()
@@ -371,8 +505,9 @@ class AdminAccessTests(LabFixture):
                 "project": self.lab.pk,
                 "label": "Created build",
                 "source_revision": "export-fixture-2",
-                "adapter": "awakening-6",
-                "ruleset": "alignment-7",
+                "adapter": "standard-1",
+                "ruleset": "standard-1",
+                "telemetry_definition": json.dumps(DEFAULT_DEFINITION),
                 "_save": "Save",
             },
         )
@@ -388,6 +523,7 @@ class AdminAccessTests(LabFixture):
                 "player_profile": "Internal team",
                 "closes_at_0": closes.strftime("%Y-%m-%d"),
                 "closes_at_1": closes.strftime("%H:%M:%S"),
+                "is_test": "on",
                 "collection_paused": "on",
                 "_save": "Save",
             },

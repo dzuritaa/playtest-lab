@@ -1,6 +1,6 @@
 """Shared full-replay library: canonical hashing, run replay and derived-state persistence.
 
-Used by ingestion (fallback), ``summaries.rebuild`` and ``importer``. No HTTP, rate or
+Used by ingestion (fallback) and ``summaries.rebuild``. No HTTP, rate or
 budget logic lives here; callers hold the locks documented in docs/ingestion.md.
 """
 

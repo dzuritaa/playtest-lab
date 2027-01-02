@@ -1,12 +1,15 @@
+from datetime import timedelta
 from io import StringIO
 import os
 from pathlib import Path
 import signal
 from unittest.mock import call, patch
 
+from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from .management.commands.playtest_maintenance import Command
 
@@ -20,13 +23,15 @@ class MaintenanceTests(SimpleTestCase):
         self.purge_patch = patch(f"{MODULE}.retention.purge", return_value={"complete": True})
         self.rebuild_patch = patch(f"{MODULE}.summaries.rebuild", return_value={"next_after": None, "complete": True})
         self.ready_patch = patch(f"{MODULE}.operations.retention_problems", return_value=[])
+        self.sessions_patch = patch(f"{MODULE}.clear_expired_sessions")
         self.event_patch = patch(f"{MODULE}.Event")
         self.purge = self.purge_patch.start()
         self.rebuild = self.rebuild_patch.start()
         self.ready = self.ready_patch.start()
+        self.sessions = self.sessions_patch.start()
         self.stop = self.event_patch.start().return_value
         self.stop.is_set.return_value = False
-        for patcher in (self.purge_patch, self.rebuild_patch, self.ready_patch, self.event_patch):
+        for patcher in (self.purge_patch, self.rebuild_patch, self.ready_patch, self.sessions_patch, self.event_patch):
             self.addCleanup(patcher.stop)
 
     def run_cycle(self, **options):
@@ -36,6 +41,7 @@ class MaintenanceTests(SimpleTestCase):
         self.run_cycle()
         self.purge.assert_called_once_with(apply=True, limit=25, batch_size=1, time_budget=15)
         self.rebuild.assert_called_once_with(apply=True, limit=100, time_budget=15, after=0)
+        self.sessions.assert_called_once_with()
         self.ready.assert_called_once_with()
         self.assertEqual(self.err.getvalue(), "")
         self.purge.reset_mock()
@@ -99,8 +105,8 @@ class MaintenanceTests(SimpleTestCase):
         self.purge.side_effect = RuntimeError("private")
         self.rebuild.side_effect = RuntimeError("private")
         self.ready.return_value = ["playtest_purge_stale"]
-        # One failed cycle, then the interval wait receives a shutdown signal.
-        self.stop.is_set.side_effect = [False, False, False, True]
+        # One failed cycle (loop, purge, summary, session cleanup), then the interval wait receives a shutdown signal.
+        self.stop.is_set.side_effect = [False, False, False, False, True]
         with (
             patch(f"{MODULE}.signal.signal", return_value=signal.SIG_DFL) as handlers,
             patch(f"{MODULE}.close_old_connections") as close_conns,
@@ -125,6 +131,18 @@ class MaintenanceTests(SimpleTestCase):
         self.assertEqual(options["purge_batch_size"], 1)
         self.assertEqual(options["limit"], 50)
         self.assertEqual(options["interval_seconds"], 60)
+        alias_options = vars(
+            Command()
+            .create_parser("manage.py", "playtest_maintenance")
+            .parse_args(["--summary-limit", "75", "--summary-time-budget", "22.5"])
+        )
+        self.assertEqual(alias_options["limit"], 75)
+        self.assertEqual(alias_options["time_budget"], 22.5)
+        with (
+            patch.dict(os.environ, {"PURGE_LIMIT": "not-an-int"}),
+            self.assertRaisesRegex(CommandError, "PURGE_LIMIT: expected int"),
+        ):
+            call_command("playtest_maintenance", stdout=StringIO(), stderr=StringIO())
         for options in (
             {"purge_limit": 0},
             {"purge_batch_size": 11},
@@ -146,3 +164,13 @@ class MaintenanceTests(SimpleTestCase):
         self.assertEqual(
             cron.strip(), "15 * * * * cd /srv/playtest-lab && .venv/bin/python manage.py playtest_maintenance --once"
         )
+
+
+class MaintenanceSessionCleanupTests(TestCase):
+    @override_settings(PLAYTESTS_CLOUD_ENABLED=False, MAINTENANCE_MAX_AGE_MINUTES=0)
+    def test_clears_expired_sessions_even_when_cloud_disabled(self):
+        now = timezone.now()
+        Session.objects.create(session_key="expired-session-1", expire_date=now - timedelta(hours=1))
+        Session.objects.create(session_key="active-session-1", expire_date=now + timedelta(hours=1))
+        call_command("playtest_maintenance", once=True, stdout=StringIO(), stderr=StringIO())
+        self.assertEqual(list(Session.objects.values_list("pk", flat=True)), ["active-session-1"])
