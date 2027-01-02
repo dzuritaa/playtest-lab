@@ -1,4 +1,7 @@
 {% load i18n playtest_tags adapter_tags %}
+{% if summary.telemetry_v9 %}
+<p>{% blocktranslate with sealed=summary.contained inherited=summary.legacy %}Defeats by counter-ritual: {{ sealed }} · Runs started under previous rules: {{ inherited }}{% endblocktranslate %}</p>
+{% endif %}
 <section class="lab-section"><div class="lab-section-heading"><h2>{% translate "Observed choices" %}</h2><p>{% translate "Unknowns keep their place in the total." %}</p></div><div class="lab-choice-grid">
 {% for key, values in summary.choices.items %}<article class="lab-card"><h3>{% if key == 'difficulty' %}{% translate "Difficulty" %}{% elif key == 'starting_region' %}{% translate "Starting region" %}{% elif key == 'first_action' %}{% translate "First power" %}{% else %}{% translate "Doctrine" %}{% endif %}</h3>
 <ul class="lab-distribution">{% for choice in values %}<li><div><span>{{ choice.id|adapters_builtin__awakening_tags__choice_label:key }}</span><strong>{{ choice.count }} / {{ summary.runs }}</strong></div><div class="lab-track" aria-hidden="true"><progress max="100" value="{{ choice.percent }}"></progress></div></li>{% endfor %}</ul></article>{% endfor %}

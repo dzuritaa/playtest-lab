@@ -63,6 +63,48 @@ class AwakeningReceiverTests(ProjectFixture):
         self.assertContains(review, f'href="{detail}"', count=1)
         return self.client.get(detail)
 
+    def test_v9_relic_trail_and_seal_survive_replay(self):
+        self.prepare("awakening-9", "alignment-14", "relic.json")
+        response = self.receive_and_rebuild()
+        self.assertContains(response, "Page opened · relic")
+        self.assertContains(response, "Trail from Latin America")
+        self.assertContains(response, "Vale visits Africa in month 84")
+        self.assertContains(response, "Diverted")
+        self.assertContains(response, "Counter-ritual completed")
+        report = PlaytestRun.objects.get().summary
+        self.assertEqual((report["campaign"], report["reason"]), ("new", "contained"))
+        self.assertEqual((report["knowledge"], report["circles"], report["containment"]), (4, 3, 48))
+        review = reverse("playtests:review_round", args=[self.lab.pk, self.round.pk])
+        self.assertContains(self.client.get(review), "Defeats by counter-ritual: 1")
+        self.assertNotContains(self.client.get(review, {"campaign": "legacy"}), "Defeats by counter-ritual: 1")
+
+    def test_v9_partial_capture_can_identify_a_migrated_campaign(self):
+        self.prepare("awakening-9", "alignment-14", "relic.json")
+        del self.batch["events"][3:]
+        self.batch["events"][0]["data"]["legacy"] = True
+        self.assertContains(self.receive_and_rebuild(), "This run began under previous rules.")
+        self.assertEqual(PlaytestRun.objects.get().summary["campaign"], "legacy")
+
+    def test_v9_rejects_invalid_evidence_and_early_seals_before_writing(self):
+        self.prepare("awakening-9", "alignment-14", "relic.json")
+        set_collection(self.round, "open")
+        events = self.batch["events"]
+        for source, key, value in (
+            (events[0]["data"], "legacy", 0),
+            (events[2]["data"], "knowledge", 5),
+            (events[6]["data"], "target", "atlantis"),
+            (events[6]["data"], "containment", 49),
+            (events[6]["data"], "circles", 4),
+            (events[6]["data"], "due", 249),
+            (events[-1], "game_month", 215),
+        ):
+            with self.subTest(field=key):
+                previous = source[key]
+                source[key] = value
+                self.assertEqual(self.post().status_code, 422)
+                source[key] = previous
+        self.assertFalse(PlaytestRun.objects.exists())
+
     def test_corrected_rules_keep_the_page_contract(self):
         self.prepare(ruleset="alignment-11")
         self.receive_and_rebuild()

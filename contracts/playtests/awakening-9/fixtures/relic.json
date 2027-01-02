@@ -1,0 +1,368 @@
+{
+  "adapter": "awakening-9",
+  "batch_id": "40000000-0000-4000-8000-000000000068",
+  "build_id": "10000000-0000-4000-8000-000000000002",
+  "collection_id": "10000000-0000-4000-8000-000000000001",
+  "coverage": "partial",
+  "events": [
+    {
+      "event_id": "40000000-0000-4000-8000-000000000001",
+      "sequence": 1,
+      "type": "capture_started",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "difficulty": "normal",
+        "seed": "synthetic-v9",
+        "ruleset": "alignment-14",
+        "legacy": false
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000002",
+      "sequence": 2,
+      "type": "session_started",
+      "phase": "playing",
+      "game_month": 64,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "mode": "partial"
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000003",
+      "sequence": 3,
+      "type": "month_snapshot",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "awareness": 25,
+        "influence": 300,
+        "dread": 70,
+        "followers": 320,
+        "cells": 3,
+        "funded_sites": 2,
+        "ready_sites": 1,
+        "talents": 2,
+        "unused_slots": 0,
+        "bury_uses": 1,
+        "yields": {
+          "hidden_hand": 0,
+          "congregation": 5
+        },
+        "madness": {},
+        "madness_dread": 0,
+        "quickened_sites": 0,
+        "knowledge": 0,
+        "circles": 0,
+        "containment": 0
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000004",
+      "sequence": 4,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "whisper",
+        "region": "latin_america",
+        "spent": {
+          "influence": 0,
+          "dread": 20,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000005",
+      "sequence": 5,
+      "type": "page_opened",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "page": "relic",
+        "region": "latin_america",
+        "influence": 300,
+        "choices": [
+          "kill_witnesses",
+          "allow_inquiry",
+          "wake_relic"
+        ],
+        "legal": [
+          "allow_inquiry",
+          "wake_relic"
+        ]
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000006",
+      "sequence": 6,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "allow_inquiry",
+        "region": "latin_america",
+        "spent": {
+          "influence": 0,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000007",
+      "sequence": 7,
+      "type": "investigation_changed",
+      "phase": "playing",
+      "game_month": 72,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "knowledge": 0,
+        "circles": 0,
+        "containment": 0,
+        "clue": "latin_america",
+        "target": "latin_america",
+        "due": 84,
+        "diverted": false
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000008",
+      "sequence": 8,
+      "type": "action_performed",
+      "phase": "playing",
+      "game_month": 73,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "action": "recruit",
+        "region": "africa",
+        "spent": {
+          "influence": 32,
+          "dread": 0,
+          "followers": 0
+        }
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000009",
+      "sequence": 9,
+      "type": "investigation_changed",
+      "phase": "playing",
+      "game_month": 73,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "knowledge": 0,
+        "circles": 0,
+        "containment": 0,
+        "clue": "latin_america",
+        "target": "africa",
+        "due": 84,
+        "diverted": true
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000010",
+      "sequence": 10,
+      "type": "page_opened",
+      "phase": "playing",
+      "game_month": 140,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "page": "revelation",
+        "region": "europe",
+        "influence": 100,
+        "choices": [
+          "read_wire"
+        ],
+        "legal": [
+          "read_wire"
+        ]
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000011",
+      "sequence": 11,
+      "type": "page_opened",
+      "phase": "playing",
+      "game_month": 170,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "page": "translation",
+        "region": "europe",
+        "influence": 100,
+        "choices": [
+          "take_manuscript",
+          "summon_storm",
+          "turn_bell",
+          "let_pass"
+        ],
+        "legal": [
+          "take_manuscript",
+          "summon_storm",
+          "turn_bell",
+          "let_pass"
+        ]
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000012",
+      "sequence": 12,
+      "type": "phase_changed",
+      "phase": "alignment",
+      "game_month": 200,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "from_phase": "playing"
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000013",
+      "sequence": 13,
+      "type": "investigation_changed",
+      "phase": "alignment",
+      "game_month": 200,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "knowledge": 4,
+        "circles": 3,
+        "containment": 0,
+        "clue": "",
+        "target": "",
+        "due": 0,
+        "diverted": false
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000014",
+      "sequence": 14,
+      "type": "investigation_changed",
+      "phase": "alignment",
+      "game_month": 216,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "knowledge": 4,
+        "circles": 3,
+        "containment": 48,
+        "clue": "",
+        "target": "",
+        "due": 0,
+        "diverted": false
+      }
+    },
+    {
+      "event_id": "40000000-0000-4000-8000-000000000015",
+      "sequence": 15,
+      "type": "run_finished",
+      "phase": "ended",
+      "game_month": 216,
+      "clock": {
+        "elapsed_ms": 0,
+        "simulation_ms": 0,
+        "planning_ms": 0,
+        "background_ms": 0,
+        "excluded_ms": 0
+      },
+      "data": {
+        "outcome": "lost",
+        "reason": "contained"
+      }
+    }
+  ],
+  "participation_version": "playtests-v1",
+  "round_id": "10000000-0000-4000-8000-000000000003",
+  "run_id": "02000000-0000-4000-8000-000000000000",
+  "schema_version": "1.0",
+  "session_id": "03000000-0000-4000-8000-000000000000",
+  "tester_id": "01000000-0000-4000-8000-000000000000"
+}

@@ -25,7 +25,11 @@ PLAYTESTS_ADAPTER_REGISTRIES=["adapters_builtin"]
 
 `PLAYTESTS_REFERENCE_GAMES` is a build argument; rebuild the image before migration/restart. Operators consuming a prebuilt core image must build the reference-enabled variant or build a derived image containing the required archives and registry settings. Merely setting the runtime registry variable cannot restore files absent from the image.
 
-## Awakening 0.12.0 through 0.15.0
+## Awakening 0.16.0
+
+Install the updated Awakening package before registering a new build with `awakening-9` and `alignment-14`. The [v9 contract](../contracts/playtests/awakening-9/README.md) records Vale's trail, occult knowledge, active circles and containment. Filter out migrated campaigns when studying the first relic.
+
+## Awakening 0.12.0 through 0.15.1
 
 Use `awakening-8` with the ruleset for the game version listed in the [v8 contract](../contracts/playtests/awakening-8/README.md). Create fresh build and round IDs for each new release. Existing `awakening-7` builds retain `alignment-8` or `alignment-9`. The v8 contract records the choices offered on each narrative page and the subset the player could afford. A missing action can reflect incomplete capture.
 

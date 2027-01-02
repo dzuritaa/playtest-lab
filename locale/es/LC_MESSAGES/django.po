@@ -3167,3 +3167,53 @@ msgid "About %(minutes)s minute"
 msgid_plural "About %(minutes)s minutes"
 msgstr[0] "Aproximadamente %(minutes)s minuto"
 msgstr[1] "Aproximadamente %(minutes)s minutos"
+
+msgid "Awakening 7"
+msgstr "Awakening 7"
+
+msgid "Awakening 8"
+msgstr "Awakening 8"
+
+msgid "Awakening 9"
+msgstr "Awakening 9"
+
+msgid "Campaign"
+msgstr "Campaña"
+
+msgid "New game"
+msgstr "Partida nueva"
+
+msgid "Previous rules"
+msgstr "Reglas anteriores"
+
+msgid "Counter-ritual completed"
+msgstr "Contrarritual completado"
+
+#, python-format
+msgid "Defeats by counter-ritual: %(sealed)s · Runs started under previous rules: %(inherited)s"
+msgstr "Derrotas por contrarritual: %(sealed)s · Partidas iniciadas con reglas anteriores: %(inherited)s"
+
+#, python-format
+msgid "Last observation · Occult knowledge %(knowledge)s · Active circles %(circles)s · Containment %(points)s/48"
+msgstr "Última observación · Conocimiento sobrenatural %(knowledge)s · Círculos activos %(circles)s · Contención %(points)s/48"
+
+msgid "No investigation state recorded."
+msgstr "No se registró el estado de la investigación."
+
+#, python-format
+msgid "Occult knowledge %(knowledge)s · Active circles %(circles)s · Containment %(containment)s/48"
+msgstr "Conocimiento sobrenatural %(knowledge)s · Círculos activos %(circles)s · Contención %(containment)s/48"
+
+msgid "This run began under previous rules."
+msgstr "Esta partida comenzó con las reglas anteriores."
+
+#, python-format
+msgid "Trail from %(region)s"
+msgstr "Pista de %(region)s"
+
+#, python-format
+msgid "Vale visits %(region)s in month %(month)s"
+msgstr "Vale visitará %(region)s en el mes %(month)s"
+
+msgid "Diverted trail"
+msgstr "Pista desviada"

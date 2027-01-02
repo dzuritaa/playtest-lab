@@ -145,6 +145,7 @@ print(json.dumps(sorted(ADAPTERS)))
                     installed = json.loads(result.stdout)
                     self.assertIn("awakening-7", installed)
                     self.assertIn("awakening-8", installed)
+                    self.assertIn("awakening-9", installed)
                     self.assertNotIn("laneheroes-1", installed)
             references = json.loads((ROOT / "adapters_builtin/registry.json").read_text())["adapters"]
             self.assertEqual(json.loads(result.stdout), sorted(["standard-1", *references]))

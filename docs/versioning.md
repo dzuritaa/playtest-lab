@@ -50,6 +50,7 @@ Matches [adapters_builtin/registry.json](../adapters_builtin/registry.json):
 | `awakening-6` | `alignment-7` | `contracts/playtests/awakening-6/batch.schema.json` | `active` |
 | `awakening-7` | `alignment-8`, `alignment-9` | `contracts/playtests/awakening-7/batch.schema.json` | `active` |
 | `awakening-8` | `alignment-10`, `alignment-11`, `alignment-12`, `alignment-13` | `contracts/playtests/awakening-8/batch.schema.json` | `active` |
+| `awakening-9` | `alignment-14` | `contracts/playtests/awakening-9/batch.schema.json` | `active` |
 | `laneheroes-1` | `prototype-1` | `contracts/playtests/laneheroes-1/batch.schema.json` | `active` |
 
 ## Legacy default for omitted `adapter`

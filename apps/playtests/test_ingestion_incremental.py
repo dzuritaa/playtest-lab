@@ -51,6 +51,7 @@ STREAMS = {
     "awakening-6": ("awakening-6", numbered("awakening-6/fixtures", "batch-alignment7-normal-%02d.json", 6)),
     "awakening-7": ("awakening-7", ["awakening-7/fixtures/whisper.json"]),
     "awakening-8": ("awakening-8", ["awakening-8/fixtures/page.json"]),
+    "awakening-9": ("awakening-9", ["awakening-9/fixtures/relic.json"]),
     "laneheroes-1": ("laneheroes-1", ["laneheroes-1/fixtures/two-battles.json"]),
 }
 

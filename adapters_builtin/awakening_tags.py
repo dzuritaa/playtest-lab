@@ -61,6 +61,7 @@ REASONS = {
     "awakened": gettext_lazy("Victory"),
     "world_awareness": gettext_lazy("Awareness"),
     "deadline": gettext_lazy("Deadline"),
+    "contained": gettext_lazy("Counter-ritual completed"),
     "conceded": gettext_lazy("Voluntary concession"),
     "explicit_abandon": gettext_lazy("Explicit abandon"),
     "replaced_by_new_run": gettext_lazy("Replaced by another run"),
@@ -186,11 +187,15 @@ def event_title(value):
             "region": region(data["region"]),
             "response": responses[data["response"]],
         }
+    if kind == "investigation_changed":
+        return _("Occult knowledge %(knowledge)s · Active circles %(circles)s · Containment %(containment)s/48") % data
     if kind == "month_snapshot":
         return _("Annual snapshot · awareness %(awareness)s") % {"awareness": round(data["awareness"], 2)}
     if kind == "speed_changed":
         return _("Speed changed · %(previous)s → %(new)s") % {"previous": data["previous"], "new": data["new"]}
     if kind == "run_finished":
+        if data["reason"] == "contained":
+            return reason_label(data["reason"])
         return _("Voluntary concession") if data["reason"] == "conceded" else outcome(data["outcome"])
     if kind == "run_abandoned":
         reason_text = _("New run") if data["reason"] == "replaced_by_new_run" else _("Game exit")
