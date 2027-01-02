@@ -103,6 +103,7 @@ class IngestionLockTests(TransactionTestCase):
             build=self.build,
             label="Expired",
             question="Fixture",
+            is_test=True,
             collection_paused=False,
             opened_at=past - timedelta(days=1),
             closes_at=past + timedelta(days=5),

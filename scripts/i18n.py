@@ -40,7 +40,7 @@ def _iter_source_files():
         for path in sorted(base.rglob("*")):
             if not path.is_file() or any(part in SKIP_PARTS for part in path.parts):
                 continue
-            if path.suffix in (".py", ".html"):
+            if path.suffix in (".py", ".html", ".txt"):
                 yield path
 
 

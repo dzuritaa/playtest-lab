@@ -64,7 +64,7 @@ HSTS still protects the configured host by default. Subdomain coverage and prelo
 | `GUNICORN_TIMEOUT` | `30` | Gunicorn worker timeout in seconds. |
 | `GUNICORN_GRACEFUL_TIMEOUT` | `30` | Gunicorn graceful shutdown timeout in seconds. |
 | `GUNICORN_KEEPALIVE` | `5` | Gunicorn keep-alive timeout in seconds. |
-| `GUNICORN_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Trusted proxy IP/CIDR for Gunicorn's forwarded-header parsing (`wsgi.url_scheme`/`REMOTE_ADDR`). Never use `*` on an exposed port. When host Nginx proxies to Docker Compose's `web` container, set this to the Docker bridge gateway IP/subnet (for example `172.16.0.0/12` or the Compose network gateway), because bridge NAT replaces `127.0.0.1`. |
+| `GUNICORN_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Trusted proxy IP(s) for Gunicorn's forwarded-header parsing (`wsgi.url_scheme`/`REMOTE_ADDR`). Gunicorn 23 requires exact IP addresses (not CIDR ranges) or `*` on a strictly private loopback/Compose network. Never use `*` on a publicly exposed port. |
 
 ### Telemetry and retention
 

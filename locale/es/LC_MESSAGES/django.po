@@ -4144,3 +4144,6 @@ msgid ""
 msgstr ""
 "Tu código de verificación venció tras 10 minutos. Escribe tu correo para "
 "pedir uno nuevo."
+
+msgid "Reset your Playtest Lab password"
+msgstr "Restablece tu contraseña de Playtest Lab"

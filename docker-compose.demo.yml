@@ -10,6 +10,7 @@ x-demo: &demo
   volumes:
     - ./demo:/demo:ro
     - ./demo/seed.py:/walkthrough_seed.py:ro
+    - ./examples/signal-garden:/app/examples/signal-garden:ro
     - demo-state:/demo-state
   labels:
     org.playtest-lab.purpose: "DEMO — synthetic data"

@@ -8,7 +8,7 @@ from unittest.mock import call, patch
 from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from .management.commands.playtest_maintenance import Command
@@ -166,7 +166,7 @@ class MaintenanceTests(SimpleTestCase):
         )
 
 
-class MaintenanceSessionCleanupTests(TestCase):
+class MaintenanceSessionCleanupTests(TransactionTestCase):
     @override_settings(PLAYTESTS_CLOUD_ENABLED=False, MAINTENANCE_MAX_AGE_MINUTES=0)
     def test_clears_expired_sessions_even_when_cloud_disabled(self):
         now = timezone.now()

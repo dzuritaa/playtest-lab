@@ -624,9 +624,7 @@ class PlatformSettingsTests(SimpleTestCase):
         self.assertIn("GUNICORN_THREADS:", compose_yml)
         self.assertIn("GUNICORN_GRACEFUL_TIMEOUT:", compose_yml)
         self.assertIn("GUNICORN_KEEPALIVE:", compose_yml)
-        self.assertIn(
-            "GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12}", compose_yml
-        )
+        self.assertIn("GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}", compose_yml)
         self.assertIn("POSTGRES_HOST:", compose_yml)
         self.assertIn("DJANGO_CONN_MAX_AGE:", compose_yml)
         self.assertIn("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-false", compose_yml)
